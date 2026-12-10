@@ -1,0 +1,85 @@
+/* 천안지사 소개 화면 */
+.branch-hero {
+  isolation:isolate;
+  position:relative;
+  overflow:hidden;
+}
+header.branch-hero {
+  min-height:0;
+  background:radial-gradient(ellipse at 82% 37%, #264e61 0%, #142f45 29%, transparent 58%),
+    linear-gradient(110deg,#081725 0%,#122d42 72%,#0a1c2b);
+  color:#f7f3e9;
+}
+.branch-hero::after {
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:-1;
+  background:linear-gradient(119deg,transparent 54%,#e1c48b0d 60%,transparent 63%);
+}
+.branch-hero .rail { grid-template-columns:1fr 1fr; gap:clamp(16px,4vw,64px); padding-block:clamp(55px,7vw,100px); }
+.branch-hero h1 { color:#fff; font-size:clamp(46px,6.7vw,92px); line-height:1.08; letter-spacing:-.055em; }
+.branch-hero h1 em { color:#ebcf90; background:linear-gradient(110deg,#fff0c3,#eac481 55%,#e7ce9d); background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.branch-hero .kicker { color:#f1d69d; margin-bottom:22px; }
+.branch-hero p.sub { color:#dce5eb; line-height:1.8; }
+.branch-hero .home-ai { max-width:30rem; }
+.branch-hero .home-ai label { color:#f4e7c7; }
+.branch-hero .home-ai div { box-shadow:0 10px 36px #010a1260; }
+.branch-hero .cta.big { color:#0d2636; background:#f0d49b; }
+.branch-signature { margin-top:22px; color:#f1d69d; font-weight:650; }
+.compare-example { margin-top:24px; }
+.compare-example .panel { border:none; box-shadow:none; }
+.brand { white-space:nowrap; }
+.book-scene {
+  --width:clamp(150px,18vw,248px);
+  --depth:calc(var(--width) * .15);
+  height:calc(var(--width) * 1.88); position:relative;
+  display:grid; place-items:center; perspective:1000px; pointer-events:none;
+}
+.scene-light { position:absolute; bottom:0; width:85%; height:21%; border-radius:50%; background:radial-gradient(ellipse,#edc47870, #50a4a533 38%, transparent 71%); filter:blur(7px); }
+.book-display { position:relative; width:var(--width); aspect-ratio:.72; transform-style:preserve-3d; animation:book-rise 4.8s ease-in-out 1 both; }
+.volume { position:absolute; inset:0; transform-style:preserve-3d; }
+.volume-main { transform:translate3d(-6%,3%,30px) rotateZ(-9deg) rotateY(-26deg) rotateX(12deg); }
+.volume-back { transform:translate3d(41%,-9%,-58px) rotateZ(12deg) rotateY(-27deg) rotateX(8deg); }
+.volume-front { position:absolute; inset:0; border-radius:3px 8px 7px 3px; overflow:hidden; border:1px solid #d4b278; border-left:6px solid #675237; display:flex; flex-direction:column; justify-content:center; align-items:center; color:#f8dfac;
+  background:linear-gradient(90deg,#17323c 1%,#446571 4%,#102b36 6%,transparent 10%),repeating-linear-gradient(115deg,#ffffff05 0 1px,transparent 1px 3px),linear-gradient(138deg,#395b63,#173b47 46%,#0c2433 78%);
+  box-shadow:inset -3px -3px 7px #0006, inset 2px 2px 3px #fff2;
+}
+.volume-front::after { content:""; position:absolute; inset:0; background:linear-gradient(115deg,transparent 19%,#fff3 45%,transparent 68%); transform:translateX(-130%); animation:book-gleam 4.5s .1s ease-out 1 both; }
+.volume-back .volume-front { background:linear-gradient(120deg,#8c7151,#43352e 63%,#272b32); }
+.foil-frame { position:absolute; inset:5.5% 6%; border:3px double #cda763; }
+.volume-emblem { color:#f0cf8b; font:clamp(30px,4vw,54px)/1 Georgia,serif; width:37%; aspect-ratio:1; border:3px double #d1b070; border-radius:50%; display:grid; place-items:center; }
+.volume-front strong { font-family:"Nanum Myeongjo","Batang",serif; font-size:clamp(23px,3vw,38px); letter-spacing:.09em; margin-top:9%; text-shadow:1px 2px 1px #001720; }
+.volume-front small { position:absolute; bottom:13%; font-size:clamp(10px,1vw,14px); letter-spacing:.14em; }
+.volume-pages,.volume-bottom { position:absolute; background:repeating-linear-gradient(to right,#cfbb8e 0 1px,#f0e3c9 1px 3px); }
+.volume-pages { left:100%; top:2%; width:var(--depth); height:96%; transform-origin:left; transform:rotateY(90deg); }
+.volume-bottom { left:1%; top:100%; width:98%; height:var(--depth); transform-origin:top; transform:rotateX(-90deg); background:repeating-linear-gradient(to bottom,#a58b61 0 1px,#e4d2ad 1px 3px); }
+@keyframes book-rise { from {transform:translateY(19px) rotateY(-7deg)} to {transform:translateY(0) rotateY(0)} }
+@keyframes book-gleam { to { transform:translateX(130%); } }
+@media(max-width:860px) {
+  .branch-hero .rail { grid-template-columns:1fr; gap:24px; padding-block:40px 28px; }
+  .book-scene { --width:clamp(132px,30vw,185px); }
+  .branch-hero h1 br { display:none; }
+  .branch-hero h1 em::before { content:" "; }
+  .branch-hero h1 { font-size:clamp(34px,7.7vw,54px); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .book-display,.volume-front::after { animation:none; }
+  .branch-hero [data-enter] { animation:none; opacity:1; transform:none; }
+}
+.branch-film { position:relative; align-self:center; width:100%; min-width:0; border-radius:8px; overflow:hidden; border:1px solid #cfaf703e; box-shadow:0 34px 72px -28px #000b,0 0 65px -32px #cdaea3; background:#0d2230; }
+.branch-film video { width:100%; height:auto; aspect-ratio:16/10; object-fit:cover; display:block; }
+.branch-film .film-toggle { position:absolute; bottom:12px; right:12px; padding:7px 12px; border:1px solid #fff6; border-radius:24px; background:#0a192ae6; color:white; font:inherit; font-size:14px; cursor:pointer; }
+@media(min-width:861px) {
+  .branch-hero:not(.branch-about) .rail { grid-template-columns:.92fr 1.08fr; }
+}
+header.hero.short,header.case-header {
+  color:#f6f0e3;
+  background:radial-gradient(ellipse at 89% 8%,#375e6a,transparent 47%),linear-gradient(112deg,#0d2234,#173447 64%,#193d47);
+  border-bottom:2px solid #c7ac77;
+}
+header.hero.short h1,.case-header h1 { color:#fff; }
+header.hero.short p.sub { color:#dce5eb; }
+header.hero.short .kicker { color:#efd49a; }
+header.hero.short .cta { background:#e9d09b; color:#112839; }
+.card .ic,.brand .dot { background:linear-gradient(145deg,#375a61,#142d40 72%); box-shadow:inset 0 0 0 1px #c9b17c66; color:#edd497; }
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  .cards .card:hover { border-color:#baa476; transform:translateY(-4px); box-shadow:0 20px 45px -24px #23374470; }
+}
