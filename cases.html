@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>보험 사례 자료실 | 약관본부</title>
+<title>약관본부 AI · 보험 사례 검색 | 약관본부</title>
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="cases.css">
 <body>
@@ -14,6 +14,7 @@
       <a href="services.html">서비스</a>
       <a href="about.html">소개</a>
       <a href="contact.html">문의</a>
+      <a href="cases.html" aria-current="page">약관본부 AI</a>
       <a href="members.html">직원 전용</a>
     </div>
     <a class="cta" href="contact.html">상담 신청</a>
@@ -22,8 +23,8 @@
 </nav>
 
 <header class="case-header"><div class="rail">
-<h1 id="case-heading">판례·조정례 자료실</h1>
-<p>사례를 검색하고, 관련 자료를 근거로 AI에 질문하세요.</p>
+<h1>약관본부 AI</h1>
+<p>보험 질문을 입력하면 자료실에서 관련 사례를 찾아 쟁점과 원문을 함께 보여드립니다.</p>
 </div></header>
 <main class="rail case-main">
 <nav class="case-tabs" aria-label="사례 카테고리">
@@ -32,7 +33,7 @@
 </nav>
 <form id="case-form" class="case-panel">
 <label for="case-query">어떤 사례를 찾으세요?</label>
-<div class="case-actions"><input id="case-query" name="q" maxlength="300" placeholder="사망보험금 관련 판례 찾아줘" autocomplete="off"><button class="cta">검색</button></div>
+<div class="case-actions"><input id="case-query" name="q" maxlength="300" placeholder="사망보험금 관련 판례 찾아줘" autocomplete="off"><button class="cta">질문하기</button></div>
 <button type="button" id="case-example" class="case-example">사망보험금 관련 판례 찾아줘</button>
 </form>
 <div class="case-filters" id="case-filters">
@@ -40,22 +41,22 @@
 <select id="case-type"><option value="">전체</option><option>판례</option><option>조정례</option></select>
 </div>
 <p id="case-sync" role="status"></p>
+<section id="case-response" class="case-ai case-panel" hidden aria-label="검색 답변">
+<h2>약관본부 AI 답변</h2>
+<div id="case-answer" aria-live="polite"></div>
+</section>
 <p id="case-status" role="status"></p>
 <div id="case-results" class="case-results"></div>
-<div class="case-ai case-panel">
-<h2>AI 질의응답</h2>
-<p>지원되는 Chrome에서 검색 결과를 바탕으로 질문에 답합니다. 처음 사용 시 브라우저가 AI 모델을 내려받을 수 있습니다.</p>
-<button type="button" id="case-ask" class="cta">검색 결과로 AI에 질문</button>
-<p id="case-answer" role="status"></p>
-</div>
 <noscript>자료 검색을 이용하려면 JavaScript를 켜 주세요.</noscript>
 <section class="case-panel case-submit" aria-labelledby="case-submit-heading">
-<h2 id="case-submit-heading">사례 글쓰기</h2>
+<details><summary id="case-submit-heading">사례 글쓰기·파일 제출</summary>
 <p>GitHub에 로그인하면 글을 자유롭게 작성하고 공개 가능한 파일을 첨부할 수 있습니다. 운영자가 승인하면 자료실과 AI 검색에 반영됩니다.</p>
 <p>제출한 글과 첨부는 GitHub에 공개됩니다. 이름, 연락처, 진료기록 등 개인정보를 지운 자료만 올려 주세요.</p>
 <div class="case-links" id="case-submit-links"></div>
+</details>
 </section>
 </main>
 <script src="site.js" defer></script>
+<script src="case-search.js" defer></script>
 <script src="cases.js" defer></script>
 </body></html>
