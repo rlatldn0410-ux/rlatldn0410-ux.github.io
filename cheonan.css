@@ -119,3 +119,19 @@ nav.top .rail { gap:12px; }
 @media(max-width:350px) {
   .member-actions { grid-template-columns:1fr; }
 }
+
+/* 지사원 소개 */
+.team-grid { margin-top:36px; display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:20px; }
+.member { display:flex; flex-direction:column; background:#fff; border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+.member-photo { position:relative; aspect-ratio:1; background:linear-gradient(145deg,#375a61,#142d40 72%); color:#edd497; display:grid; place-items:center; font-size:64px; font-weight:800; }
+.member-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.member-body { padding:20px 22px 22px; display:flex; flex-direction:column; gap:8px; flex:1; }
+.member-body h3 { font-size:20px; color:var(--navy); }
+.member-role { color:var(--sub); font-size:14.5px; margin-top:-4px; }
+.member-areas { list-style:none; display:flex; flex-wrap:wrap; gap:6px; }
+.member-areas li { font-size:13px; font-weight:700; color:#745213; background:var(--gold-soft); border-radius:999px; padding:3px 10px; }
+.member-intro { color:var(--ink); font-size:15px; }
+.member-actions-row { margin-top:auto; padding-top:8px; display:flex; flex-wrap:wrap; gap:8px; }
+.member-actions-row .cta { flex:1 1 auto; text-align:center; font-size:14.5px; }
+.member-call { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 14px; border:1px solid var(--line); border-radius:10px; color:var(--navy); font-weight:700; font-size:14.5px; text-decoration:none; }
+.member-call:hover { border-color:var(--gold); }
