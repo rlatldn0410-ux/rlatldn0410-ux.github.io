@@ -83,3 +83,6 @@ header.hero.short .cta { background:#e9d09b; color:#112839; }
 @media(hover:hover) and (prefers-reduced-motion:no-preference) {
   .cards .card:hover { border-color:#baa476; transform:translateY(-4px); box-shadow:0 20px 45px -24px #23374470; }
 }
+.brand-logo { gap:6px; }
+.brand-logo img { display:block; width:clamp(116px,12vw,155px); height:auto; }
+.brand-logo span { font-size:clamp(14px,1.35vw,18px); color:#161e29; }
