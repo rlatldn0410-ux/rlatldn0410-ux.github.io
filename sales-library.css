@@ -1,18 +1,33 @@
 #staff-sales { box-sizing:border-box; width:min(52rem,calc(100% - 2rem)); margin:1rem auto; font:1rem/1.65 system-ui,sans-serif; color:#172c3c; }
 #staff-sales[hidden],#sales-content[hidden] { display:none; }
-#sales-toggle,#sales-filter { font:inherit; min-height:44px; padding:.45rem .9rem; border:1px solid #a7b2bb; border-radius:.5rem; }
+#sales-toggle,#sales-filter,#sales-search { font:inherit; min-height:44px; padding:.45rem .9rem; border:1px solid #a7b2bb; border-radius:.5rem; }
 #sales-toggle { background:#193749; color:#fff; cursor:pointer; }
 #sales-content { margin:.8rem 0; padding:clamp(1rem,3vw,2rem); background:#fff; border:1px solid #d0d7d9; border-radius:.8rem; }
 #sales-title { margin:0 0 1rem; }
 #sales-content label { display:block; font-weight:700; }
 #sales-status { color:#41505c; }
 #sales-cards details { padding:.8rem 0; border-top:1px solid #ddd; }
-#sales-cards summary { cursor:pointer; font-weight:700; min-height:32px; }
+#sales-cards summary { cursor:pointer; font-weight:700; min-height:32px; line-height:1.45; }
 #sales-cards dl { margin:.5rem 0; }
 #sales-cards dt { font-weight:700; color:#295566; }
-#sales-cards dd { margin:0 0 .85rem; overflow-wrap:anywhere; }
-.staff-brand { display:inline-flex; align-items:center; gap:6px; text-decoration:none; color:#152c3b; font:750 clamp(17px,5vw,21px)/1.15 system-ui,sans-serif; }
-.staff-brand .brand-marks { display:block; overflow:hidden; width:78px; height:40px; }
-.staff-brand img { width:auto; max-width:none; height:40px; display:block; }
+#sales-cards dd { margin:0 0 .85rem; overflow-wrap:anywhere; white-space:pre-line; }
+#sales-filter,#sales-search { box-sizing:border-box; width:100%; margin:.3rem 0 .8rem; background:#fff; }
+#sales-cards .sales-group { margin:1.4rem 0 .2rem; font-size:.95rem; color:#8a6a2c; letter-spacing:.02em; }
+#sales-cards dd.hook { padding:.7rem .9rem; border-left:4px solid #c9a24b; background:#fbf6ea; font-weight:700; color:#172c3c; }
+#sales-cards dd.advisor { padding:.7rem .9rem; background:#f3f6f7; border-radius:.4rem; }
+#sales-cards dd.closing { font-weight:700; color:#1d3d52; }
+#sales-cards dt.caution { color:#9a3b2e; }
+#sales-cards dd.caution { color:#5d2a22; background:#fdf1ee; padding:.6rem .9rem; border-radius:.4rem; font-size:.95rem; }
+#sales-cards dd.principle { display:inline-block; padding:.15rem .6rem; border-radius:999px; background:#e8eef2; color:#295566; font-size:.88rem; font-weight:700; }
+#sales-cards dt.before { color:#8a3a2e; }
+#sales-cards dd.before { padding:.6rem .9rem; border-radius:.4rem; background:#f7f0ef; color:#6b4a45; text-decoration:line-through; text-decoration-color:#c58a80; }
+#sales-cards dt.after { color:#2c6a3f; }
+#sales-cards dd.after { padding:.6rem .9rem; border-radius:.4rem; background:#eef7f0; color:#163d24; font-weight:700; }
+.sales-copy { font:inherit; font-size:.9rem; min-height:40px; padding:.35rem .9rem; border:1px solid #a7b2bb; border-radius:.5rem; background:#fff; color:#193749; cursor:pointer; }
+.staff-brand { display:inline-flex; align-items:center; gap:10px; text-decoration:none; color:#162d3d; margin-bottom:14px; }
+.staff-brand .brand-mark { flex:none; display:block; width:34px; }
+.staff-brand .brand-mark img { display:block; width:100%; height:auto; }
+.staff-brand .brand-text { font:800 clamp(15px,4.4vw,18px)/1.2 "Pretendard Variable",Pretendard,system-ui,sans-serif; letter-spacing:-.03em; white-space:nowrap; }
+.staff-brand .bt-co { color:#1d2664; }
 #lock .lk-row > div { min-width:0; }
 #lock .box { margin:auto; }
