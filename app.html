@@ -23,6 +23,7 @@ input[type=text],input[type=number],input[type=password],select,textarea{min-hei
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script>window.PWH="fa054507af36b6b962bb370f5474a1027b23411ae34fb8cda9e01f128a74fdd2";window.LICENSE_URL="https://gist.githubusercontent.com/rlatldn0410-ux/0d80524b61d004596e0d99624ac5d338/raw/license.json";window.APP_URL="https://gist.githubusercontent.com/rlatldn0410-ux/0d80524b61d004596e0d99624ac5d338/raw/app.js";window.LAUNCHER_V="3.0";window.SB_URL="https://xcwcblnndpwzidnvlgev.supabase.co";window.SB_KEY="sb_publishable_bEbrgGLqGaLP3pSwN4aARA_dSYEvjqE";</script>
+<link rel="stylesheet" href="sales-library.css">
 </head>
 <body>
 <style>
@@ -54,7 +55,7 @@ input[type=text],input[type=number],input[type=password],select,textarea{min-hei
 </style>
 <div id="lock">
 <div class="box">
-<div class="brand"><i></i><b>약관본부</b> 김시우</div>
+<a class="staff-brand" href="members.html" aria-label="프라임에셋 약관본부 천안지사 직원 전용"><span class="brand-marks" aria-hidden="true"><img src="branch-logo.png" width="609" height="157" alt=""></span><span class="branch-name">약관본부 천안지사</span></a>
 <h2>약관본부 설계사 업무툴</h2>
 <p class="lk-sub" id="lkSub">아이디(이메일)로 로그인하세요.</p>
 <div class="lk-notice" id="lkNotice" hidden></div>
@@ -83,6 +84,17 @@ input[type=text],input[type=number],input[type=password],select,textarea{min-hei
 <p class="lk-ver" id="lkVer"></p>
 </div>
 </div>
+<div id="staff-sales" hidden>
+  <button type="button" id="sales-toggle" aria-controls="sales-content" aria-expanded="false">영업자료실</button>
+  <section id="sales-content" hidden aria-labelledby="sales-title">
+    <h2 id="sales-title">사례별 상담화법</h2>
+    <label for="sales-filter">상담 상황</label>
+    <select id="sales-filter"><option value="">전체</option></select>
+    <p id="sales-status" role="status"></p>
+    <div id="sales-cards"></div>
+  </section>
+</div>
+<script defer src="sales-library.js"></script>
 <div id="appRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"></script>

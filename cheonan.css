@@ -86,3 +86,24 @@ header.hero.short .cta { background:#e9d09b; color:#112839; }
 .brand-logo { gap:6px; }
 .brand-logo img { display:block; width:clamp(116px,12vw,155px); height:auto; }
 .brand-logo span { font-size:clamp(14px,1.35vw,18px); color:#161e29; }
+nav.top { background:#fff; }
+nav.top .brand-logo { display:inline-flex; gap:.35rem; align-items:center; max-width:100%; }
+.brand-logo .brand-marks { display:block; overflow:hidden; flex:none; width:4.875rem; height:2.5rem; }
+.brand-logo .brand-marks img { display:block; width:auto; max-width:none; height:100%; }
+.brand-logo .branch-name { color:#162d3d; font-size:clamp(1.05rem,2.4vw,1.32rem); font-weight:750; line-height:1.2; letter-spacing:-.035em; }
+.member-actions { margin-top:2rem; display:flex; flex-wrap:wrap; gap:.75rem; }
+@media(max-width:860px) {
+  :root { --rail:min(1120px,calc(100% - 32px)); }
+  .menu-btn { width:44px; height:44px; flex:none; }
+  .navlinks.open { max-height:calc(100dvh - 64px); overflow:auto; }
+  .member-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .member-actions .cta.big { display:grid; place-items:center; text-align:center; padding:12px 6px; font-size:1rem; }
+  .card p,.review p,.step p,.dark .pitem p,.cbox p,details .a { font-size:1rem; }
+  .rev-note,.panel .note,.review .who,footer .rail { font-size:.875rem; }
+  .card,.cbox,.hero .rail > div { min-width:0; }
+  .case-actions button { flex:none; }
+  .review .badge { position:static; display:inline-block; margin-bottom:.25rem; color:#745213; }
+}
+@media(max-width:350px) {
+  .member-actions { grid-template-columns:1fr; }
+}
