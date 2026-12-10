@@ -30,11 +30,19 @@ const cases = [
   }
 ];
 
+const repository = "rlatldn0410-ux/rlatldn0410-ux.github.io";
+const issuePage = `https://github.com/${repository}/issues`;
+const publishedLabel = "사례 공개";
+const claims = new URLSearchParams(location.search).get("category") === "claims";
+const category = claims ? "보험금 청구사례" : "판례·조정례";
+const exampleQuestion = claims ? "실손보험금 청구사례 찾아줘" : "사망보험금 관련 판례 찾아줘";
 const form = document.querySelector("#case-form");
 const input = document.querySelector("#case-query");
 const type = document.querySelector("#case-type");
 const status = document.querySelector("#case-status");
 const results = document.querySelector("#case-results");
+const syncStatus = document.querySelector("#case-sync");
+const example = document.querySelector("#case-example");
 const ask = document.querySelector("#case-ask");
 const answer = document.querySelector("#case-answer");
 let searchRevision = 0;
@@ -42,15 +50,18 @@ let searchRevision = 0;
 const normalize = value => value.normalize("NFKC").toLowerCase().replace(/[^가-힣a-z0-9]/g, "");
 
 function search(question, selectedType) {
-  const generic = /^(보험금|보험|관련|판례|조정례|사례|검색|찾아줘|찾아주세요|알려줘|알려주세요|보여줘|보여주세요|어떤|있어|있나요|대해|주세요)$/;
-  const terms = question.replace(/사망\s*보험금/g, "사망보험금").replace(/소멸\s*시효/g, "소멸시효")
+  const generic = /^(보험금|보험|관련|판례|조정례|사례|청구사례|검색|찾아줘|찾아주세요|알려줘|알려주세요|보여줘|보여주세요|어떤|있어|있나요|대해|주세요)$/;
+  const terms = question.replace(/실손\s*보험금/g, "실손보험금").replace(/사망\s*보험금/g, "사망보험금").replace(/소멸\s*시효/g, "소멸시효")
     .split(/\s+/).map(normalize).map(term => term.replace(/(에서|으로|에게|에는|은|는|이|가|을|를|도|만|의)$/,""))
     .filter(term => term && !generic.test(term));
   const wantsCase = /판례|판결/.test(question);
   const wantsMediation = /조정례|조정 사례|조정사례|분쟁조정/.test(question);
   const inferredType = wantsCase === wantsMediation ? "" : wantsCase ? "판례" : "조정례";
-  const filter = selectedType || inferredType;
-  return cases.filter(record => !filter || record.type === filter).map(record => {
+  const filter = claims ? category : selectedType || inferredType;
+  return cases.filter(record => {
+    if ((record.type === "보험금 청구사례") !== claims) return false;
+    return !filter || record.type === filter;
+  }).map(record => {
     const text = normalize([record.title, record.reference, record.tags, record.summary].join(" "));
     return { record, score: terms.filter(term => text.includes(term)).length };
   }).filter(match => !terms.length || match.score > 0)
@@ -75,9 +86,7 @@ function link(parent, text, url, download = false) {
   }
 }
 
-function render() {
-  searchRevision += 1;
-  answer.textContent = "";
+function renderResults() {
   const matches = search(input.value.trim(), type.value);
   results.replaceChildren();
   status.textContent = matches.length ? `자료 ${matches.length}건` : "일치하는 자료가 없습니다. 보험금 유형이나 사건번호로 다시 검색해 보세요.";
@@ -85,16 +94,22 @@ function render() {
     const card = document.createElement("article");
     addText(card, "p", `${record.type} · ${record.reference}`, "case-meta");
     addText(card, "h2", record.title);
-    addText(card, "p", record.summary);
+    addText(card, "p", record.summary, "case-summary");
     const links = addText(card, "div", "", "case-links");
     if (record.pdf) {
       link(links, "PDF 웹 바로보기", record.pdf);
       link(links, "PDF 다운로드", record.pdf, true);
     }
-    link(links, "공식 출처", record.source);
+    link(links, record.community ? "게시글·출처·첨부 보기" : "공식 출처", record.source);
     if (record.attachment) link(links, "공식 HWP 원문", record.attachment);
     results.append(card);
   }
+}
+
+function render() {
+  searchRevision += 1;
+  answer.textContent = "";
+  renderResults();
 }
 
 form.addEventListener("submit", event => {
@@ -102,8 +117,8 @@ form.addEventListener("submit", event => {
   render();
 });
 type.addEventListener("change", render);
-document.querySelector("#case-example").addEventListener("click", () => {
-  input.value = "사망보험금 관련 판례 찾아줘";
+example.addEventListener("click", () => {
+  input.value = exampleQuestion;
   type.value = "";
   render();
 });
@@ -116,7 +131,7 @@ ask.addEventListener("click", async () => {
     return;
   }
   render();
-  const matches = search(question, type.value);
+  const matches = search(question, type.value).slice(0, 5);
   if (!matches.length) {
     answer.textContent = "답변의 근거로 삼을 자료를 찾지 못했습니다.";
     return;
@@ -161,7 +176,7 @@ ask.addEventListener("click", async () => {
     answer.textContent = "자료를 바탕으로 답변을 작성하는 중입니다…";
     const [questionEnglish, ...summaries] = await Promise.all([
       translateIn.translate(question),
-      ...matches.map(record => translateIn.translate(record.summary))
+      ...matches.map(record => translateIn.translate(record.summary.slice(0, 1000)))
     ]);
     const context = summaries.map((summary, index) => `[${index + 1}] ${summary}`).join("\n");
     const response = await session.prompt(`Question: ${questionEnglish}\nCase summaries:\n${context}`);
@@ -178,4 +193,57 @@ ask.addEventListener("click", async () => {
   }
 });
 
+function toCommunityCase(issue) {
+  const title = /^\[(보험금 청구사례|판례|조정례)\]\s*(.+)$/u.exec(issue.title);
+  if (issue.pull_request || !title || typeof issue.body !== "string" || !Number.isSafeInteger(issue.number)) return null;
+  const summary = issue.body
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/^## 출처 및 첨부\s*$/m, "\n")
+    .replace(/^(?:## 사례 내용|보험금 유형과 주요 쟁점, 처리 결과를 자유롭게 작성해 주세요\.|공개 원문 주소를 붙여넣거나, 공개 가능한 파일을 편집기에 끌어다 놓으세요\.)$/gm, "")
+    .trim();
+  if (!summary) return null;
+  return {
+    type: title[1],
+    title: title[2].trim(),
+    reference: `등록 자료 #${issue.number}`,
+    summary,
+    source: `${issuePage}/${issue.number}`,
+    community: true
+  };
+}
+
+async function loadCommunityCases() {
+  try {
+    let url = `https://api.github.com/repos/${repository}/issues?state=all&per_page=100&labels=${encodeURIComponent(publishedLabel)}`;
+    const loaded = [];
+    while (url) {
+      const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`);
+      for (const issue of await response.json()) {
+        const record = toCommunityCase(issue);
+        if (record) loaded.push(record);
+      }
+      url = response.headers.get("Link")?.match(/<(https:\/\/api\.github\.com\/[^>]+)>; rel="next"/)?.[1];
+    }
+    cases.push(...loaded);
+    syncStatus.textContent = "";
+    renderResults();
+  } catch {
+    syncStatus.textContent = "등록 글을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.";
+  }
+}
+
+document.title = `${category} 자료실 | 약관본부`;
+document.querySelector("#case-heading").textContent = `${category} 자료실`;
+document.querySelector(claims ? "#case-claims" : "#case-legal").setAttribute("aria-current", "page");
+document.querySelector("#case-filters").hidden = claims;
+input.placeholder = exampleQuestion;
+example.textContent = exampleQuestion;
+const submissionLinks = document.querySelector("#case-submit-links");
+const templates = claims ? [["보험금 청구사례", "claim"]] : [["판례", "decision"], ["조정례", "mediation"]];
+for (const [label, template] of templates) {
+  link(submissionLinks, `${label} 작성·첨부`, `${issuePage}/new?template=${template}.md`);
+}
 render();
+syncStatus.textContent = "등록 글을 불러오는 중입니다…";
+loadCommunityCases();

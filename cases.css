@@ -18,3 +18,12 @@
 .case-links a { color:var(--navy); font-weight:700; }
 .case-ai button { margin-top:12px; }
 #case-answer { white-space:pre-wrap; margin-top:12px; }
+.case-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+.case-tabs a { border:1px solid var(--line); border-radius:8px; padding:8px 14px; color:var(--navy); font-weight:700; }
+.case-tabs a[aria-current="page"] { background:var(--navy-deep); color:white; }
+.case-filters[hidden] { display:none; }
+#case-sync { margin-top:14px; color:var(--sub); font-size:.9rem; }
+.case-summary { white-space:pre-line; overflow-wrap:anywhere; }
+.case-submit { margin-top:22px; }
+.case-submit h2 { font-size:1.25rem; }
+.case-submit p { margin:8px 0; }

@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>판례·조정례 자료실 | 약관본부</title>
+<title>보험 사례 자료실 | 약관본부</title>
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="cases.css">
 <body>
@@ -22,19 +22,24 @@
 </nav>
 
 <header class="case-header"><div class="rail">
-<h1>판례·조정례 자료실</h1>
-<p>공개된 보험 분쟁 사례를 검색하고 출처와 PDF를 확인하세요.</p>
+<h1 id="case-heading">판례·조정례 자료실</h1>
+<p>사례를 검색하고, 관련 자료를 근거로 AI에 질문하세요.</p>
 </div></header>
 <main class="rail case-main">
+<nav class="case-tabs" aria-label="사례 카테고리">
+<a href="cases.html?category=claims" id="case-claims">보험금 청구사례</a>
+<a href="cases.html" id="case-legal">판례·조정례</a>
+</nav>
 <form id="case-form" class="case-panel">
 <label for="case-query">어떤 사례를 찾으세요?</label>
 <div class="case-actions"><input id="case-query" name="q" maxlength="300" placeholder="사망보험금 관련 판례 찾아줘" autocomplete="off"><button class="cta">검색</button></div>
 <button type="button" id="case-example" class="case-example">사망보험금 관련 판례 찾아줘</button>
 </form>
-<div class="case-filters">
+<div class="case-filters" id="case-filters">
 <label for="case-type">자료 유형</label>
 <select id="case-type"><option value="">전체</option><option>판례</option><option>조정례</option></select>
 </div>
+<p id="case-sync" role="status"></p>
 <p id="case-status" role="status"></p>
 <div id="case-results" class="case-results"></div>
 <div class="case-ai case-panel">
@@ -44,6 +49,12 @@
 <p id="case-answer" role="status"></p>
 </div>
 <noscript>자료 검색을 이용하려면 JavaScript를 켜 주세요.</noscript>
+<section class="case-panel case-submit" aria-labelledby="case-submit-heading">
+<h2 id="case-submit-heading">사례 글쓰기</h2>
+<p>GitHub에 로그인하면 글을 자유롭게 작성하고 공개 가능한 파일을 첨부할 수 있습니다. 운영자가 승인하면 자료실과 AI 검색에 반영됩니다.</p>
+<p>제출한 글과 첨부는 GitHub에 공개됩니다. 이름, 연락처, 진료기록 등 개인정보를 지운 자료만 올려 주세요.</p>
+<div class="case-links" id="case-submit-links"></div>
+</section>
 </main>
 <script src="site.js" defer></script>
 <script src="cases.js" defer></script>
