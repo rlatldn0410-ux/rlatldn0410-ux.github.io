@@ -28,13 +28,14 @@
 </div></header>
 <main class="rail case-main">
 <nav class="case-tabs" aria-label="사례 카테고리">
+<a href="cases.html" id="case-all">전체 자료</a>
 <a href="cases.html?category=claims" id="case-claims">보험금 청구사례</a>
-<a href="cases.html" id="case-legal">판례·조정례</a>
+<a href="cases.html?category=legal" id="case-legal">판례·조정례</a>
 </nav>
 <form id="case-form" class="case-panel">
-<label for="case-query">어떤 사례를 찾으세요?</label>
-<div class="case-actions"><input id="case-query" name="q" maxlength="300" placeholder="사망보험금 관련 판례 찾아줘" autocomplete="off"><button class="cta">질문하기</button></div>
-<button type="button" id="case-example" class="case-example">사망보험금 관련 판례 찾아줘</button>
+<label for="case-query">키워드 또는 질문을 입력하세요</label>
+<div class="case-actions"><input id="case-query" name="q" maxlength="300" placeholder="예: 사망, 시효, 사실혼" autocomplete="off"><button class="cta">검색</button></div>
+<button type="button" id="case-example" class="case-example">사망</button>
 </form>
 <div class="case-filters" id="case-filters">
 <label for="case-type">자료 유형</label>

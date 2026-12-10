@@ -35,9 +35,11 @@ const issuePage = `https://github.com/${repository}/issues`;
 const publishedLabel = "사례 공개";
 const params = new URLSearchParams(location.search);
 const initialQuestion = params.get("q")?.trim().slice(0, 300) || "";
-const claims = params.get("category") === "claims" || (!params.has("category") && /청구\s*사례/.test(initialQuestion) && !/판례|조정례/.test(initialQuestion));
-const category = claims ? "보험금 청구사례" : "판례·조정례";
-const exampleQuestion = claims ? "실손보험금 청구사례 찾아줘" : "사망보험금 관련 판례 찾아줘";
+const scope = params.get("category");
+const claims = scope === "claims";
+const legal = scope === "legal";
+const category = claims ? "보험금 청구사례" : legal ? "판례·조정례" : "전체 자료";
+const exampleQuestion = claims ? "실손" : "사망";
 const form = document.querySelector("#case-form");
 const input = document.querySelector("#case-query");
 const type = document.querySelector("#case-type");
@@ -53,7 +55,7 @@ let lastMatches = [];
 let retrieve;
 
 function rebuildIndex() {
-  retrieve = CaseSearch.index(cases.filter(record => (record.type === "보험금 청구사례") === claims));
+  retrieve = CaseSearch.index((!claims && !legal) ? cases : cases.filter(record => (record.type === "보험금 청구사례") === claims));
 }
 
 function addText(parent, element, text, className) {
@@ -176,12 +178,13 @@ async function loadCommunityCases() {
 
 document.title = `약관본부 AI | ${category} 검색`;
 input.value = submitted;
-document.querySelector(claims ? "#case-claims" : "#case-legal").setAttribute("aria-current", "page");
+document.querySelector(claims ? "#case-claims" : legal ? "#case-legal" : "#case-all").setAttribute("aria-current", "page");
 document.querySelector("#case-filters").hidden = claims;
-input.placeholder = exampleQuestion;
+input.placeholder = claims ? "예: 실손, 진단비" : "예: 사망, 시효, 사실혼";
 example.textContent = exampleQuestion;
 const submissionLinks = document.querySelector("#case-submit-links");
 const templates = claims ? [["보험금 청구사례", "claim"]] : [["판례", "decision"], ["조정례", "mediation"]];
+if (!claims && !legal) templates.push(["보험금 청구사례", "claim"]);
 for (const [label, template] of templates) {
   link(submissionLinks, `${label} 작성·첨부`, `${issuePage}/new?template=${template}.md`);
 }

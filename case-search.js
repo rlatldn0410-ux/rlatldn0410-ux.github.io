@@ -23,6 +23,11 @@ const CaseSearch = (() => {
     ]
   };
   const compact = text => text.normalize("NFKC").toLowerCase().replace(/[^가-힣a-z0-9]/g, "");
+  const keywordForm = text => compact(text)
+    .replace(/실손의료비|실손의료보험|실비보험|실비/g, "실손")
+    .replace(/금융감독원/g, "금감원")
+    .replace(/한국소비자원/g, "소비자원")
+    .replace(/극단적선택/g, "자살");
   const stripRequest = text => text.toLowerCase()
     .replace(/찾아\s*(줘|주세요)|알려\s*(줘|주세요)|보여\s*(줘|주세요)|검색해\s*(줘|주세요)|관련(된)?|부탁해요|부탁드립니다/g, " ")
     .replace(/판례|판결문?|조정례|분쟁\s*조정|조정\s*사례|청구\s*사례|사례|자료|검색|다운로드|pdf|웹\s*바로보기/gi, " ").trim();
@@ -43,7 +48,9 @@ const CaseSearch = (() => {
       const vectors = phrases.map(grams);
       const unique = new Set(vectors.flatMap(vector => [...vector]));
       for (const term of unique) frequencies.set(term, (frequencies.get(term) || 0) + 1);
-      return { record, vectors };
+      const fields = [record.title, record.reference, record.summary, ...(record.tags || "").split(/\s+/),
+        ...(examples[record.pdf || record.source] || [])].filter(Boolean).map(keywordForm);
+      return { record, vectors, fields };
     });
     const weight = term => 1 + Math.log((1 + records.length) / (1 + (frequencies.get(term) || 0)));
     function lengthSquared(vector) {
@@ -51,18 +58,31 @@ const CaseSearch = (() => {
       for (const term of vector) sum += weight(term) ** 2;
       return sum;
     }
-    const prepared = rows.map(({ record, vectors }) => ({
-      record, vectors: vectors.map(terms => ({ terms, norm: Math.sqrt(lengthSquared(terms)) }))
+    const prepared = rows.map(({ record, vectors, fields }) => ({
+      record, fields, vectors: vectors.map(terms => ({ terms, norm: Math.sqrt(lengthSquared(terms)) }))
     }));
     return function retrieve(question, selectedType) {
       const court = /판례|판결/.test(question);
       const mediation = /조정례|분쟁\s*조정|조정\s*사례/.test(question);
-      const kind = selectedType || (court === mediation ? "" : court ? "판례" : "조정례");
+      const kind = selectedType || (/청구\s*사례/.test(question) && !court && !mediation ? "보험금 청구사례" : court === mediation ? "" : court ? "판례" : "조정례");
       const candidates = prepared.filter(row => !kind || row.record.type === kind);
       const query = stripRequest(question);
       if (!compact(query)) return candidates.map(row => row.record);
       const docket = compact(question).match(/\d{4}[가-힣]{1,3}\d{3,}/);
       if (docket) return candidates.filter(row => compact(row.record.reference + row.record.title + row.record.summary).includes(docket[0])).map(row => row.record);
+      const whole = keywordForm(query);
+      const words = query.split(/[\s,·/]+/).map(keywordForm).filter(Boolean);
+      const exact = candidates.map(row => {
+        const contains = word => row.fields.some(field => field.includes(word));
+        const fullMatch = contains(whole);
+        const allWords = words.length > 1 && words.every(contains);
+        const score = fullMatch ? 2 : allWords ? 1 : 0;
+        return { record: row.record, score };
+      }).filter(row => row.score).sort((a, b) => b.score - a.score);
+      if (exact.length) return exact.map(row => row.record);
+      // 짧은 키워드의 일부 글자만 겹치는 자료는 결과에서 제외한다.
+      const shortKeywords = words.length <= 3 && words.every(word => word.length <= 4);
+      if (shortKeywords && !/[?？]|(나요|까요|어요|했을|놓친|지난|있을)/.test(query)) return [];
       const vector = grams(query);
       const norm = Math.sqrt(lengthSquared(vector));
       if (!norm) return [];
