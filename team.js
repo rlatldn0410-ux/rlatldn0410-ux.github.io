@@ -4,7 +4,7 @@
    한 명당 아래 형식으로 추가하세요. 사진은 team 폴더에 넣고 파일 이름을 적습니다(정사각형, 600×600 권장).
    {
      name: "홍길동",
-     role: "보험설계사",                       // 직책
+     role: "보험 전문가",                       // 직책
      photo: "team/hong.jpg",                   // 없으면 "" (이름 첫 글자로 표시)
      areas: ["보장분석", "보험금 청구"],        // 잘하는 분야 1~3개
      intro: "약관 문장으로 보장을 설명해 드립니다.", // 한두 문장
@@ -59,12 +59,12 @@ window.BRANCH_TEAM = [
 
     var actions = el("div", "member-actions-row");
     if (digits.length >= 9) {
-      var ask = el("a", "cta", "이 설계사에게 상담 신청");
+      var ask = el("a", "cta", "이 전문가에게 상담 신청");
       ask.href = "contact.html?n=" + encodeURIComponent(m.name) + "&t=" + digits + "#customer";
       actions.append(ask);
       var call = el("a", "member-call", "전화");
       call.href = "tel:" + digits;
-      call.setAttribute("aria-label", m.name + " 설계사에게 전화");
+      call.setAttribute("aria-label", m.name + " 전문가에게 전화");
       actions.append(call);
     }
     if (/^https:\/\/open\.kakao\.com\//.test(m.kakao || "")) {

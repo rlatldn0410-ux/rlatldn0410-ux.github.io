@@ -38,7 +38,7 @@
     ["before_line", "이렇게 말하지 말고", "before"],
     ["after_line", "이렇게 바꾸세요", "after"],
     ["customer", "고객이 이렇게 말하면", "customer"],
-    ["advisor", "설계사 화법", "advisor"],
+    ["advisor", "전문가 화법", "advisor"],
     ["questions", "확인 질문", "questions"],
     ["closing", "다음 단계 제안", "closing"],
     ["caution", "주의 · 준법", "caution"],

@@ -1,6 +1,6 @@
-/* 약관본부 공용 스크립트: 설계사 공유 링크 + 등장 효과 */
+/* 약관본부 공용 스크립트: 전문가 공유 링크 + 등장 효과 */
 (function(){
-  // 1) 설계사 공유: ?n=이름&t=전화번호 가 붙은 링크로 들어오면 연락처가 그 설계사로 바뀝니다.
+  // 1) 전문가 공유: ?n=이름&t=전화번호 가 붙은 링크로 들어오면 연락처가 그 전문가로 바뀝니다.
   var q=new URLSearchParams(location.search);
   var an=(q.get('n')||'').slice(0,20);
   var at=(q.get('t')||'').replace(/\D/g,'').slice(0,11);
@@ -10,7 +10,7 @@
   try{ if(at) sessionStorage.setItem('bj_agent',at); else at=sessionStorage.getItem('bj_agent')||''; }catch(e){}
   if(at.length>=9){
     var pretty=at.replace(/^(\d{3})(\d{3,4})(\d{4})$/,'$1-$2-$3');
-    document.querySelectorAll('[data-agent-name]').forEach(function(e){e.textContent=an?an+' 설계사':'담당 설계사'});
+    document.querySelectorAll('[data-agent-name]').forEach(function(e){e.textContent=an?an+' 전문가':'담당 전문가'});
     document.querySelectorAll('[data-agent-tel]').forEach(function(e){e.textContent=pretty});
     document.querySelectorAll('a[data-tel]').forEach(function(a){a.href='tel:'+at});
     document.querySelectorAll('a[data-sms]').forEach(function(a){a.href='sms:'+at+'?body='+encodeURIComponent('보장분석 신청합니다')});
