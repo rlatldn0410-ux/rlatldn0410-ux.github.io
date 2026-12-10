@@ -1,0 +1,24 @@
+# 사이트가 바뀌면 네이버·빙 등 IndexNow 참여 검색엔진에 자동으로 알립니다.
+name: 검색엔진 자동 알림
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  indexnow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: GitHub Pages 배포 대기
+        run: sleep 150
+      - name: 사이트맵 주소를 네이버·IndexNow에 제출
+        env:
+          KEY: 2a5b4003514564c2d69eb73eed692df3
+          HOST: insulawcheonan.com
+        run: |
+          URLS=$(grep -o '<loc>[^<]*</loc>' sitemap.xml | sed 's#<loc>##; s#</loc>##' | python3 -c 'import sys,json; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')
+          BODY=$(printf '{"host":"%s","key":"%s","keyLocation":"https://%s/%s.txt","urlList":%s}' "$HOST" "$KEY" "$HOST" "$KEY" "$URLS")
+          for EP in https://searchadvisor.naver.com/indexnow https://api.indexnow.org/indexnow; do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$EP" -H 'Content-Type: application/json; charset=utf-8' -d "$BODY")
+            echo "$EP -> $CODE"
+          done
