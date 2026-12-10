@@ -34,3 +34,5 @@
 .answer-source span { color:var(--sub); font-size:.9rem; }
 .answer-detail { margin-top:12px; }
 .case-results article { scroll-margin-top:84px; }
+
+.case-note { color: #6b6b6b; font-size: 14px; }
