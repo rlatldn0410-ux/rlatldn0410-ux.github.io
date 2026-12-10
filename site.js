@@ -15,6 +15,7 @@
     document.querySelectorAll('a[data-tel]').forEach(function(a){a.href='tel:'+at});
     document.querySelectorAll('a[data-sms]').forEach(function(a){a.href='sms:'+at+'?body='+encodeURIComponent('보장분석 신청합니다')});
     document.querySelectorAll('[data-agent-badge]').forEach(function(e){e.hidden=false});
+    document.querySelectorAll('[data-copy-tel]').forEach(function(b){b.setAttribute('data-copy',pretty)});
     // 내부 링크에 공유 정보 유지
     document.querySelectorAll('a[href]').forEach(function(a){
       var h=a.getAttribute('href');
@@ -24,6 +25,21 @@
       }
     });
   }
+  // 1-1) 전화번호·이메일 복사 버튼 (PC에서 전화·문자 링크가 안 열릴 때)
+  document.querySelectorAll('[data-copy]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var t=b.getAttribute('data-copy'), label=b.textContent;
+      var done=function(){b.textContent='복사했습니다 ✓';b.classList.add('ok');setTimeout(function(){b.textContent=label;b.classList.remove('ok')},1600)};
+      var fallback=function(){
+        var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');
+        ta.style.position='fixed';ta.style.top='-1000px';document.body.appendChild(ta);ta.select();
+        var ok=false; try{ok=document.execCommand('copy')}catch(e){}
+        document.body.removeChild(ta);
+        if(ok){done()}else{window.prompt('아래 내용을 복사해 주세요',t)}
+      };
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fallback)}else{fallback()}
+    });
+  });
   // 2) 스크롤 등장 + 막대 애니메이션
   var io=new IntersectionObserver(function(es){es.forEach(function(e){
     if(e.isIntersecting){
