@@ -33,7 +33,10 @@
   }
 
   const FIELDS = [
+    ["principle", "적용 원칙", "principle"],
     ["hook", "첫 한마디", "hook"],
+    ["before_line", "이렇게 말하지 말고", "before"],
+    ["after_line", "이렇게 바꾸세요", "after"],
     ["customer", "고객이 이렇게 말하면", "customer"],
     ["advisor", "설계사 화법", "advisor"],
     ["questions", "확인 질문", "questions"],
@@ -43,7 +46,7 @@
   ];
 
   function scriptText(row) {
-    return [row.hook, row.advisor, row.closing].filter(Boolean).join("\n\n");
+    return [row.hook, row.after_line, row.advisor, row.closing].filter(Boolean).join("\n\n");
   }
 
   async function copy(button, row) {
@@ -76,7 +79,8 @@
       const dialogue = document.createElement("dl");
       for (const [key, label, cls] of FIELDS) {
         if (!row[key]) continue;
-        text(dialogue, "dt", label).className = cls;
+        const shown = key === "advisor" && !row.customer ? "설명 · 오늘 연습" : label;
+        text(dialogue, "dt", shown).className = cls;
         text(dialogue, "dd", row[key]).className = cls;
       }
       detail.append(dialogue);
