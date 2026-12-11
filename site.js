@@ -19,7 +19,7 @@
     // 내부 링크에 공유 정보 유지
     document.querySelectorAll('a[href]').forEach(function(a){
       var h=a.getAttribute('href');
-      if(/^(index|services|about|contact|members)\.html(#.*)?$/.test(h)){
+      if(/^(index|services|about|contact|members|careers)\.html(#.*)?$/.test(h)){
         var parts=h.split('#');
         a.setAttribute('href',parts[0]+location.search+(parts[1]?'#'+parts[1]:''));
       }
