@@ -135,3 +135,58 @@ nav.top .rail { gap:12px; }
 .member-actions-row .cta { flex:1 1 auto; text-align:center; font-size:14.5px; }
 .member-call { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 14px; border:1px solid var(--line); border-radius:10px; color:var(--navy); font-weight:700; font-size:14.5px; text-decoration:none; }
 .member-call:hover { border-color:var(--gold); }
+
+/* ===== 검수 보정: 글씨 규격·정렬·모바일 ===== */
+/* 서브 페이지 제목 크기 통일 (서비스·문의·직원 전용·약관본부 AI) */
+header.hero.short h1,.case-header h1 { font-size:clamp(30px,4vw,46px); line-height:1.22; letter-spacing:-.03em; }
+header.hero.short p.sub,.case-header p { font-size:17px; line-height:1.75; max-width:560px; }
+.hero-cta { margin-top:32px; }
+
+/* 상황 카드 (홈) */
+.situations .review h3 { font-size:18px; color:var(--navy); line-height:1.4; letter-spacing:-.01em; margin-top:6px; }
+.situations .review p { color:var(--sub); }
+.sit-no { font-size:13px; font-weight:800; color:var(--gold); letter-spacing:.1em; }
+.sit-tag { display:inline-block; font-size:13px; font-weight:700; color:#745213; background:var(--gold-soft); border-radius:999px; padding:3px 10px; }
+
+/* 링크 카드 (직원 전용) */
+a.card { display:block; text-decoration:none; color:inherit; }
+
+/* 문의 안내 문구 */
+.cbox .cbox-note { margin-top:20px; font-size:14px; }
+
+/* 약관본부 AI 페이지: 머리글과 본문 폭·정렬 일치 */
+.case-header { padding:72px 0 60px; }
+.case-header .rail { max-width:880px; }
+.case-header .kicker { color:#efd49a; }
+.case-header p { color:#dce5eb; }
+.case-tabs a { text-decoration:none; background:#fff; }
+.case-tabs a[aria-current="page"] { border-color:var(--navy-deep); }
+
+/* 터치 화면에서 hover 배경이 눌린 채 남지 않도록 */
+summary:hover { background:transparent; }
+@media(hover:hover) { summary:hover { background:#fcfaf5; } }
+@media(hover:none) {
+  .card:hover,.review:hover,.dark .pitem:hover,.clink:hover { transform:none; box-shadow:none; }
+}
+summary:focus-visible,.cta:focus-visible,.clink:focus-visible,.navlinks a:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+
+/* 데스크톱: FAQ·비교 예시 폭 맞춤 */
+.faq { max-width:820px; }
+
+@media(max-width:860px) {
+  section { padding:64px 0; }
+  header.hero.short { padding:56px 0 48px; }
+  .case-header { padding:48px 0 40px; }
+  header.hero.short p.sub,.case-header p { font-size:16px; }
+  h2 { font-size:26px; }
+  .cards,.reviews,.plist,.faq,.cwrap,.team-grid { margin-top:28px; }
+  .card,.review,.dark .pitem { padding:22px; }
+  .cbox { padding:22px 18px; }
+  summary { padding:18px; font-size:16px; line-height:1.45; }
+  details .a { padding:0 18px 18px; }
+  .ctaband h2 { font-size:24px; }
+  .ctaband p { font-size:15px; }
+  .hero-cta { margin-top:24px; }
+  footer .rail { flex-direction:column; align-items:flex-start; gap:4px; }
+}
+@media(max-width:560px) { .branch-hero .cta.big { display:block; text-align:center; } }
