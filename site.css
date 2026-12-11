@@ -162,10 +162,10 @@ footer .rail{display:flex;justify-content:space-between;align-items:center;font-
 .home-ai button { cursor:pointer; font:inherit; white-space:nowrap; }
 
 /* 연락처 블록 (대표 정보 + 복사 버튼) */
-.who{margin:0 0 16px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;word-break:keep-all}
-.who b{display:block;font-size:16px;color:var(--navy);letter-spacing:-.01em}
-.who .tel{display:block;margin-top:6px;font-size:21px;font-weight:700;letter-spacing:.01em;color:#121212}
-.who .eml{display:block;margin-top:2px;font-size:14px;color:#5b5b5b;word-break:break-all}
+.cbox .who{margin:0 0 16px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;word-break:keep-all}
+.cbox .who b{display:block;font-size:16px;color:var(--navy);letter-spacing:-.01em}
+.cbox .who .tel{display:block;margin-top:6px;font-size:21px;font-weight:700;letter-spacing:.01em;color:#121212}
+.cbox .who .eml{display:block;margin-top:2px;font-size:14px;color:#5b5b5b;word-break:break-all}
 .copyrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .cpy{appearance:none;border:1px solid var(--line);background:#fff;color:var(--navy);font:600 13.5px/1 inherit;padding:10px 14px;border-radius:999px;cursor:pointer;transition:.18s}
 .cpy:hover{border-color:var(--gold);background:#fffaf0}

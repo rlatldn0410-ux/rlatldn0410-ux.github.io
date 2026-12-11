@@ -1,6 +1,5 @@
-.case-header { background:var(--navy-deep); color:white; padding:54px 0; }
-.case-header h1 { font-size:clamp(28px,5vw,45px); }
-.case-header p { margin-top:8px; }
+.case-header { background:var(--navy-deep); color:white; }
+.case-header p { margin-top:14px; }
 .case-main { max-width:880px; padding:28px 0 64px; }
 .case-panel,.case-results article { background:white; border:1px solid var(--line); border-radius:16px; padding:20px; }
 .case-panel label { font-weight:750; }
@@ -19,7 +18,7 @@
 .case-ai button { margin-top:12px; }
 #case-answer { white-space:pre-wrap; margin-top:12px; }
 .case-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
-.case-tabs a { border:1px solid var(--line); border-radius:8px; padding:8px 14px; color:var(--navy); font-weight:700; }
+.case-tabs a { border:1px solid var(--line); border-radius:8px; padding:8px 14px; color:var(--navy); font-weight:700; text-decoration:none; background:#fff; }
 .case-tabs a[aria-current="page"] { background:var(--navy-deep); color:white; }
 .case-filters[hidden] { display:none; }
 #case-sync { margin-top:14px; color:var(--sub); font-size:.9rem; }
@@ -36,3 +35,8 @@
 .case-results article { scroll-margin-top:84px; }
 
 .case-note { color: #6b6b6b; font-size: 14px; }
+@media (max-width:860px) {
+  .case-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .case-tabs a { text-align:center; padding:10px 4px; font-size:14.5px; white-space:nowrap; }
+  .case-main { padding-top:20px; }
+}
