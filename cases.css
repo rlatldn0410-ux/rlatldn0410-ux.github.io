@@ -53,3 +53,10 @@
 @media (max-width:860px) {
   .case-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+#claim-draft[hidden],#claim-login[hidden] { display:none; }
+#claim-draft input[type=file] { border-style:dashed; background:#fdfbf7; }
+#claim-login .cta { display:inline-block; margin-top:6px; }
+.claim-who { color:var(--sub); font-size:.92rem; }
+.claim-error { color:#b3261e; font-weight:600; white-space:pre-line; }
+.claim-error:empty { display:none; }
+.case-links button.case-del { background:none; border:0; padding:0; color:#b3261e; font-weight:700; text-decoration:underline; }

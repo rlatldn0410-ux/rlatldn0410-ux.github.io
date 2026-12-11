@@ -119,9 +119,11 @@ const cases = [
   }
 ];
 
-const repository = "rlatldn0410-ux/rlatldn0410-ux.github.io";
-const issuePage = `https://github.com/${repository}/issues`;
-const publishedLabel = "사례 공개";
+const SB_URL = "https://xcwcblnndpwzidnvlgev.supabase.co";
+const SB_KEY = "sb_publishable_bEbrgGLqGaLP3pSwN4aARA_dSYEvjqE";
+const FILE_BUCKET = "claim-files";
+const MAX_FILES = 5;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const params = new URLSearchParams(location.search);
 const initialQuestion = params.get("q")?.trim().slice(0, 300) || "";
 const scope = params.get("category");
@@ -207,10 +209,15 @@ function renderResults() {
       link(links, "PDF 웹 바로보기", record.pdf);
       link(links, "PDF 다운로드", record.pdf, true);
     }
-    if (record.source && record.source !== record.pdf) link(links, record.community ? "게시글·출처·첨부 보기" : (record.sourceLabel || "공식 출처"), record.source);
+    if (record.source && record.source !== record.pdf) link(links, record.sourceLabel || "공식 출처", record.source);
     if (record.note) addText(links, "span", record.note, "case-note");
     if (record.attachment) link(links, "공식 HWP 원문", record.attachment);
     for (const file of record.files || []) link(links, file.name, file.url);
+    if (record.dbId && Staff.canDelete(record)) {
+      const del = addText(links, "button", "삭제", "case-del");
+      del.type = "button";
+      del.addEventListener("click", () => deleteShared(record, del));
+    }
     results.append(card);
   }
 }
@@ -235,62 +242,225 @@ example.addEventListener("click", () => {
   submitQuestion();
 });
 
-function toCommunityCase(issue) {
-  const title = /^\[(보험금 청구사례|판례|조정례)\]\s*(.+)$/u.exec(issue.title);
-  if (issue.pull_request || !title || typeof issue.body !== "string" || !Number.isSafeInteger(issue.number)) return null;
-  const body = issue.body.replace(/<!--[\s\S]*?-->/g, "");
-  const keywords = /^## 검색 키워드[^\S\n]*\n([^\n]*)/m.exec(body)?.[1].trim() || "";
-  const content = body.replace(/^## 검색 키워드[^\S\n]*\n[^\n]*/m, "");
-  const files = [];
-  const seen = new Set();
-  const summary = content
-    .replace(/\[([^\]\n]+)\]\(<?(https:\/\/github\.com\/user-attachments\/files\/\d+\/[^\s<>)]+)>?\)/g, (full, label, url) => {
-      let name = label;
-      try { name = decodeURIComponent(new URL(url).pathname.split("/").pop()); } catch {}
-      if (!/\.(pdf|txt)$/i.test(name) && !/\.(pdf|txt)$/i.test(label)) return full;
-      if (!seen.has(url)) {
-        files.push({ name, url });
-        seen.add(url);
-      }
-      return "";
-    })
-    .replace(/^## 출처 및 첨부\s*$/m, "\n")
-    .replace(/^(?:## 사례 내용|보험금 유형과 주요 쟁점, 처리 결과를 자유롭게 작성해 주세요\.|공개 원문 주소를 붙여넣거나, 공개 가능한 파일을 편집기에 끌어다 놓으세요\.)$/gm, "")
-    .trim();
-  if (!summary && !files.length) return null;
+/* 직원 로그인(app.html)과 같은 세션을 사용합니다. */
+const Staff = (() => {
+  const local = {
+    get: key => { try { return localStorage.getItem(key); } catch { return null; } },
+    set: (key, value) => { try { localStorage.setItem(key, value); } catch {} }
+  };
+  const session = {
+    get: key => { try { return sessionStorage.getItem(key); } catch { return null; } },
+    set: (key, value) => { try { sessionStorage.setItem(key, value); } catch {} }
+  };
+  const json = text => { try { return JSON.parse(text || "null"); } catch { return null; } };
+  let token = null;
+
+  function server() {
+    const lic = json(local.get("bj_lic")) || {};
+    return { url: (lic.sbUrl || SB_URL).replace(/\/$/, ""), key: lic.sbKey || SB_KEY };
+  }
+  function stored() {
+    const kept = local.get("bj_keep") !== "0";
+    const store = kept ? local : session;
+    const sess = json(store.get("bj_sess"));
+    return sess && sess.rt && sess.uid ? { store, sess } : null;
+  }
+  function me() {
+    const found = stored();
+    const cached = json(local.get("bj_me"));
+    if (!found || !cached || cached.uid !== found.sess.uid || !cached.me) return null;
+    return cached.me;
+  }
+  function signedIn() {
+    const user = me();
+    return !!(user && user.status === "approved");
+  }
+  async function accessToken() {
+    if (token && Date.now() < token.exp - 60000) return token.at;
+    const found = stored();
+    if (!found) throw new Error("login");
+    const { url, key } = server();
+    const response = await fetch(`${url}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: { apikey: key, "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: found.sess.rt })
+    });
+    if (!response.ok) throw new Error("login");
+    const data = await response.json();
+    token = { at: data.access_token, exp: Date.now() + (data.expires_in || 3600) * 1000 };
+    // 새 토큰을 같은 자리에 다시 저장해 직원 전용 화면의 로그인이 유지되게 합니다.
+    found.store.set("bj_sess", JSON.stringify({ ...found.sess, rt: data.refresh_token || found.sess.rt }));
+    return token.at;
+  }
+  async function call(path, options = {}, anonymous = false) {
+    const { url, key } = server();
+    const headers = { apikey: key, ...(options.headers || {}) };
+    if (!anonymous) headers.Authorization = `Bearer ${await accessToken()}`;
+    const response = await fetch(url + path, { ...options, headers, signal: AbortSignal.timeout(60000) });
+    const text = await response.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch {}
+    if (!response.ok) {
+      const error = new Error(data?.message || data?.error || `HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+  function canDelete(record) {
+    const user = me();
+    if (!user || user.status !== "approved") return false;
+    return user.role === "admin" || record.authorId === user.id;
+  }
+  function fileUrl(path) {
+    return `${server().url}/storage/v1/object/public/${FILE_BUCKET}/${path.split("/").map(encodeURIComponent).join("/")}`;
+  }
+  return { me, signedIn, call, canDelete, fileUrl };
+})();
+
+function toSharedCase(row) {
+  const files = Array.isArray(row.files) ? row.files.filter(file => file && file.path && file.name) : [];
+  const date = new Date(row.created_at);
+  const when = Number.isNaN(date.getTime()) ? "" : ` · ${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}.`;
   return {
-    type: title[1],
-    title: title[2].trim(),
-    reference: `등록 자료 #${issue.number}`,
-    summary: summary || "첨부파일에서 사례 내용을 확인할 수 있습니다.",
-    tags: keywords,
-    files,
-    source: `${issuePage}/${issue.number}`,
-    community: true
+    dbId: row.id,
+    authorId: row.author_id,
+    type: "보험금 청구사례",
+    title: row.title,
+    reference: `공유 사례${row.author_name ? ` · ${row.author_name}` : ""}${when}`,
+    summary: row.summary || "첨부파일에서 사례 내용을 확인할 수 있습니다.",
+    tags: (row.keywords || "").replace(/[,，]/g, " "),
+    files: files.map(file => ({ name: file.name, url: Staff.fileUrl(file.path), path: file.path }))
   };
 }
 
-async function loadCommunityCases() {
+function addShared(rows) {
+  for (const row of rows) cases.push(toSharedCase(row));
+  rebuildIndex();
+  renderResults();
+}
+
+async function loadSharedCases() {
   try {
-    let url = `https://api.github.com/repos/${repository}/issues?state=all&per_page=100&labels=${encodeURIComponent(publishedLabel)}`;
-    const loaded = [];
-    while (url) {
-      const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
-      if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`);
-      for (const issue of await response.json()) {
-        const record = toCommunityCase(issue);
-        if (record) loaded.push(record);
-      }
-      url = response.headers.get("Link")?.match(/<(https:\/\/api\.github\.com\/[^>]+)>; rel="next"/)?.[1];
-    }
-    cases.push(...loaded);
-    rebuildIndex();
+    const rows = await Staff.call("/rest/v1/claim_cases?select=*&order=created_at.desc", {}, true);
+    addShared(rows || []);
     syncStatus.textContent = "";
-    renderResults();
   } catch {
-    syncStatus.textContent = "등록 글을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.";
+    syncStatus.textContent = "공유 사례를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.";
   }
 }
+
+async function deleteShared(record, button) {
+  if (!window.confirm(`"${record.title}" 사례를 삭제할까요? 첨부파일도 함께 삭제됩니다.`)) return;
+  button.disabled = true;
+  try {
+    await Staff.call(`/rest/v1/claim_cases?id=eq.${encodeURIComponent(record.dbId)}`, { method: "DELETE" });
+    const paths = record.files.map(file => file.path).filter(Boolean);
+    if (paths.length) {
+      await Staff.call(`/storage/v1/object/${FILE_BUCKET}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prefixes: paths })
+      }).catch(() => {});
+    }
+    cases.splice(cases.indexOf(record), 1);
+    rebuildIndex();
+    renderResults();
+  } catch (error) {
+    button.disabled = false;
+    window.alert(error.message === "login" ? "로그인이 만료되었습니다. 직원 로그인 후 다시 시도해 주세요." : "삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+  }
+}
+
+const claimForm = document.querySelector("#claim-draft");
+const claimLogin = document.querySelector("#claim-login");
+const claimError = document.querySelector("#claim-error");
+const claimSend = document.querySelector("#claim-send");
+const claimFiles = document.querySelector("#claim-files");
+
+function showClaimForm() {
+  const user = Staff.signedIn() ? Staff.me() : null;
+  claimForm.hidden = !user;
+  claimLogin.hidden = !!user;
+  if (user) document.querySelector("#claim-who").textContent = `${user.name || user.email || "직원"} 님으로 등록합니다.`;
+}
+
+document.querySelector("#claim-login-link").addEventListener("click", () => {
+  try { sessionStorage.setItem("bj_return", "cases.html?category=claims#claim-submit"); } catch {}
+});
+
+function checkFiles(list) {
+  if (list.length > MAX_FILES) return `첨부파일은 최대 ${MAX_FILES}개까지 올릴 수 있습니다.`;
+  for (const file of list) {
+    if (!/\.(pdf|txt)$/i.test(file.name)) return `${file.name}: PDF 또는 TXT 파일만 올릴 수 있습니다.`;
+    if (file.size > MAX_FILE_BYTES) return `${file.name}: 파일당 20MB 이하만 올릴 수 있습니다.`;
+  }
+  return "";
+}
+
+claimForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  claimError.textContent = "";
+  const title = document.querySelector("#claim-title").value.trim();
+  const keywords = document.querySelector("#claim-keywords").value.trim();
+  const summary = document.querySelector("#claim-summary").value.trim();
+  const files = [...claimFiles.files];
+  if (!title || !summary) {
+    document.querySelector(title ? "#claim-summary" : "#claim-title").focus();
+    return;
+  }
+  const problem = checkFiles(files);
+  if (problem) {
+    claimError.textContent = problem;
+    claimFiles.focus();
+    return;
+  }
+  const user = Staff.me();
+  if (!user) return showClaimForm();
+  claimSend.disabled = true;
+  const uploaded = [];
+  try {
+    for (const [i, file] of files.entries()) {
+      claimSend.textContent = `파일 올리는 중 (${i + 1}/${files.length})`;
+      const ext = file.name.split(".").pop().toLowerCase();
+      const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      await Staff.call(`/storage/v1/object/${FILE_BUCKET}/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": ext === "pdf" ? "application/pdf" : "text/plain; charset=utf-8", "x-upsert": "false" },
+        body: file
+      });
+      uploaded.push({ name: file.name, path });
+    }
+    claimSend.textContent = "등록하는 중…";
+    const rows = await Staff.call("/rest/v1/claim_cases?select=*", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({ title, keywords, summary, files: uploaded })
+    });
+    claimForm.reset();
+    addShared(rows || []);
+    claimError.textContent = "";
+    status.textContent = "사례가 등록되었습니다.";
+    results.scrollIntoView({ block: "start", behavior: "smooth" });
+  } catch (error) {
+    if (uploaded.length) {
+      Staff.call(`/storage/v1/object/${FILE_BUCKET}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prefixes: uploaded.map(file => file.path) })
+      }).catch(() => {});
+    }
+    claimError.textContent = error.message === "login"
+      ? "로그인이 만료되었습니다. 직원 로그인을 다시 한 뒤 등록해 주세요."
+      : error.status === 401 || error.status === 403
+        ? "승인된 직원 계정만 등록할 수 있습니다. 지사 관리자에게 문의하세요."
+        : "등록하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+    if (error.message === "login") showClaimForm();
+  } finally {
+    claimSend.disabled = false;
+    claimSend.textContent = "등록하기";
+  }
+});
 
 document.title = `약관본부 AI | ${category} 검색`;
 input.value = submitted;
@@ -299,30 +469,11 @@ document.querySelector("#case-filters").hidden = claims;
 document.querySelector("#claim-jump").hidden = !claims;
 document.querySelector("#claim-submit").hidden = !claims;
 document.querySelector("#case-submit").hidden = claims;
-document.querySelector("#claim-draft").addEventListener("submit", event => {
-  event.preventDefault();
-  const title = document.querySelector("#claim-title").value.trim();
-  const keywords = document.querySelector("#claim-keywords").value.trim();
-  const summary = document.querySelector("#claim-summary").value.trim();
-  if (!title || !summary) {
-    document.querySelector(title ? "#claim-summary" : "#claim-title").focus();
-    return;
-  }
-  const query = new URLSearchParams({
-    title: `[보험금 청구사례] ${title}`,
-    body: `## 검색 키워드\n${keywords}\n\n## 사례 내용\n${summary}\n\n## 출처 및 첨부\n\n<!-- 여기에 공개 가능한 PDF·TXT 파일을 첨부하세요. -->\n`
-  });
-  location.assign(`${event.currentTarget.action}?${query}`);
-});
 input.placeholder = claims ? "예: 실손, 진단비" : "예: 사망, 시효, 사실혼";
 example.textContent = exampleQuestion;
-const submissionLinks = document.querySelector("#case-submit-links");
-const templates = claims ? [["보험금 청구사례", "claim"]] : [["판례", "decision"], ["조정례", "mediation"]];
-if (!claims && !legal) templates.push(["보험금 청구사례", "claim"]);
-for (const [label, template] of templates) {
-  link(submissionLinks, `${label} 작성·첨부`, `${issuePage}/new?template=${template}.md`);
-}
 rebuildIndex();
 renderResults();
-syncStatus.textContent = "등록 글을 불러오는 중입니다…";
-loadCommunityCases();
+showClaimForm();
+window.addEventListener("storage", showClaimForm);
+syncStatus.textContent = "공유 사례를 불러오는 중입니다…";
+loadSharedCases();
