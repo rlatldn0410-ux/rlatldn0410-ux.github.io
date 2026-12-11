@@ -109,12 +109,13 @@ const CaseSearch = (() => {
   function index(records) {
     const frequencies = new Map();
     const rows = records.map(record => {
-      const phrases = [record.title, record.tags || "", record.reference, record.summary.slice(0, 1600),
+      const filenames = (record.files || []).map(file => file.name);
+      const phrases = [record.title, record.tags || "", record.reference, record.summary.slice(0, 1600), ...filenames,
         ...(examples[record.pdf || record.source || record.reference] || [])].filter(Boolean);
       const vectors = phrases.map(grams);
       const unique = new Set(vectors.flatMap(vector => [...vector]));
       for (const term of unique) frequencies.set(term, (frequencies.get(term) || 0) + 1);
-      const fields = [record.title, record.reference, record.summary, ...(record.tags || "").split(/\s+/),
+      const fields = [record.title, record.reference, record.summary, ...filenames, ...(record.tags || "").split(/\s+/),
         ...(examples[record.pdf || record.source || record.reference] || [])].filter(Boolean).map(keywordForm);
       return { record, vectors, fields };
     });

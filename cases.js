@@ -127,7 +127,7 @@ const initialQuestion = params.get("q")?.trim().slice(0, 300) || "";
 const scope = params.get("category");
 const claims = scope === "claims";
 const legal = scope === "legal";
-const category = claims ? "보험금 청구사례" : legal ? "판례·조정례" : "전체 자료";
+const category = claims ? "청구사례 공유" : legal ? "판례·조정례" : "전체 자료";
 const exampleQuestion = claims ? "실손" : "사망";
 const form = document.querySelector("#case-form");
 const input = document.querySelector("#case-query");
@@ -142,9 +142,11 @@ let submitted = initialQuestion;
 let followUpScope = null;
 let lastMatches = [];
 let retrieve;
+let retrieveRelated;
 
 function rebuildIndex() {
   retrieve = CaseSearch.index((!claims && !legal) ? cases : cases.filter(record => (record.type === "보험금 청구사례") === claims));
+  if (claims) retrieveRelated = CaseSearch.index(cases.filter(record => record.type !== "보험금 청구사례"));
 }
 
 function addText(parent, element, text, className) {
@@ -170,24 +172,31 @@ function renderResults() {
   const query = submitted.replace(/^(그\s*중(에서)?|이\s*중(에서)?|그럼)\s*/, "");
   const detailRequest = followUpScope && /^(요약|핵심|결론|원문|다운로드|pdf|다시|자세히)/i.test(query);
   const matches = engine(detailRequest ? "" : query, type.value);
-  lastMatches = matches;
+  const related = claims && !followUpScope && query
+    ? retrieveRelated(query.replace(/(?:보험금\s*)?청구\s*사례/g, "").trim() || query, "")
+    : [];
+  const displayed = [...matches, ...related];
+  lastMatches = displayed;
   responsePanel.hidden = !submitted;
   answer.replaceChildren();
-  if (submitted && matches.length) {
-    addText(answer, "p", matches.length > 1 ? "질문과 가까운 자료는 다음과 같습니다." : "다음 자료에서 질문과 관련된 쟁점을 다룹니다.");
-    for (const [i, record] of matches.slice(0, 3).entries()) {
+  if (submitted && displayed.length) {
+    addText(answer, "p", displayed.length > 1 ? "질문과 가까운 자료는 다음과 같습니다." : "다음 자료에서 질문과 관련된 쟁점을 다룹니다.");
+    for (const [i, record] of displayed.slice(0, 3).entries()) {
       const p = addText(answer, "p", "", "answer-source");
       const source = addText(p, "a", record.title);
       source.href = "#result-" + i;
-      addText(p, "span", " · " + record.reference);
+      addText(p, "span", ` · ${record.type} · ${record.reference}`);
       addText(answer, "p", record.summary.slice(0, 600), "answer-detail");
     }
   } else if (submitted) {
     addText(answer, "p", "현재 자료에서 이 질문에 답할 근거를 찾지 못했습니다. 사건번호나 보험금 종류, 쟁점으로 다시 물어보세요.");
   }
   results.replaceChildren();
-  status.textContent = matches.length ? `자료 ${matches.length}건` : "일치하는 자료가 없습니다. 보험금 유형이나 사건번호로 다시 검색해 보세요.";
-  for (const [index, record] of matches.entries()) {
+  status.textContent = displayed.length
+    ? (claims && !followUpScope ? `공유 청구사례 ${matches.length}건 · 관련 판례·조정례 ${related.length}건` : `자료 ${displayed.length}건`)
+    : (claims && !submitted ? "현재 공개된 청구사례가 없습니다." : "일치하는 자료가 없습니다. 보험금 유형이나 사건번호로 다시 검색해 보세요.");
+  for (const [index, record] of displayed.entries()) {
+    if (related.length && index === matches.length) addText(results, "h2", "관련 판례·조정례", "case-related");
     const card = document.createElement("article");
     card.id = "result-" + index;
     addText(card, "p", `${record.type} · ${record.reference}`, "case-meta");
@@ -201,6 +210,7 @@ function renderResults() {
     if (record.source && record.source !== record.pdf) link(links, record.community ? "게시글·출처·첨부 보기" : (record.sourceLabel || "공식 출처"), record.source);
     if (record.note) addText(links, "span", record.note, "case-note");
     if (record.attachment) link(links, "공식 HWP 원문", record.attachment);
+    for (const file of record.files || []) link(links, file.name, file.url);
     results.append(card);
   }
 }
@@ -228,17 +238,33 @@ example.addEventListener("click", () => {
 function toCommunityCase(issue) {
   const title = /^\[(보험금 청구사례|판례|조정례)\]\s*(.+)$/u.exec(issue.title);
   if (issue.pull_request || !title || typeof issue.body !== "string" || !Number.isSafeInteger(issue.number)) return null;
-  const summary = issue.body
-    .replace(/<!--[\s\S]*?-->/g, "")
+  const body = issue.body.replace(/<!--[\s\S]*?-->/g, "");
+  const keywords = /^## 검색 키워드[^\S\n]*\n([^\n]*)/m.exec(body)?.[1].trim() || "";
+  const content = body.replace(/^## 검색 키워드[^\S\n]*\n[^\n]*/m, "");
+  const files = [];
+  const seen = new Set();
+  const summary = content
+    .replace(/\[([^\]\n]+)\]\(<?(https:\/\/github\.com\/user-attachments\/files\/\d+\/[^\s<>)]+)>?\)/g, (full, label, url) => {
+      let name = label;
+      try { name = decodeURIComponent(new URL(url).pathname.split("/").pop()); } catch {}
+      if (!/\.(pdf|txt)$/i.test(name) && !/\.(pdf|txt)$/i.test(label)) return full;
+      if (!seen.has(url)) {
+        files.push({ name, url });
+        seen.add(url);
+      }
+      return "";
+    })
     .replace(/^## 출처 및 첨부\s*$/m, "\n")
     .replace(/^(?:## 사례 내용|보험금 유형과 주요 쟁점, 처리 결과를 자유롭게 작성해 주세요\.|공개 원문 주소를 붙여넣거나, 공개 가능한 파일을 편집기에 끌어다 놓으세요\.)$/gm, "")
     .trim();
-  if (!summary) return null;
+  if (!summary && !files.length) return null;
   return {
     type: title[1],
     title: title[2].trim(),
     reference: `등록 자료 #${issue.number}`,
-    summary,
+    summary: summary || "첨부파일에서 사례 내용을 확인할 수 있습니다.",
+    tags: keywords,
+    files,
     source: `${issuePage}/${issue.number}`,
     community: true
   };
@@ -270,6 +296,24 @@ document.title = `약관본부 AI | ${category} 검색`;
 input.value = submitted;
 document.querySelector(claims ? "#case-claims" : legal ? "#case-legal" : "#case-all").setAttribute("aria-current", "page");
 document.querySelector("#case-filters").hidden = claims;
+document.querySelector("#claim-jump").hidden = !claims;
+document.querySelector("#claim-submit").hidden = !claims;
+document.querySelector("#case-submit").hidden = claims;
+document.querySelector("#claim-draft").addEventListener("submit", event => {
+  event.preventDefault();
+  const title = document.querySelector("#claim-title").value.trim();
+  const keywords = document.querySelector("#claim-keywords").value.trim();
+  const summary = document.querySelector("#claim-summary").value.trim();
+  if (!title || !summary) {
+    document.querySelector(title ? "#claim-summary" : "#claim-title").focus();
+    return;
+  }
+  const query = new URLSearchParams({
+    title: `[보험금 청구사례] ${title}`,
+    body: `## 검색 키워드\n${keywords}\n\n## 사례 내용\n${summary}\n\n## 출처 및 첨부\n\n<!-- 여기에 공개 가능한 PDF·TXT 파일을 첨부하세요. -->\n`
+  });
+  location.assign(`${event.currentTarget.action}?${query}`);
+});
 input.placeholder = claims ? "예: 실손, 진단비" : "예: 사망, 시효, 사실혼";
 example.textContent = exampleQuestion;
 const submissionLinks = document.querySelector("#case-submit-links");

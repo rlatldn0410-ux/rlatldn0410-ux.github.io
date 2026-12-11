@@ -46,13 +46,15 @@
 <main class="rail case-main">
 <nav class="case-tabs" aria-label="사례 카테고리">
 <a href="cases.html" id="case-all">전체 자료</a>
-<a href="cases.html?category=claims" id="case-claims">보험금 청구사례</a>
+<a href="cases.html?category=claims" id="case-claims">청구사례 공유</a>
 <a href="cases.html?category=legal" id="case-legal">판례·조정례</a>
+<a href="app.html#sales-library">영업자료실 <small>직원 전용</small></a>
 </nav>
 <form id="case-form" class="case-panel">
 <label for="case-query">키워드 또는 질문을 입력하세요</label>
 <div class="case-actions"><input id="case-query" name="q" maxlength="300" placeholder="예: 사망, 시효, 사실혼" autocomplete="off"><button class="cta">검색</button></div>
 <button type="button" id="case-example" class="case-example">사망</button>
+<a class="case-jump" id="claim-jump" href="#claim-submit" hidden>사례 등록 · PDF/TXT 첨부</a>
 </form>
 <div class="case-filters" id="case-filters">
 <label for="case-type">자료 유형</label>
@@ -66,7 +68,22 @@
 <p id="case-status" role="status"></p>
 <div id="case-results" class="case-results"></div>
 <noscript>자료 검색을 이용하려면 JavaScript를 켜 주세요.</noscript>
-<section class="case-panel case-submit" aria-labelledby="case-submit-heading">
+<section class="case-panel case-submit" id="claim-submit" hidden aria-labelledby="claim-submit-title">
+<h2 id="claim-submit-title">청구사례 등록</h2>
+<form id="claim-draft" action="https://github.com/rlatldn0410-ux/rlatldn0410-ux.github.io/issues/new" method="get">
+<label for="claim-title">사례 제목</label>
+<input id="claim-title" maxlength="100" required placeholder="예: 도수치료 실손보험금 청구">
+<label for="claim-keywords">검색 키워드</label>
+<input id="claim-keywords" maxlength="150" placeholder="예: 실손, 도수치료, 지급 거절">
+<label for="claim-summary">사례 내용</label>
+<textarea id="claim-summary" rows="3" maxlength="1200" required placeholder="주요 쟁점과 처리 결과를 적어 주세요."></textarea>
+<p id="claim-attach-help">다음 화면에서 GitHub에 로그인하고 PDF·TXT 파일을 첨부하세요. 제출 즉시 GitHub에 공개되므로 개인정보를 지운 자료만 올려 주세요. 운영자가 승인하면 검색에 반영됩니다.</p>
+<button class="cta" aria-describedby="claim-attach-help">GitHub에서 파일 첨부 및 제출</button>
+</form>
+<noscript><a href="https://github.com/rlatldn0410-ux/rlatldn0410-ux.github.io/issues/new?template=claim.md">GitHub에서 청구사례 등록</a></noscript>
+</section>
+
+<section class="case-panel case-submit" id="case-submit" aria-labelledby="case-submit-heading">
 <details><summary id="case-submit-heading">사례 글쓰기·파일 제출</summary>
 <p>GitHub에 로그인하면 글을 자유롭게 작성하고 공개 가능한 파일을 첨부할 수 있습니다. 운영자가 승인하면 자료실과 AI 검색에 반영됩니다.</p>
 <p>제출한 글과 첨부는 GitHub에 공개됩니다. 이름, 연락처, 진료기록 등 개인정보를 지운 자료만 올려 주세요.</p>

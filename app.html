@@ -88,7 +88,8 @@ input[type=text],input[type=number],input[type=password],select,textarea{min-hei
 <div id="staff-sales" hidden>
   <button type="button" id="sales-toggle" aria-controls="sales-content" aria-expanded="false">영업자료실</button>
   <section id="sales-content" hidden aria-labelledby="sales-title">
-    <h2 id="sales-title">사례별 상담화법</h2>
+    <h2 id="sales-title" tabindex="-1">사례별 상담화법</h2>
+    <p><a href="cases.html?category=claims">청구사례 공유로 돌아가기</a></p>
     <label for="sales-filter">상담 상황</label>
     <select id="sales-filter"><option value="">전체</option></select>
     <label for="sales-search">검색</label>

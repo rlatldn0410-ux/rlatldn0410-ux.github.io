@@ -113,7 +113,11 @@
   function sync() {
     room.hidden = !authorized();
     if (room.hidden) clear();
-    else if (location.hash === "#sales-library" && content.hidden) open();
+    else if (location.hash === "#sales-library" && content.hidden) {
+      open();
+      document.querySelector("#sales-title").focus({ preventScroll: true });
+      room.scrollIntoView({ block: "start" });
+    }
   }
   toggle.addEventListener("click", () => { if (content.hidden) open(); else clear(); });
   filter.addEventListener("change", render);

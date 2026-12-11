@@ -40,3 +40,16 @@
   .case-tabs a { text-align:center; padding:10px 4px; font-size:14.5px; white-space:nowrap; }
   .case-main { padding-top:20px; }
 }
+
+.case-tabs small { font-size:.75em; }
+.case-jump { display:inline-block; margin:12px 0 0 12px; color:var(--navy); font-weight:700; }
+.case-jump[hidden] { display:none; }
+#claim-submit { scroll-margin-top:84px; }
+#claim-draft { display:grid; gap:8px; }
+#claim-draft label { margin-top:6px; }
+#claim-draft input,#claim-draft textarea { width:100%; box-sizing:border-box; border:1px solid #8b94a2; border-radius:8px; padding:10px; font:inherit; }
+#claim-draft button { justify-self:start; }
+.case-related { color:var(--sub); margin-top:12px; }
+@media (max-width:860px) {
+  .case-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
