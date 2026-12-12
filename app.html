@@ -99,6 +99,9 @@ input[type=text],input[type=number],input[type=password],select,textarea{min-hei
   </section>
 </div>
 <script defer src="sales-library.js"></script>
+<a id="bosangFab" href="bosang/" hidden>✎ 보험금 청구</a>
+<style>#bosangFab{position:fixed;right:18px;bottom:18px;z-index:40;background:#1f3a63;color:#fff;text-decoration:none;font:700 16px/1 system-ui,sans-serif;padding:15px 20px;border-radius:999px;box-shadow:0 10px 24px -8px rgba(31,58,99,.55),inset 0 -3px #c9a24b}#bosangFab[hidden]{display:none}#bosangFab:hover{background:#16304f}@media print{#bosangFab{display:none}}</style>
+<script>(function(){var f=document.getElementById("bosangFab"),l=document.getElementById("lock");function s(){f.hidden=!(l&&l.hidden&&window.BJ&&window.BJ.user&&window.BJ.user.status==="approved");}window.addEventListener("bj:ready",s);if(l)new MutationObserver(s).observe(l,{attributes:true,attributeFilter:["hidden"]});s();})();</script>
 <div id="appRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"></script>
