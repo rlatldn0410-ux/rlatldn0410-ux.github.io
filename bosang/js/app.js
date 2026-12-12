@@ -101,6 +101,7 @@ const getTg = n => $(`.tg[data-name="${n}"] .on`)?.dataset.v;
 function setTg(n, v) { $$(`.tg[data-name="${n}"] button`).forEach(b => b.classList.toggle("on", b.dataset.v === String(v))); syncTg(); }
 function syncTg() {
   $$(".pOnly").forEach(e => e.hidden = getTg("pSame") === "1");
+  $$(".bOnly").forEach(e => e.hidden = getTg("bSame") === "1");
   $$(".aOnly").forEach(e => e.hidden = getTg("acctMode") === "auto");
   const need = NEED_DOCS[getTg("accType")] || [];
   $("#needBox").innerHTML = `<b>📋 준비 서류</b> ${need.map(esc).join(" · ")} <small>(청구 금액·담보에 따라 추가될 수 있음)</small>`;
@@ -109,9 +110,10 @@ $$(".tg").forEach(t => t.addEventListener("click", e => { const b = e.target.clo
 $("#itemChips").innerHTML = ITEMS.map(t => `<button type="button" class="chip" data-v="${t}">${t}</button>`).join("");
 $("#itemChips").onclick = e => e.target.closest(".chip")?.classList.toggle("on");
 F.elements.bank.innerHTML = `<option value="">선택</option>` + BANKS.map(b => `<option>${b}</option>`).join("");
-["phone", "pPhone"].forEach(n => F.elements[n].addEventListener("input", e => e.target.value = fmtPhone(e.target.value)));
-["rrn1", "rrn2", "acct"].forEach(n => F.elements[n].addEventListener("input", e => e.target.value = e.target.value.replace(/\D/g, "")));
+["phone", "pPhone", "bPhone"].forEach(n => F.elements[n].addEventListener("input", e => e.target.value = fmtPhone(e.target.value)));
+["rrn1", "rrn2", "bRrn1", "bRrn2", "acct"].forEach(n => F.elements[n].addEventListener("input", e => e.target.value = e.target.value.replace(/\D/g, "")));
 F.elements.rrn1.addEventListener("input", e => { if (e.target.value.length === 6) F.elements.rrn2.focus(); });
+F.elements.bRrn1.addEventListener("input", e => { if (e.target.value.length === 6) F.elements.bRrn2.focus(); });
 F.elements.accDesc.addEventListener("input", e => $("#descCnt").textContent = `${e.target.value.length}/100`);
 $$("[data-eye]").forEach(b => b.onclick = () => { const i = F.elements[b.dataset.eye]; i.type = i.type === "password" ? "text" : "password"; b.textContent = i.type === "password" ? "보기" : "숨김"; });
 
@@ -127,10 +129,12 @@ document.addEventListener("click", e => { if (!e.target.closest(".ac")) $("#acLi
 
 function fillCustomer(c) {
   if (!c) return; S.custId = c.id;
-  const [r1, r2] = (c.rrn || "").split("-");
+  const [r1, r2] = (c.rrn || "").split("-"), [b1, b2] = (c.bRrn || "").split("-");
   Object.entries({ name: c.name, rrn1: r1 || "", rrn2: r2 || "", phone: c.phone, job: c.job, addr: c.addr, addr2: c.addr2,
-    pName: c.pName, pRel: c.pRel, pPhone: c.pPhone, bank: c.bank, acct: c.acct, holder: c.holder }).forEach(([k, v]) => F.elements[k].value = v || "");
+    pName: c.pName, pRel: c.pRel, pPhone: c.pPhone, bank: c.bank, acct: c.acct, holder: c.holder,
+    bName: c.bName, bRrn1: b1 || "", bRrn2: b2 || "", bPhone: c.bPhone, bRel: c.bRel, bAddr: c.bAddr, nation: c.nation || "대한민국", email: c.email }).forEach(([k, v]) => F.elements[k].value = v || "");
   setTg("pSame", c.pSame === false ? 0 : 1); setTg("notify", c.notify || "planner"); setTg("acctMode", c.acctMode || "auto");
+  setTg("bSame", c.bSame === false ? 0 : 1); setTg("owner", c.owner === "0" ? 0 : 1);
 }
 
 // 주소검색 (다음 우편번호 서비스 — 무료, 키 불필요)
@@ -186,6 +190,8 @@ function collect() {
   return {
     name: fv("name"), rrn, birth, phone: fv("phone"), job: fv("job"), addr: fv("addr"), addr2: fv("addr2"),
     pSame: getTg("pSame") === "1", pName: fv("pName"), pRel: fv("pRel"), pPhone: fv("pPhone"), notify: getTg("notify"),
+    bSame: getTg("bSame") === "1", bName: fv("bName"), bRrn: fv("bRrn1") && fv("bRrn2") ? `${fv("bRrn1")}-${fv("bRrn2")}` : "",
+    bPhone: fv("bPhone"), bRel: fv("bRel"), bAddr: fv("bAddr"), owner: getTg("owner"), nation: fv("nation"), email: fv("email"),
     accType: getTg("accType"), accDate: fv("accDate"), hosp: fv("hosp"), accDesc: fv("accDesc"), diag: fv("diag"), claimKind: getTg("claimKind"),
     items: $$("#itemChips .on").map(c => c.dataset.v),
     acctMode: getTg("acctMode"), bank: fv("bank"), acct: fv("acct"), holder: fv("holder"), sign: sig.signed ? sig.url() : ""
@@ -197,6 +203,9 @@ function validate(d) {
   if (!/^\d{6}-\d{7}$/.test(d.rrn)) return "주민등록번호 13자리를 입력하세요";
   if (!/^01\d-\d{3,4}-\d{4}$/.test(d.phone)) return "휴대폰 번호를 확인하세요";
   if (!d.pSame && !d.pName) return "계약자 성명을 입력하세요";
+  if (!d.bSame && !d.bName) return "수익자 성명을 입력하세요";
+  if (!d.bSame && (fv("bRrn1") || fv("bRrn2")) && !/^\d{6}-\d{7}$/.test(d.bRrn)) return "수익자 주민등록번호 13자리를 확인하세요";
+  if (!d.nation) return "국적을 입력하세요 (예: 대한민국)";
   if (!d.accDate) return "진료(사고)일자를 입력하세요";
   if (d.acctMode === "manual" && (!d.bank || !d.acct)) return "은행과 계좌번호를 입력하세요";
   if (!d.sign) return "피보험자 서명이 필요합니다";
@@ -368,7 +377,7 @@ async function log(t) { const c = S.claim; if (!c) return; c.log.push(`${ymdhms(
 
 function resetForm(keepCustomer) {
   if (!keepCustomer) { F.reset(); S.custId = null; sig.clear(); S.files = []; $$("#itemChips .on").forEach(c => c.classList.remove("on"));
-    $$(".ag").forEach(c => c.checked = false); $("#agAll").checked = false; ["pSame", "notify", "acctMode", "accType", "scan", "claimKind"].forEach(n => setTg(n, { pSame: 1, notify: "planner", acctMode: "auto", accType: "질병", scan: 0, claimKind: "최초" }[n])); }
+    $$(".ag").forEach(c => c.checked = false); $("#agAll").checked = false; ["pSame", "bSame", "owner", "notify", "acctMode", "accType", "scan", "claimKind"].forEach(n => setTg(n, { pSame: 1, bSame: 1, owner: 1, notify: "planner", acctMode: "auto", accType: "질병", scan: 0, claimKind: "최초" }[n])); }
   F.elements.cover.checked = true; S.claim = null; S.ins = null; renderThumbs(); renderInsGrid(); $("#descCnt").textContent = `${F.elements.accDesc.value.length}/100`;
 }
 $("#finBtn").onclick = () => { resetForm(false); goStep(0); toast("청구가 저장되었습니다. [청구내역]에서 확인하세요."); };
@@ -426,20 +435,21 @@ $("#cuQ").oninput = renderCustomers;
 const CF = $("#cuForm"); CF.elements.bank.innerHTML = `<option value="">선택</option>` + BANKS.map(b => `<option>${b}</option>`).join("");
 let editing = null;
 function editCustomer(c) {
-  editing = c || { id: uid(), created: ymdhms(), pSame: true, acctMode: "manual", notify: "planner" };
-  ["name", "rrn", "phone", "job", "addr", "addr2", "bank", "acct", "holder", "pName", "memo"].forEach(k => CF.elements[k].value = editing[k] || "");
+  editing = c || { id: uid(), created: ymdhms(), pSame: true, bSame: true, owner: "1", nation: "대한민국", acctMode: "manual", notify: "planner" };
+  ["name", "rrn", "phone", "job", "addr", "addr2", "bank", "acct", "holder", "pName", "memo", "nation", "email", "bName", "bRel", "bRrn", "bPhone", "bAddr"].forEach(k => CF.elements[k].value = editing[k] || "");
   $("#cuDel").hidden = !c; $("#cuDlg").showModal();
 }
 $("#cuNew").onclick = () => editCustomer(null);
 $("#cuBody").onclick = e => { const id = e.target.dataset.edit || e.target.dataset.claim; if (!id) return; const c = S.customers.find(x => x.id === id);
   if (e.target.dataset.edit) editCustomer(c); else startClaimFor(c); };
-CF.elements.phone.addEventListener("input", e => e.target.value = fmtPhone(e.target.value));
+["phone", "bPhone"].forEach(n => CF.elements[n].addEventListener("input", e => e.target.value = fmtPhone(e.target.value)));
 $("#cuDlg").addEventListener("close", async () => {
   const v = $("#cuDlg").returnValue; if (v === "cancel" || !v) return;
   if (v === "del") { if (!confirm(`${editing.name} 고객을 삭제할까요? (청구내역은 유지)`)) return; await DB.del("customers", editing.id); S.customers = S.customers.filter(c => c.id !== editing.id); return renderCustomers(); }
-  const c = { ...editing }; ["name", "rrn", "phone", "job", "addr", "addr2", "bank", "acct", "holder", "pName", "memo"].forEach(k => c[k] = CF.elements[k].value.trim());
+  const c = { ...editing }; ["name", "rrn", "phone", "job", "addr", "addr2", "bank", "acct", "holder", "pName", "memo", "nation", "email", "bName", "bRel", "bRrn", "bPhone", "bAddr"].forEach(k => c[k] = CF.elements[k].value.trim());
   if (!c.name) return toast("성명을 입력하세요");
   if (c.pName && c.pName !== c.name) c.pSame = false;
+  c.bSame = !c.bName || c.bName === c.name;
   if (c.acct) c.acctMode = "manual";
   c.updated = ymdhms(); await DB.put("customers", c);
   const i = S.customers.findIndex(x => x.id === c.id); i >= 0 ? S.customers[i] = c : S.customers.push(c);
@@ -619,7 +629,7 @@ $("#selSize").oninput = e => { T.fields[T.sel].size = +e.target.value; renderTpl
 $("#selW").oninput = e => { T.fields[T.sel].w = +e.target.value; renderTpl(); };
 $("#selDel").onclick = () => { T.fields.splice(T.sel, 1); T.sel = -1; renderTpl(); };
 const SAMPLE = { name: "홍길동", rrn: "850302-1234567", birth: "1985-03-02", phone: "010-1234-5678", job: "회사원", addr: "(31122) 충남 천안시 서북구 예시로 123", addr2: "101동 1001호",
-  pSame: true, accType: "질병", accDate: ymd(), hosp: "천안○○내과", accDesc: "감기 증상으로 통원 치료", bank: "KB국민", acct: "123456789012", holder: "홍길동", acctMode: "manual" };
+  pSame: true, bSame: true, owner: "1", nation: "대한민국", accType: "질병", accDate: ymd(), hosp: "천안○○내과", accDesc: "감기 증상으로 통원 치료", bank: "KB국민", acct: "123456789012", holder: "홍길동", acctMode: "manual" };
 $("#tplPrev").onclick = async () => {
   if (!T.pages.length) return toast("양식 파일을 먼저 올리세요");
   const c = document.createElement("canvas"); c.width = 300; c.height = 100; const g = c.getContext("2d"); FONT(g, 46, 700); g.fillStyle = "#123"; g.fillText("홍길동", 60, 66);

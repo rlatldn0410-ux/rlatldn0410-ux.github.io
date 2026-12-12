@@ -71,6 +71,20 @@
         </div>
       </fieldset>
 
+      <fieldset><legend>수익자 <small>(보험금 받으실 분)</small></legend>
+        <div class="g4">
+          <div class="s2"><span class="lb">피보험자와 동일 여부</span><div class="tg" data-name="bSame"><button data-v="1" class="on">예</button><button data-v="0">아니오</button></div></div>
+          <div class="s2"><span class="lb">실제 소유자 여부 <small>(보험금을 본인이 받아 쓰면 '예')</small></span><div class="tg" data-name="owner"><button data-v="1" class="on">예</button><button data-v="0">아니오</button></div></div>
+          <label class="bOnly">수익자 성명 *<input name="bName"></label>
+          <label class="bOnly s2">수익자 주민등록번호<span class="rrn"><input name="bRrn1" maxlength="6" inputmode="numeric" placeholder="앞 6자리"><b>-</b><input name="bRrn2" maxlength="7" inputmode="numeric" type="password" placeholder="뒤 7자리"><button type="button" class="eye" data-eye="bRrn2">보기</button></span></label>
+          <label class="bOnly">피보험자와 관계<input name="bRel" list="rels" placeholder="배우자, 부, 모, 자녀…"></label>
+          <label class="bOnly">수익자 휴대폰<input name="bPhone" inputmode="tel" placeholder="010-0000-0000"></label>
+          <label class="bOnly s3">수익자 주소<input name="bAddr" placeholder="주소"></label>
+          <label>국적<input name="nation" value="대한민국" placeholder="대한민국"></label>
+          <label class="s3">이메일(선택)<input name="email" type="email" inputmode="email" placeholder="example@naver.com"></label>
+        </div>
+      </fieldset>
+
       <fieldset><legend>진료 정보</legend>
         <div class="g4">
           <div class="s2"><span class="lb">사고유형 *</span><div class="tg" data-name="accType"><button data-v="질병" class="on">질병</button><button data-v="상해">상해</button><button data-v="교통사고">교통사고</button></div></div>
@@ -224,6 +238,10 @@
       <label class="s2">주소<input name="addr"></label><label class="s2">상세주소<input name="addr2"></label>
       <label>은행<select name="bank"></select></label><label>계좌번호<input name="acct"></label>
       <label>예금주<input name="holder"></label><label>계약자(다를 경우)<input name="pName"></label>
+      <label>국적<input name="nation" placeholder="대한민국"></label><label>이메일<input name="email" type="email"></label>
+      <label>수익자(다를 경우)<input name="bName"></label><label>수익자 관계<input name="bRel" list="rels"></label>
+      <label>수익자 주민번호<input name="bRrn" placeholder="000000-0000000"></label><label>수익자 휴대폰<input name="bPhone"></label>
+      <label class="s2">수익자 주소<input name="bAddr"></label>
       <label class="s2">메모<textarea name="memo" rows="2"></textarea></label>
     </div>
     <div class="btns end"><button class="btn ghost danger" value="del" id="cuDel">삭제</button><span class="sp"></span><button class="btn ghost" value="cancel">닫기</button><button class="btn ghost" value="claim">이 고객으로 청구</button><button class="btn primary" value="save">저장</button></div>

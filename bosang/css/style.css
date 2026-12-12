@@ -57,7 +57,7 @@ fieldset{background:#fff;border:1px solid var(--ln);border-radius:var(--r);paddi
 legend{float:left;width:100%;font-weight:800;font-size:16px;margin-bottom:14px;color:var(--p)}
 legend+*{clear:both}
 .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 16px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.s2{grid-column:span 2}.s4{grid-column:1/-1}
+.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:1/-1}
 label,.lb{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#3b4558}
 .lb{flex-direction:row;align-items:center;gap:6px;margin-bottom:6px}
 input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--ln);border-radius:9px;background:#fff;font-weight:400}
@@ -176,12 +176,12 @@ body.locked main,body.locked #tabs,body.locked .me{display:none}
 .toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,20px);background:#162033;color:#fff;padding:12px 20px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:100;max-width:92vw;font-size:14px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
-@media(max-width:980px){.send-grid,.set-grid,.sig-att{grid-template-columns:1fr}.send-side{position:static}.g4{grid-template-columns:1fr 1fr}}
+@media(max-width:980px){.send-grid,.set-grid,.sig-att{grid-template-columns:1fr}.send-side{position:static}.g4{grid-template-columns:1fr 1fr}.s3{grid-column:1/-1}}
 @media(max-width:640px){
   .top{height:auto;flex-wrap:wrap;padding:10px 14px;gap:8px}.brand small{display:none}
   #tabs{order:3;width:100%;margin:0;overflow-x:auto}#tabs button{padding:10px 12px;white-space:nowrap}
   main{padding:14px 12px 100px}.flow li{padding:8px;font-size:12px;gap:6px}.flow i{width:22px;height:22px}
-  .g4,.g2{grid-template-columns:1fr}.s2{grid-column:auto}.seg{width:100%;overflow-x:auto}.seg button{padding:9px 12px;white-space:nowrap}.q{max-width:none}
+  .g4,.g2{grid-template-columns:1fr}.s2,.s3{grid-column:auto}.seg{width:100%;overflow-x:auto}.seg button{padding:9px 12px;white-space:nowrap}.q{max-width:none}
   .ins-grid{grid-template-columns:1fr 1fr}.ins-card{padding:10px;gap:8px}.ins-card .nm{font-size:13px}.mono{width:34px;height:34px;font-size:11px}
   fieldset{padding:16px}.stats{grid-template-columns:repeat(3,1fr)}.tpl-body{grid-template-columns:1fr;grid-template-rows:auto 1fr}.tpl-fields{max-height:30vh;border-right:0;border-bottom:1px solid var(--ln)}
 }

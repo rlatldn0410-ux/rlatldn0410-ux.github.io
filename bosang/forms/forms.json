@@ -1481,7 +1481,7 @@
      "align": "center"
     },
     {
-     "key": "name",
+     "key": "bName",
      "page": 0,
      "x": 0.3209,
      "y": 0.2544,
@@ -1489,7 +1489,7 @@
      "w": 0.1277
     },
     {
-     "key": "phone",
+     "key": "bPhone",
      "page": 0,
      "x": 0.5241,
      "y": 0.2544,
@@ -2064,12 +2064,13 @@
      "w": 0.2856
     },
     {
-     "key": "sangdong",
+     "key": "bNameS",
      "page": 0,
      "x": 0.3713,
      "y": 0.4562,
      "size": 15,
      "align": "center",
+     "w": 0.1596,
      "clr": [
       0.2889,
       0.4484,
@@ -2078,12 +2079,13 @@
      ]
     },
     {
-     "key": "sangdong",
+     "key": "bRrnS",
      "page": 0,
      "x": 0.6241,
      "y": 0.4562,
      "size": 15,
      "align": "center",
+     "w": 0.168,
      "clr": [
       0.5359,
       0.4484,
@@ -2092,7 +2094,7 @@
      ]
     },
     {
-     "key": "phone",
+     "key": "bPhone",
      "page": 0,
      "x": 0.7929,
      "y": 0.4562,
@@ -2100,7 +2102,7 @@
      "w": 0.1512
     },
     {
-     "key": "addr",
+     "key": "bAddr",
      "page": 0,
      "x": 0.294,
      "y": 0.4749,
@@ -2109,12 +2111,68 @@
      "lines": 1
     },
     {
-     "key": "job",
+     "key": "email",
+     "page": 0,
+     "x": 0.7828,
+     "y": 0.4749,
+     "size": 11,
+     "w": 0.1646
+    },
+    {
+     "key": "bJob",
      "page": 0,
      "x": 0.294,
      "y": 0.4938,
      "size": 14,
      "w": 0.2856
+    },
+    {
+     "key": "chk_brel_spouse",
+     "page": 0,
+     "x": 0.3036,
+     "y": 0.4359,
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "key": "chk_brel_parent",
+     "page": 0,
+     "x": 0.3837,
+     "y": 0.4359,
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "key": "chk_brel_child",
+     "page": 0,
+     "x": 0.4474,
+     "y": 0.4359,
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "key": "chk_brel_sibling",
+     "page": 0,
+     "x": 0.511,
+     "y": 0.4359,
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "key": "chk_brel_etc",
+     "page": 0,
+     "x": 0.6058,
+     "y": 0.4359,
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "key": "brelEtc",
+     "page": 0,
+     "x": 0.6518,
+     "y": 0.4371,
+     "size": 13,
+     "w": 0.1478
     },
     {
      "key": "chk_sms",
@@ -2267,7 +2325,7 @@
      "size": 12
     },
     {
-     "key": "name",
+     "key": "bName",
      "page": 3,
      "x": 0.2049,
      "y": 0.6515,
@@ -2279,7 +2337,8 @@
      "page": 3,
      "x": 0.3192,
      "y": 0.6515,
-     "size": 12
+     "size": 12,
+     "if": "bSameV"
     },
     {
      "key": "todayYY",
@@ -2832,7 +2891,7 @@
      "w": 0.2184
     },
     {
-     "key": "name",
+     "key": "bName",
      "page": 0,
      "x": 0.1495,
      "y": 0.2201,
@@ -2840,7 +2899,7 @@
      "w": 0.1546
     },
     {
-     "key": "rrn",
+     "key": "bRrn",
      "page": 0,
      "x": 0.4116,
      "y": 0.2201,
@@ -2848,7 +2907,7 @@
      "w": 0.2016
     },
     {
-     "key": "phone",
+     "key": "bPhone",
      "page": 0,
      "x": 0.7207,
      "y": 0.2201,
@@ -2856,7 +2915,7 @@
      "w": 0.2184
     },
     {
-     "key": "addr",
+     "key": "bAddr",
      "page": 0,
      "x": 0.1495,
      "y": 0.2554,
@@ -2867,7 +2926,7 @@
      "vc": true
     },
     {
-     "key": "selfRel",
+     "key": "bRel",
      "page": 0,
      "x": 0.7207,
      "y": 0.2554,
@@ -3057,7 +3116,7 @@
      "align": "right"
     },
     {
-     "key": "name",
+     "key": "bName",
      "page": 0,
      "x": 0.7392,
      "y": 0.8341,
@@ -3069,7 +3128,8 @@
      "page": 0,
      "x": 0.8349,
      "y": 0.8327,
-     "size": 13
+     "size": 13,
+     "if": "bSameV"
     },
     {
      "key": "chk_agree",
@@ -3199,7 +3259,7 @@
      "size": 13
     },
     {
-     "key": "name",
+     "key": "bName",
      "page": 3,
      "x": 0.2206,
      "y": 0.8568,
@@ -3211,7 +3271,8 @@
      "page": 3,
      "x": 0.3513,
      "y": 0.8557,
-     "size": 13
+     "size": 13,
+     "if": "bSameV"
     }
    ]
   },
@@ -3251,7 +3312,7 @@
      "w": 0.1932
     },
     {
-     "key": "name",
+     "key": "bName",
      "page": 0,
      "x": 0.2469,
      "y": 0.2322,
@@ -3259,7 +3320,7 @@
      "w": 0.1075
     },
     {
-     "key": "rrn",
+     "key": "bRrn",
      "page": 0,
      "x": 0.4586,
      "y": 0.2322,
@@ -3267,7 +3328,7 @@
      "w": 0.1932
     },
     {
-     "key": "phone",
+     "key": "bPhone",
      "page": 0,
      "x": 0.7492,
      "y": 0.2322,
@@ -3275,7 +3336,7 @@
      "w": 0.1932
     },
     {
-     "key": "addr",
+     "key": "bAddr",
      "page": 0,
      "x": 0.551,
      "y": 0.2601,
@@ -3286,7 +3347,7 @@
      "vc": true
     },
     {
-     "key": "job",
+     "key": "bJob",
      "page": 0,
      "x": 0.2469,
      "y": 0.3255,
@@ -3300,6 +3361,14 @@
      "y": 0.3439,
      "size": 17,
      "align": "center"
+    },
+    {
+     "key": "nationForeign",
+     "page": 0,
+     "x": 0.5745,
+     "y": 0.3439,
+     "size": 13,
+     "w": 0.3696
     },
     {
      "key": "chk_sms",
@@ -3467,7 +3536,7 @@
      "align": "right"
     },
     {
-     "key": "name",
+     "key": "bName",
      "page": 0,
      "x": 0.7509,
      "y": 0.9188,
@@ -3492,7 +3561,8 @@
       0.9087,
       0.9475,
       0.9289
-     ]
+     ],
+     "if": "bSameV"
     },
     {
      "key": "name",
@@ -3663,7 +3733,7 @@
      ]
     },
     {
-     "key": "name",
+     "key": "bName",
      "page": 3,
      "x": 0.4469,
      "y": 0.7263,
@@ -3688,7 +3758,8 @@
       0.7162,
       0.6417,
       0.7376
-     ]
+     ],
+     "if": "bSameV"
     }
    ]
   },
@@ -3870,7 +3941,7 @@
      "w": 0.3696
     },
     {
-     "key": "name",
+     "key": "bName",
      "page": 0,
      "x": 0.2016,
      "y": 0.4029,
@@ -3878,7 +3949,7 @@
      "w": 0.0974
     },
     {
-     "key": "rrn",
+     "key": "bRrn",
      "page": 0,
      "x": 0.3897,
      "y": 0.4029,
@@ -3886,7 +3957,7 @@
      "w": 0.1596
     },
     {
-     "key": "phone",
+     "key": "bPhone",
      "page": 0,
      "x": 0.63,
      "y": 0.4029,
@@ -3902,7 +3973,15 @@
      "align": "center"
     },
     {
-     "key": "addr",
+     "key": "chk_owner_no",
+     "page": 0,
+     "x": 0.89,
+     "y": 0.4135,
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "key": "bAddr",
      "page": 0,
      "x": 0.2016,
      "y": 0.4433,
@@ -3911,6 +3990,14 @@
      "wrap": true,
      "lines": 2,
      "vc": true
+    },
+    {
+     "key": "email",
+     "page": 0,
+     "x": 0.6249,
+     "y": 0.4389,
+     "size": 12,
+     "w": 0.3108
     },
     {
      "key": "bank",
@@ -3985,7 +4072,7 @@
      "align": "right"
     },
     {
-     "key": "name",
+     "key": "bName",
      "page": 0,
      "x": 0.7358,
      "y": 0.8612,
@@ -3997,12 +4084,21 @@
      "page": 0,
      "x": 0.8097,
      "y": 0.8606,
-     "size": 12
+     "size": 12,
+     "if": "bSameV"
     },
     {
      "key": "chk_agree",
      "page": 1,
      "x": 0.7029,
+     "y": 0.4912,
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree_b",
+     "page": 1,
+     "x": 0.8791,
      "y": 0.4912,
      "size": 17,
      "align": "center"
@@ -4016,9 +4112,25 @@
      "align": "center"
     },
     {
+     "key": "chk_agree_b",
+     "page": 1,
+     "x": 0.8791,
+     "y": 0.5635,
+     "size": 17,
+     "align": "center"
+    },
+    {
      "key": "chk_agree",
      "page": 1,
      "x": 0.7029,
+     "y": 0.6629,
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree_b",
+     "page": 1,
+     "x": 0.8791,
      "y": 0.6629,
      "size": 17,
      "align": "center"
@@ -4032,9 +4144,25 @@
      "align": "center"
     },
     {
+     "key": "chk_agree_b",
+     "page": 2,
+     "x": 0.8791,
+     "y": 0.1688,
+     "size": 17,
+     "align": "center"
+    },
+    {
      "key": "chk_agree",
      "page": 2,
      "x": 0.7029,
+     "y": 0.2386,
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree_b",
+     "page": 2,
+     "x": 0.8791,
      "y": 0.2386,
      "size": 17,
      "align": "center"
@@ -4048,9 +4176,25 @@
      "align": "center"
     },
     {
+     "key": "chk_agree_b",
+     "page": 2,
+     "x": 0.8791,
+     "y": 0.3354,
+     "size": 17,
+     "align": "center"
+    },
+    {
      "key": "chk_agree",
      "page": 2,
      "x": 0.7029,
+     "y": 0.7824,
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree_b",
+     "page": 2,
+     "x": 0.8791,
      "y": 0.7824,
      "size": 17,
      "align": "center"
@@ -4064,9 +4208,25 @@
      "align": "center"
     },
     {
+     "key": "chk_agree_b",
+     "page": 2,
+     "x": 0.8791,
+     "y": 0.8792,
+     "size": 17,
+     "align": "center"
+    },
+    {
      "key": "chk_agree",
      "page": 3,
      "x": 0.7029,
+     "y": 0.3303,
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree_b",
+     "page": 3,
+     "x": 0.8791,
      "y": 0.3303,
      "size": 17,
      "align": "center"
@@ -4080,9 +4240,25 @@
      "align": "center"
     },
     {
+     "key": "chk_agree_b",
+     "page": 3,
+     "x": 0.8791,
+     "y": 0.3851,
+     "size": 17,
+     "align": "center"
+    },
+    {
      "key": "chk_agree",
      "page": 3,
      "x": 0.7029,
+     "y": 0.4819,
+     "size": 17,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree_b",
+     "page": 3,
+     "x": 0.8791,
      "y": 0.4819,
      "size": 17,
      "align": "center"
@@ -4109,7 +4285,7 @@
      "size": 12
     },
     {
-     "key": "name",
+     "key": "bName",
      "page": 3,
      "x": 0.173,
      "y": 0.8297,
@@ -4127,7 +4303,8 @@
      "page": 3,
      "x": 0.252,
      "y": 0.8291,
-     "size": 12
+     "size": 12,
+     "if": "bSameV"
     },
     {
      "key": "todayY",

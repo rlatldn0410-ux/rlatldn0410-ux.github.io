@@ -5,20 +5,31 @@ const has = (c, it) => (c.items || []).includes(it) ? "V" : "";
 function fieldValues(c, staff) {
   const [y, m, d] = (c.accDate || "").split("-"), t = new Date();
   const rrn = c.rrn || "", birth = c.birth || "";
+  const bSame = c.bSame !== false, rel = (c.bRel || "").trim(), nat = (c.nation ?? "대한민국").trim(), korean = /^(대한민국|한국|내국인|korea)$/i.test(nat);
+  const brelEtc = !bSame && rel && !/배우자|남편|아내|처|^(부|모|부모|아버지|어머니|父|母)$|자녀|아들|딸|형제|자매|형|누나|오빠|언니|동생/.test(rel) ? rel : "";
   return {
     name: c.name, rrn, rrn1: rrn.split("-")[0] || "", rrn2: rrn.split("-")[1] || "", birth,
     phone: c.phone, job: c.job, addr: [c.addr, c.addr2].filter(Boolean).join(" "),
     cRrn: c.pSame ? rrn : "", pName: c.pSame ? c.name : c.pName, pRel: c.pSame ? "본인" : c.pRel, pPhone: c.pSame ? c.phone : c.pPhone,
     chk_disease: c.accType === "질병" ? "V" : "", chk_injury: c.accType === "상해" ? "V" : "", chk_traffic: c.accType === "교통사고" ? "V" : "",
     accDate: c.accDate, accY: y || "", accM: m || "", accD: d || "", accDesc: c.accDesc, hosp: c.hosp, diag: c.diag || "",
-    todayYY: String(t.getFullYear()).slice(2), accYY: (y || "").slice(2), chk_i_silson: has(c, "실손의료비"), chk_sms: "V", chk_manual_acct: c.acctMode === "auto" ? "" : "V", sangdong: "상동",
+    todayYY: String(t.getFullYear()).slice(2), accYY: (y || "").slice(2), chk_i_silson: has(c, "실손의료비"), chk_sms: "V", chk_all: "V", chk_i_silson_in: has(c, "실손의료비") && has(c, "입원") ? "V" : "", chk_i_silson_out: has(c, "실손의료비") && (has(c, "통원") || !has(c, "입원")) ? "V" : "", isInjury: /상해|교통사고/.test(c.accType || "") ? "V" : "", chk_manual_acct: c.acctMode === "auto" ? "" : "V", sangdong: "상동",
     chk_notify_insured: "V", chk_planner_yes: c.notify === "planner" ? "V" : "", chk_planner_no: c.notify === "planner" ? "" : "V",
     chk_first: c.claimKind === "추가" ? "" : "V", chk_add: c.claimKind === "추가" ? "V" : "", chk_auto_acct: c.acctMode === "auto" ? "V" : "",
     chk_i_hosp: has(c, "입원"), chk_i_out: has(c, "통원"), chk_i_surg: has(c, "수술"), chk_i_diag: has(c, "진단"),
     chk_i_death: has(c, "사망"), chk_i_disab: has(c, "장해"), chk_i_etc: has(c, "기타"), chk_agree: "V",
     bank: c.bank, acct: c.acct, holder: c.holder || c.name,
     today: ymd(t), todayY: String(t.getFullYear()), todayM: pad(t.getMonth() + 1), todayD: pad(t.getDate()),
-    staffName: staff?.name || "", staffPhone: staff?.phone || ""
+    staffName: staff?.name || "", staffPhone: staff?.phone || "",
+    // 수익자(보험금 받으실 분): 직원이 입력한 값. '피보험자와 동일'이면 피보험자 정보
+    bName: bSame ? c.name : c.bName, bRrn: bSame ? rrn : c.bRrn || "", bPhone: bSame ? c.phone : c.bPhone, bRel: bSame ? "본인" : c.bRel,
+    bAddr: bSame ? [c.addr, c.addr2].filter(Boolean).join(" ") : c.bAddr, bJob: bSame ? c.job : "",
+    bNameS: bSame ? "상동" : c.bName, bRrnS: bSame ? "상동" : c.bRrn || "", bSameV: bSame ? "V" : "", chk_agree_b: bSame ? "" : "V",
+    chk_brel_spouse: !bSame && /배우자|남편|아내|처/.test(rel) ? "V" : "", chk_brel_parent: !bSame && /^(부|모|부모|아버지|어머니|父|母)$/.test(rel) ? "V" : "",
+    chk_brel_child: !bSame && /자녀|아들|딸/.test(rel) ? "V" : "", chk_brel_sibling: !bSame && /형제|자매|형|누나|오빠|언니|동생/.test(rel) ? "V" : "",
+    chk_brel_etc: brelEtc ? "V" : "", brelEtc,
+    nation: nat, chk_korean: korean ? "V" : "", nationForeign: korean ? "" : nat,
+    chk_owner_yes: c.owner === "0" ? "" : "V", chk_owner_no: c.owner === "0" ? "V" : "", email: c.email || ""
   };
 }
 
@@ -30,8 +41,13 @@ async function renderTemplate(tpl, c, staff) {
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const g = cv.getContext("2d"); g.drawImage(img, 0, 0); g.fillStyle = "#0a1a5c"; g.textBaseline = "middle";
     for (const f of tpl.fields.filter(f => f.page === p)) {
+      if (f.if && !v[f.if]) continue; // 조건부 칸(예: 재해일 때만 쓰는 재해발생 항목)
       const px = f.size * W / 1000;
-      if (f.key === "sign") { if (c.sign) g.drawImage(await loadImg(c.sign), f.x * W, f.y * H - px * 1.2, px * 7.5, px * 2.5); continue; }
+      if (f.key === "sign") {
+        if (!c.sign) continue;
+        if (f.clr) { g.fillStyle = "#fff"; g.fillRect(f.clr[0] * W, f.clr[1] * H, (f.clr[2] - f.clr[0]) * W, (f.clr[3] - f.clr[1]) * H); g.fillStyle = "#0a1a5c"; } // 회색 '서명' 안내문구 지우기
+        g.drawImage(await loadImg(c.sign), f.x * W, f.y * H - px * 1.2, px * 7.5, px * 2.5); continue;
+      }
       FONT(g, px, f.key.startsWith("chk_") ? 800 : 500); g.textAlign = f.align || "left";
       const val = v[f.key] || "";
       if (f.clr && val) { g.fillStyle = "#fff"; g.fillRect(f.clr[0] * W, f.clr[1] * H, (f.clr[2] - f.clr[0]) * W, (f.clr[3] - f.clr[1]) * H); g.fillStyle = "#0a1a5c"; } // 양식의 회색 안내문구 위에 쓸 때만 지움
@@ -39,8 +55,10 @@ async function renderTemplate(tpl, c, staff) {
         const ch = [...String(val).replace(/[^0-9A-Za-z]/g, "")]; g.textAlign = "center";
         f.cells.forEach((cx, i) => ch[i] && g.fillText(ch[i], cx * W, f.y * H));
       } else if (f.wrap || f.key === "accDesc" || f.key === "addr") {
-        const mw = (f.w || 0.5) * W, lh = px * 1.3, max = f.lines || 4;
-        let n = 1, line = ""; for (const ch of String(val)) { if (ch === "\n" || g.measureText(line + ch).width > mw) { n++; line = ch === "\n" ? "" : ch; } else line += ch; }
+        const mw = (f.w || 0.5) * W, max = f.lines || 4;
+        const count = () => { let n = 1, line = ""; for (const ch of String(val)) { if (ch === "\n" || g.measureText(line + ch).width > mw) { n++; line = ch === "\n" ? "" : ch; } else line += ch; } return n; };
+        let s = px; while (s > px * 0.6 && count() > max) FONT(g, s -= px * 0.05, 500); // 칸에 다 안 들어가면 글자를 줄임
+        const n = count(), lh = s * 1.3;
         wrapText(g, val, f.x * W, f.y * H - (f.vc ? (Math.min(n, max) - 1) * lh / 2 : 0), mw, lh, max);
       } else {
         if (f.w) { let s = px; while (s > px * 0.6 && g.measureText(val).width > f.w * W) FONT(g, s -= px * 0.05, 500); }
@@ -79,6 +97,7 @@ async function renderStandard(c, ins, staff) {
   y += 24; sec("계약자");
   row([["성명", v.pName], ["관계", v.pRel]]);
   row([["연락처", v.pPhone], ["보상안내", c.notify === "planner" ? "보험설계사" : "보험청구인"]]);
+  row([["수익자", v.bName], ["관계", v.bRel]]);
   y += 24; sec("진료(사고) 정보");
   row([["사고유형", c.accType], ["진료(사고)일", v.accDate]]);
   row([["병원명", v.hosp], ["청구 담보", (c.items || []).join(", ")]]);

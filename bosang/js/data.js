@@ -45,7 +45,10 @@ const FIELDS = [
   ["chk_notify_insured","☑ 안내받을 분: 피보험자"],["chk_planner_yes","☑ 설계사 안내: 예"],["chk_planner_no","☑ 설계사 안내: 아니오"],
   ["chk_first","☑ 최초청구"],["chk_add","☑ 추가청구"],["chk_auto_acct","☑ 자동이체계좌"],
   ["chk_i_hosp","☑ 담보: 입원"],["chk_i_out","☑ 담보: 통원"],["chk_i_surg","☑ 담보: 수술"],["chk_i_diag","☑ 담보: 진단"],
-  ["chk_i_death","☑ 담보: 사망"],["chk_i_disab","☑ 담보: 장해"],["chk_i_etc","☑ 담보: 기타"],["chk_i_silson","☑ 담보: 실손의료비"],["chk_sms","☑ 안내방법: 문자"],["chk_manual_acct","☑ 계좌 직접기재"],["sangdong","'상동'(피보험자와 같음)"],["chk_agree","☑ 동의함"],["chk_all","☑ 전체 보험금 심사·지급 요청"],["chk_korean","☑ 국적: 대한민국(주민번호로 판단)"],["chk_owner_yes","☑ 실제소유자: 예"],["chk_i_silson_in","☑ 실손입원"],["chk_i_silson_out","☑ 실손통원"],["selfRel","'본인'(피보험자와의 관계)"],
+  ["chk_i_death","☑ 담보: 사망"],["chk_i_disab","☑ 담보: 장해"],["chk_i_etc","☑ 담보: 기타"],["chk_i_silson","☑ 담보: 실손의료비"],["chk_sms","☑ 안내방법: 문자"],["chk_manual_acct","☑ 계좌 직접기재"],["sangdong","'상동'(피보험자와 같음)"],["chk_agree","☑ 동의함"],["chk_all","☑ 전체 보험금 심사·지급 요청"],["nation","국적"],["chk_korean","☑ 국적: 대한민국"],["nationForeign","외국인일 경우 국적"],["email","이메일"],["chk_owner_yes","☑ 실제소유자: 예"],["chk_owner_no","☑ 실제소유자: 아니오"],["chk_i_silson_in","☑ 실손입원"],["chk_i_silson_out","☑ 실손통원"],
+  ["bName","수익자 성명"],["bRrn","수익자 주민번호"],["bPhone","수익자 휴대폰"],["bRel","수익자 관계"],["bAddr","수익자 주소"],["bJob","수익자 직업"],
+  ["bNameS","수익자 성명(동일시 '상동')"],["bRrnS","수익자 주민번호(동일시 '상동')"],["chk_agree_b","☑ 동의함(수익자가 다를 때)"],
+  ["chk_brel_spouse","☑ 수익자 관계: 배우자"],["chk_brel_parent","☑ 수익자 관계: 부모"],["chk_brel_child","☑ 수익자 관계: 자녀"],["chk_brel_sibling","☑ 수익자 관계: 형제자매"],["chk_brel_etc","☑ 수익자 관계: 기타"],["brelEtc","수익자 관계(기타) 내용"],
   ["staffName","담당자 성명"],["staffPhone","담당자 연락처"],["sign","서명(이미지)"]
 ];
 
