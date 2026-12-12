@@ -66,7 +66,10 @@ function renderMe() {
     : `<span class="warn">승인 직원 없음</span>`;
   $("#meSel")?.addEventListener("change", e => { S.cfg.me = e.target.value; saveCfg(); });
 }
+const VIEWS = ["claim", "claims", "customers", "settings"];
 function showView(v) {
+  if (!VIEWS.includes(v)) v = "claim";
+  if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
   $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
   $$(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
   ({ claims: renderClaims, customers: renderCustomers, settings: renderSettings })[v]?.();
@@ -234,8 +237,10 @@ $("#b2next").onclick = async () => {
     Object.assign(c, { insId: S.ins.id, insName: S.ins.name, customerId: cust.id, staffId: c.staffId || me().id, data: d, files: [...S.files],
       scan: getTg("scan") === "1", cover: F.elements.cover.checked, updated: ymdhms() });
     if (!c.log.length) c.log.push(`${ymdhms()} 청구서 작성`);
-    S.claim = c; await saveClaim(c);
+    const isNew = !S.claims.some(x => x.id === c.id);
+    S.claim = c; await saveClaim(c); S.lastId = c.id;
     await openSend(c);
+    if (isNew) toast("청구내역에 자동 저장되었습니다");
   } catch (e) { console.error(e); toast("청구서 생성 오류: " + e.message); }
   btn.disabled = false; btn.textContent = "청구서 만들기 →";
 };
@@ -263,7 +268,7 @@ async function openSend(c) {
   const f = c.fax || {};
   setVia(f.via || (!S.ins.fax && S.ins.mms ? "문자(MMS)" : "팩스"), f);
   $("#faxAt").value = localDT(f.at || ymdhms()); $("#faxPages").value = f.pages || S.pages.length;
-  setMsg(S.msg);
+  setMsg(S.msg); showSaved(c);
   goStep(2);
 }
 $("#pages").onclick = e => { const f = e.target.closest("figure"); if (f) preview(S.pages[+f.dataset.i]); };
@@ -298,7 +303,7 @@ $("#faxDone").onclick = async () => {
   if (ins && !ins[k]) { ins[k] = c.fax.to; saveIns(); }
   const st = staffById(c.staffId); if (st && S.via === "팩스" && !st.fax && c.fax.from) { st.fax = c.fax.from; saveStaff(); }
   await log(`${S.via} 전송완료 기록 (${c.fax.to}, ${c.fax.pages}장)`);
-  setMsg(S.msg); toast("전송완료로 기록했습니다. 이제 알림을 보내세요.");
+  setMsg(S.msg); showSaved(c); toast("전송완료로 기록했습니다. 이제 알림을 보내세요.");
 };
 
 // 알림 문구
@@ -380,7 +385,14 @@ function resetForm(keepCustomer) {
     $$(".ag").forEach(c => c.checked = false); $("#agAll").checked = false; ["pSame", "bSame", "owner", "notify", "acctMode", "accType", "scan", "claimKind"].forEach(n => setTg(n, { pSame: 1, bSame: 1, owner: 1, notify: "planner", acctMode: "auto", accType: "질병", scan: 0, claimKind: "최초" }[n])); }
   F.elements.cover.checked = true; S.claim = null; S.ins = null; renderThumbs(); renderInsGrid(); $("#descCnt").textContent = `${F.elements.accDesc.value.length}/100`;
 }
-$("#finBtn").onclick = () => { resetForm(false); goStep(0); toast("청구가 저장되었습니다. [청구내역]에서 확인하세요."); };
+function showSaved(c) { $("#savedSt").textContent = `· ${c.created.slice(0, 16)} · 상태: ${c.status}`; }
+async function finishClaim() {
+  const c = S.claim;
+  if (c) { if (c.status === "작성") c.status = "전송완료"; c.log.push(`${ymdhms()} 청구 완료`); c.updated = ymdhms(); await saveClaim(c); S.lastId = c.id; }
+  resetForm(false); goStep(0); showView("claims"); toast("청구내역에 저장되었습니다");
+}
+$("#finBtn").onclick = finishClaim;
+$("#goClaims").onclick = () => { const id = S.claim?.id; resetForm(false); goStep(0); S.lastId = id; showView("claims"); };
 $("#againBtn").onclick = () => { resetForm(true); goStep(0); toast("고객 정보·서명·첨부는 유지됩니다. 다른 보험사를 선택하세요."); };
 
 /* 기존 청구 다시 열기 */
@@ -404,7 +416,7 @@ function renderClaims() {
     .sort((a, b) => b.created.localeCompare(a.created));
   $("#clCnt").textContent = `${rows.length}건`;
   $("#clStats").innerHTML = STATUS.map(s => `<div><b>${S.claims.filter(c => c.status === s).length}</b>${s}</div>`).join("");
-  $("#clBody").innerHTML = rows.map(c => `<tr>
+  $("#clBody").innerHTML = rows.map(c => `<tr${c.id === S.lastId ? ' class="hl"' : ""}>
     <td>${c.created.slice(0, 10)}</td><td><b>${esc(c.data.name)}</b><br><small>${esc(c.data.phone)}</small></td><td>${esc(c.insName)}</td>
     <td>${esc(c.data.accType)}<br><small>${esc(c.data.accDate)}</small></td><td>${c.fax?.pages || "-"}</td><td>${esc(staffById(c.staffId)?.name || "-")}</td>
     <td><span class="dot ${c.notified?.customer ? "on" : ""}">고객</span><span class="dot ${c.notified?.staff ? "on" : ""}">담당</span></td>
@@ -646,7 +658,8 @@ $("#tplDel").onclick = async () => { if (!confirm("이 보험사 양식을 삭�
 $("#tplClose").onclick = () => $("#tplDlg").close();
 
 /* ---------- 시작 ---------- */
-function boot() { renderMe(); renderInsGrid(); syncTg(); renderThumbs(); setTg("pSame", 1); if (!$("#v-claim").classList.contains("on")) showView($("#tabs .on").dataset.view); }
+function boot() { renderMe(); renderInsGrid(); syncTg(); renderThumbs(); setTg("pSame", 1); showView(location.hash.slice(1) || $("#tabs .on").dataset.view); }
+addEventListener("hashchange", () => { const v = location.hash.slice(1); if (S.login && VIEWS.includes(v) && !$("#v-" + v).classList.contains("on")) showView(v); });
 $("#lockLogin").onclick = () => { try { sessionStorage.setItem("bj_return", "bosang/"); } catch {} };
 (async () => {
   const u = staffLogin();

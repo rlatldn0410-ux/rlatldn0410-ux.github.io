@@ -85,6 +85,13 @@ input[type=text],input[type=number],input[type=password],select,textarea{min-hei
 <p class="lk-ver" id="lkVer"></p>
 </div>
 </div>
+<nav id="staff-bosang" hidden aria-label="보상관리">
+  <span class="sb-title">보상관리</span>
+  <a href="bosang/#claim">보험금 청구</a>
+  <a href="bosang/#claims">청구내역</a>
+</nav>
+<style>#staff-bosang{box-sizing:border-box;width:min(52rem,calc(100% - 2rem));margin:1rem auto 0;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#fff;border:1px solid #d0d7d9;border-radius:.8rem;font:1rem/1.4 system-ui,sans-serif}#staff-bosang[hidden]{display:none}#staff-bosang .sb-title{font-weight:800;color:#1f3a63;margin-right:6px;padding-left:10px;border-left:4px solid #c9a24b}#staff-bosang a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:.5rem;text-decoration:none;font-weight:700;color:#1f3a63;background:#eef2f8;border:1px solid #c9d3e3}#staff-bosang a:first-of-type{background:#1f3a63;color:#fff;border-color:#1f3a63}#staff-bosang a:hover{filter:brightness(.95)}@media print{#staff-bosang{display:none}}</style>
+<script>(function(){var n=document.getElementById("staff-bosang"),l=document.getElementById("lock");function s(){n.hidden=!(l&&l.hidden&&window.BJ&&window.BJ.user&&window.BJ.user.status==="approved");}window.addEventListener("bj:ready",s);if(l)new MutationObserver(s).observe(l,{attributes:true,attributeFilter:["hidden"]});s();})();</script>
 <div id="staff-sales" hidden>
   <button type="button" id="sales-toggle" aria-controls="sales-content" aria-expanded="false">영업자료실</button>
   <section id="sales-content" hidden aria-labelledby="sales-title">
@@ -99,9 +106,6 @@ input[type=text],input[type=number],input[type=password],select,textarea{min-hei
   </section>
 </div>
 <script defer src="sales-library.js"></script>
-<a id="bosangFab" href="bosang/" hidden>✎ 보험금 청구</a>
-<style>#bosangFab{position:fixed;right:18px;bottom:18px;z-index:40;background:#1f3a63;color:#fff;text-decoration:none;font:700 16px/1 system-ui,sans-serif;padding:15px 20px;border-radius:999px;box-shadow:0 10px 24px -8px rgba(31,58,99,.55),inset 0 -3px #c9a24b}#bosangFab[hidden]{display:none}#bosangFab:hover{background:#16304f}@media print{#bosangFab{display:none}}</style>
-<script>(function(){var f=document.getElementById("bosangFab"),l=document.getElementById("lock");function s(){f.hidden=!(l&&l.hidden&&window.BJ&&window.BJ.user&&window.BJ.user.status==="approved");}window.addEventListener("bj:ready",s);if(l)new MutationObserver(s).observe(l,{attributes:true,attributeFilter:["hidden"]});s();})();</script>
 <div id="appRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"></script>
