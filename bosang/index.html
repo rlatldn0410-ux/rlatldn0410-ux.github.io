@@ -76,6 +76,8 @@
           <div class="s2"><span class="lb">사고유형 *</span><div class="tg" data-name="accType"><button data-v="질병" class="on">질병</button><button data-v="상해">상해</button><button data-v="교통사고">교통사고</button></div></div>
           <label>진료(사고)일자 *<input name="accDate" type="date"></label>
           <label>병원명<input name="hosp" placeholder="○○병원"></label>
+          <label class="s2">진단명(병명)<input name="diag" placeholder="예) 발목 염좌, 급성 위염"></label>
+          <div class="s2"><span class="lb">접수 종류</span><div class="tg" data-name="claimKind"><button data-v="최초" class="on">최초청구</button><button data-v="추가">동일사고 추가접수</button></div></div>
           <div class="s4"><span class="lb">청구 담보 <small>(복수 선택)</small></span><div class="chips" id="itemChips"></div></div>
           <label class="s4">질병 / 사고 내용 <small class="cnt" id="descCnt">0/100</small><textarea name="accDesc" maxlength="100" rows="2" placeholder="질병(사고)내용을 간략히 입력해 주세요 (최대 100자)"></textarea></label>
         </div>

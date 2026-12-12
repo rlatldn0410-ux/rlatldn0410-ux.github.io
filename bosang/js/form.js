@@ -1,6 +1,7 @@
 /* 청구서 자동작성: (1) 보험사 양식에 입력값 채우기 (2) 양식 미등록 시 표준 청구서 (3) 팩스 표지 */
 const FONT = (g, px, w = 400) => g.font = `${w} ${px}px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`;
 
+const has = (c, it) => (c.items || []).includes(it) ? "V" : "";
 function fieldValues(c, staff) {
   const [y, m, d] = (c.accDate || "").split("-"), t = new Date();
   const rrn = c.rrn || "", birth = c.birth || "";
@@ -9,7 +10,12 @@ function fieldValues(c, staff) {
     phone: c.phone, job: c.job, addr: [c.addr, c.addr2].filter(Boolean).join(" "),
     pName: c.pSame ? c.name : c.pName, pRel: c.pSame ? "본인" : c.pRel, pPhone: c.pSame ? c.phone : c.pPhone,
     chk_disease: c.accType === "질병" ? "V" : "", chk_injury: c.accType === "상해" ? "V" : "", chk_traffic: c.accType === "교통사고" ? "V" : "",
-    accDate: c.accDate, accY: y || "", accM: m || "", accD: d || "", accDesc: c.accDesc, hosp: c.hosp,
+    accDate: c.accDate, accY: y || "", accM: m || "", accD: d || "", accDesc: c.accDesc, hosp: c.hosp, diag: c.diag || "",
+    todayYY: String(t.getFullYear()).slice(2),
+    chk_notify_insured: "V", chk_planner_yes: c.notify === "planner" ? "V" : "", chk_planner_no: c.notify === "planner" ? "" : "V",
+    chk_first: c.claimKind === "추가" ? "" : "V", chk_add: c.claimKind === "추가" ? "V" : "", chk_auto_acct: c.acctMode === "auto" ? "V" : "",
+    chk_i_hosp: has(c, "입원"), chk_i_out: has(c, "통원"), chk_i_surg: has(c, "수술"), chk_i_diag: has(c, "진단"),
+    chk_i_death: has(c, "사망"), chk_i_disab: has(c, "장해"), chk_i_etc: has(c, "기타"), chk_agree: "V",
     bank: c.bank, acct: c.acct, holder: c.holder || c.name,
     today: ymd(t), todayY: String(t.getFullYear()), todayM: pad(t.getMonth() + 1), todayD: pad(t.getDate()),
     staffName: staff?.name || "", staffPhone: staff?.phone || ""
@@ -26,10 +32,17 @@ async function renderTemplate(tpl, c, staff) {
     for (const f of tpl.fields.filter(f => f.page === p)) {
       const px = f.size * W / 1000;
       if (f.key === "sign") { if (c.sign) g.drawImage(await loadImg(c.sign), f.x * W, f.y * H - px * 1.2, px * 7.5, px * 2.5); continue; }
-      FONT(g, px, f.key.startsWith("chk_") ? 800 : 500);
+      FONT(g, px, f.key.startsWith("chk_") ? 800 : 500); g.textAlign = f.align || "left";
       const val = v[f.key] || "";
-      if (f.key === "accDesc" || f.key === "addr") wrapText(g, val, f.x * W, f.y * H, (f.w || 0.5) * W, px * 1.3, 4);
-      else g.fillText(val, f.x * W, f.y * H);
+      if (f.wrap || f.key === "accDesc" || f.key === "addr") {
+        const mw = (f.w || 0.5) * W, lh = px * 1.3, max = f.lines || 4;
+        let n = 1, line = ""; for (const ch of String(val)) { if (ch === "\n" || g.measureText(line + ch).width > mw) { n++; line = ch === "\n" ? "" : ch; } else line += ch; }
+        wrapText(g, val, f.x * W, f.y * H - (f.vc ? (Math.min(n, max) - 1) * lh / 2 : 0), mw, lh, max);
+      } else {
+        if (f.w) { let s = px; while (s > px * 0.6 && g.measureText(val).width > f.w * W) FONT(g, s -= px * 0.05, 500); }
+        g.fillText(val, f.x * W, f.y * H);
+      }
+      g.textAlign = "left";
     }
     out.push(cv.toDataURL("image/jpeg", 0.9));
   }

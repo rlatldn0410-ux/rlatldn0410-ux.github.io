@@ -1,5 +1,5 @@
 /* 보상관리 메인 — 모든 데이터는 이 브라우저(IndexedDB)에 저장 */
-const ITEMS = ["실손의료비", "진단비", "수술비", "입원일당", "통원일당", "골절진단비", "후유장해", "기타"];
+const ITEMS = ["입원", "통원", "수술", "진단", "장해", "사망", "실손의료비", "기타"];
 const STATUS = ["작성", "전송완료", "심사중", "지급완료", "부지급"];
 const S = { cfg: {}, staff: [], insurers: [], forms: new Set(), customers: [], claims: [],
   step: 0, cat: "son", ins: null, claim: null, files: [], pages: [], msg: "customer", custId: null };
@@ -11,13 +11,28 @@ async function load() {
   S.staff = (await DB.get("kv", "staff"))?.list || [{ id: uid(), name: "000", phone: "", fax: "", ok: true }];
   const ov = (await DB.get("kv", "insurers"))?.map || {};
   S.insurers = INSURERS.map(i => ({ ...i, ...(ov[i.id] || {}) }));
-  S.forms = new Set((await DB.all("forms")).filter(f => f.pages?.length).map(f => f.id));
+  S.forms = new Set((await DB.all("forms")).filter(f => f.pages?.length && !f.id.startsWith("builtin:")).map(f => f.id));
+  try { S.builtin = (await (await fetch("forms/forms.json", { cache: "no-cache" })).json()).forms || {}; } catch { S.builtin = {}; }
   S.customers = await DB.all("customers"); S.claims = await DB.all("claims");
 }
 const saveCfg = () => DB.put("kv", S.cfg);
 const saveStaff = () => DB.put("kv", { id: "staff", list: S.staff });
 const saveIns = () => DB.put("kv", { id: "insurers", map: Object.fromEntries(S.insurers.map(i => [i.id, { fax: i.fax, mms: i.mms, call: i.call, callClaim: i.callClaim, group: i.group }])) });
 const insById = id => S.insurers.find(i => i.id === id) || { id, name: id };
+const hasOfficial = id => S.forms.has(id) || !!S.builtin?.[id];
+// 사이트에 기본 등록된 보험사 공식 양식: PDF를 페이지 이미지로 바꿔 이 PC에 보관(다음부터 빠름)
+async function builtinTpl(id) {
+  const b = S.builtin[id]; if (!b) return null;
+  const key = `builtin:${id}:${b.file}`; let cached = await DB.get("forms", key);
+  if (!cached) {
+    const blob = await (await fetch(b.file)).blob();
+    const all = await pdfToImages(new File([blob], "form.pdf", { type: "application/pdf" }), 2);
+    const pages = []; for (const n of b.usePages || all.map((_, i) => i + 1)) pages.push(await toJpeg(all[n - 1], { max: 2000, q: 0.88 }));
+    cached = { id: key, pages }; await DB.put("forms", cached);
+  }
+  return { pages: cached.pages, fields: b.fields, builtin: true };
+}
+async function officialTpl(id) { return S.forms.has(id) ? await DB.get("forms", id) : await builtinTpl(id); }
 const staffById = id => S.staff.find(s => s.id === id);
 const me = () => staffById(S.cfg.me) || S.staff.find(s => s.ok);
 
@@ -69,7 +84,7 @@ function renderInsGrid() {
   const list = S.insurers.filter(i => q ? i.name.toLowerCase().includes(q.toLowerCase()) : i.cats.includes(S.cat));
   $("#insGrid").innerHTML = list.map(i => `<button class="ins-card ${S.ins?.id === i.id ? "on" : ""}" data-id="${esc(i.id)}">
     ${monogram(i.name)}<span class="nm">${esc(i.name)}</span>
-    <span class="bs">${i.fax ? '<span class="b fax">팩스</span>' : ""}${i.mms ? '<span class="b mms">문자</span>' : ""}${i.group ? '<span class="b grp">단체</span>' : ""}${S.forms.has(i.id) ? '<span class="b tpl">공식양식</span>' : ""}</span></button>`).join("")
+    <span class="bs">${i.fax ? '<span class="b fax">팩스</span>' : ""}${i.mms ? '<span class="b mms">문자</span>' : ""}${i.group ? '<span class="b grp">단체</span>' : ""}${hasOfficial(i.id) ? '<span class="b tpl">공식양식</span>' : ""}</span></button>`).join("")
     || `<p class="empty">검색 결과가 없습니다</p>`;
   $$(".ins-card").forEach(b => b.onclick = () => { S.ins = insById(b.dataset.id); goStep(1); });
 }
@@ -167,7 +182,7 @@ function collect() {
   return {
     name: fv("name"), rrn, birth, phone: fv("phone"), job: fv("job"), addr: fv("addr"), addr2: fv("addr2"),
     pSame: getTg("pSame") === "1", pName: fv("pName"), pRel: fv("pRel"), pPhone: fv("pPhone"), notify: getTg("notify"),
-    accType: getTg("accType"), accDate: fv("accDate"), hosp: fv("hosp"), accDesc: fv("accDesc"),
+    accType: getTg("accType"), accDate: fv("accDate"), hosp: fv("hosp"), accDesc: fv("accDesc"), diag: fv("diag"), claimKind: getTg("claimKind"),
     items: $$("#itemChips .on").map(c => c.dataset.v),
     acctMode: getTg("acctMode"), bank: fv("bank"), acct: fv("acct"), holder: fv("holder"), sign: sig.signed ? sig.url() : ""
   };
@@ -187,7 +202,7 @@ function validate(d) {
 // 고객 자동 저장 (이름+주민번호 기준으로 갱신)
 async function upsertCustomer(d) {
   let c = S.customers.find(x => x.id === S.custId) || S.customers.find(x => x.name === d.name && x.rrn === d.rrn);
-  const { sign, items, accType, accDate, hosp, accDesc, ...person } = d;
+  const { sign, items, accType, accDate, hosp, accDesc, diag, claimKind, ...person } = d;
   c = { ...(c || { id: uid(), created: ymdhms(), memo: "" }), ...person, updated: ymdhms() };
   await DB.put("customers", c);
   const i = S.customers.findIndex(x => x.id === c.id); i >= 0 ? S.customers[i] = c : S.customers.push(c);
@@ -216,7 +231,7 @@ async function saveClaim(c) { await DB.put("claims", c); const i = S.claims.find
 /* ================= STEP 3 확인·전송 ================= */
 async function buildPages(c) {
   const ins = insById(c.insId), st = staffById(c.staffId) || me();
-  const tpl = S.forms.has(ins.id) ? await DB.get("forms", ins.id) : null;
+  const tpl = await officialTpl(ins.id);
   const form = tpl ? await renderTemplate(tpl, c.data, st) : await renderStandard(c.data, ins, st);
   const att = c.scan ? await Promise.all(c.files.map(f => toJpeg(f, { scan: true }))) : c.files;
   const body = [...form, ...att];
@@ -229,7 +244,7 @@ async function openSend(c) {
   const st = staffById(c.staffId) || me();
   $("#sIns").textContent = c.insName; $("#sSub").textContent = `· ${c.data.name} · ${c.data.accType} ${c.data.accDate}`;
   $("#pgCnt").textContent = `총 ${S.pages.length}장`;
-  const official = S.forms.has(c.insId); $("#noForm").hidden = official;
+  const official = hasOfficial(c.insId); $("#noForm").hidden = official;
   if (!official) $("#noForm").innerHTML = `⚠ <b>${esc(c.insName)}</b> 공식 청구서 양식이 아직 등록되지 않아 <b>표준 청구서</b>로 만들었습니다. 보험사 공식 양식이 아니면 <b>접수되지 않을 수 있습니다.</b> [설정 &gt; 보험사 · 청구서 양식]에서 ${esc(c.insName)} 공식 양식을 등록한 뒤 다시 만드세요.`;
   $("#pages").innerHTML = S.pages.map((u, i) => `<figure data-i="${i}"><img src="${u}"><figcaption>${i + 1}</figcaption></figure>`).join("");
   const f = c.fax || {};
@@ -349,7 +364,7 @@ async function log(t) { const c = S.claim; if (!c) return; c.log.push(`${ymdhms(
 
 function resetForm(keepCustomer) {
   if (!keepCustomer) { F.reset(); S.custId = null; sig.clear(); S.files = []; $$("#itemChips .on").forEach(c => c.classList.remove("on"));
-    $$(".ag").forEach(c => c.checked = false); $("#agAll").checked = false; ["pSame", "notify", "acctMode", "accType", "scan"].forEach(n => setTg(n, { pSame: 1, notify: "planner", acctMode: "auto", accType: "질병", scan: 0 }[n])); }
+    $$(".ag").forEach(c => c.checked = false); $("#agAll").checked = false; ["pSame", "notify", "acctMode", "accType", "scan", "claimKind"].forEach(n => setTg(n, { pSame: 1, notify: "planner", acctMode: "auto", accType: "질병", scan: 0, claimKind: "최초" }[n])); }
   F.elements.cover.checked = true; S.claim = null; S.ins = null; renderThumbs(); renderInsGrid(); $("#descCnt").textContent = `${F.elements.accDesc.value.length}/100`;
 }
 $("#finBtn").onclick = () => { resetForm(false); goStep(0); toast("청구가 저장되었습니다. [청구내역]에서 확인하세요."); };
@@ -359,8 +374,8 @@ $("#againBtn").onclick = () => { resetForm(true); goStep(0); toast("고객 정�
 async function reopen(id) {
   const c = S.claims.find(x => x.id === id); if (!c) return;
   showView("claim"); resetForm(false); S.ins = insById(c.insId); fillCustomer({ ...c.data, id: c.customerId });
-  Object.entries({ accDate: c.data.accDate, hosp: c.data.hosp, accDesc: c.data.accDesc }).forEach(([k, v]) => F.elements[k].value = v || "");
-  setTg("accType", c.data.accType); (c.data.items || []).forEach(v => $(`#itemChips [data-v="${v}"]`)?.classList.add("on"));
+  Object.entries({ accDate: c.data.accDate, hosp: c.data.hosp, accDesc: c.data.accDesc, diag: c.data.diag }).forEach(([k, v]) => F.elements[k].value = v || "");
+  setTg("accType", c.data.accType); setTg("claimKind", c.data.claimKind || "최초"); (c.data.items || []).forEach(v => $(`#itemChips [data-v="${v}"]`)?.classList.add("on"));
   await sig.load(c.data.sign); S.files = [...c.files]; renderThumbs(); setTg("scan", c.scan ? 1 : 0); F.elements.cover.checked = c.cover;
   $$(".ag").forEach(x => x.checked = true); $("#agAll").checked = true; $("#fIns").textContent = S.ins.name;
   await openSend(c);
@@ -456,7 +471,7 @@ function renderInsTable() {
     <td><input data-if="call" data-id="${esc(i.id)}" value="${esc(i.call)}" placeholder="미등록"></td>
     <td><input data-if="callClaim" data-id="${esc(i.id)}" value="${esc(i.callClaim)}" placeholder="-"></td>
     <td><input type="checkbox" data-if="group" data-id="${esc(i.id)}" ${i.group ? "checked" : ""}></td>
-    <td><button class="btn sm ${S.forms.has(i.id) ? "" : "ghost"}" data-tpl="${esc(i.id)}">${S.forms.has(i.id) ? "양식 수정" : "양식 등록"}</button></td></tr>`).join("");
+    <td><button class="btn sm ${hasOfficial(i.id) ? "" : "ghost"}" data-tpl="${esc(i.id)}">${S.forms.has(i.id) ? "양식 수정" : S.builtin?.[i.id] ? "공식양식(기본) 보기" : "양식 등록"}</button>${S.builtin?.[i.id] && !S.forms.has(i.id) ? `<br><small>${esc(S.builtin[i.id].title || "")}</small>` : ""}</td></tr>`).join("");
 }
 $("#isQ").oninput = renderInsTable;
 $("#isBody").onchange = e => { const t = e.target, i = S.insurers.find(x => x.id === t.dataset.id); if (!i) return;
@@ -485,9 +500,9 @@ $("#bkWipe").onclick = async () => {
 const T = { ins: null, pages: [], text: [], fields: [], page: 0, arm: null, sel: -1 };
 const FL = Object.fromEntries(FIELDS);
 async function openTplEditor(ins) {
-  const f = await DB.get("forms", ins.id);
+  const f = S.forms.has(ins.id) ? await DB.get("forms", ins.id) : await builtinTpl(ins.id);
   Object.assign(T, { ins, pages: f?.pages || [], text: f?.text || [], fields: (f?.fields || []).map(x => ({ ...x })), page: 0, arm: null, sel: -1 });
-  $("#tplIns").textContent = ins.name; renderTpl(); $("#tplDlg").showModal();
+  $("#tplIns").textContent = ins.name + (f?.builtin ? " (사이트 기본 공식양식 — 수정하면 이 PC에 따로 저장)" : ""); renderTpl(); $("#tplDlg").showModal();
 }
 function renderTpl() {
   $("#tplPg").innerHTML = T.pages.map((_, i) => `<button data-p="${i}" class="${i === T.page ? "on" : ""}">${i + 1}쪽</button>`).join("");
