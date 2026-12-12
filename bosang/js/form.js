@@ -107,15 +107,13 @@ async function renderStandard(c, ins, staff) {
   row([["은행", v.bank], ["예금주", v.holder]]);
   row([["계좌번호", c.acctMode === "auto" ? "보험료 자동이체 계좌" : v.acct]]);
   y += 80; FONT(g, 29);
-  y = wrapText(g, "본인은 위 보험금 청구와 관련하여 개인(신용)정보 및 민감정보(건강정보)의 수집·이용, 보험회사 제공에 동의하며, 프라임에셋 약관본부 천안지사 담당자가 본 청구서류를 대리 접수하는 것에 동의합니다.", L, y, R - L, 44);
+  y = wrapText(g, "본인은 위 보험금 청구와 관련하여 개인(신용)정보 및 민감정보(건강정보)의 수집·이용 및 보험회사 제공에 동의합니다.", L, y, R - L, 44);
   y += 50; FONT(g, 34, 700); g.textAlign = "center"; g.fillText(`${v.today.replace(/-/g, ". ")}.`, W / 2, y); g.textAlign = "left";
   y += 70; const bx = R - 460, bw = 460, bh = 170;
   FONT(g, 36, 700); g.fillText(`청구인(피보험자)   ${v.name}`, L + 260, y + bh / 2 + 12);
   g.strokeStyle = "#999"; g.lineWidth = 2; g.strokeRect(bx, y, bw, bh);
   FONT(g, 24); g.fillStyle = "#999"; g.fillText("(서명)", bx + bw - 90, y + bh - 16); g.fillStyle = "#111";
   if (c.sign) g.drawImage(await loadImg(c.sign), bx + 20, y + 10, bw - 40, (bw - 40) * 260 / 700);
-  FONT(g, 26); g.fillStyle = "#555";
-  g.fillText(`접수 대리: 프라임에셋 약관본부 천안지사  담당 ${v.staffName} ${v.staffPhone}`, L, H - 120);
   return [cv.toDataURL("image/jpeg", 0.9)];
 }
 

@@ -135,7 +135,7 @@
           <label class="ck all"><input type="checkbox" id="agAll"> <b>전체 동의</b></label>
           <label class="ck"><input type="checkbox" class="ag"> [필수] 개인(신용)정보 수집·이용 동의 (보험금 청구 목적)</label>
           <label class="ck"><input type="checkbox" class="ag"> [필수] 민감정보(건강정보)·고유식별정보 처리 동의</label>
-          <label class="ck"><input type="checkbox" class="ag"> [필수] 보험회사 제공 및 청구서류 대리 접수 동의</label>
+          <label class="ck"><input type="checkbox" class="ag"> [필수] 개인(신용)정보 보험회사 제공 동의</label>
         </div>
       </fieldset>
     </form>
@@ -207,27 +207,29 @@
 <section class="view" id="v-settings">
   <div class="set-grid">
     <div class="card">
-      <h2>직원 (승인된 직원만 사용)</h2>
-      <div class="add-row"><input id="stName" placeholder="이름"><input id="stPhone" placeholder="휴대폰" inputmode="tel"><input id="stFax" placeholder="모바일팩스 번호(발신팩스)" inputmode="tel"><button class="btn sm" id="stAdd">추가</button></div>
-      <table class="tbl"><thead><tr><th>이름</th><th>휴대폰</th><th>모바일팩스(발신)</th><th>승인</th><th></th></tr></thead><tbody id="stBody"></tbody></table>
-    </div>
-    <div class="card">
-      <h2>무료 알림 설정</h2>
-      <label>카카오 JavaScript 키 <small>(카카오톡 공유용, 무료 — README 참고)</small><input id="kakaoKey" placeholder="미입력 시 [카카오톡] 버튼은 문구 복사 후 카카오톡 열기로 동작"></label>
-      <label>홈페이지 주소<input id="siteUrl" placeholder="https://insulawcheonan.com"></label>
-      <button class="btn sm" id="cfgSave">저장</button>
+      <h2>내 정보 <small>(업무툴 로그인 계정)</small></h2>
+      <label>이름<input id="myName" readonly></label>
+      <label>휴대폰 <small>(고객 안내문구의 담당자 연락처)</small><input id="myPhone" inputmode="tel" placeholder="010-0000-0000"></label>
+      <label>내 모바일팩스 번호 <small>(발신팩스)</small><input id="myFaxSet" inputmode="tel" placeholder="0504-000-0000"></label>
+      <p class="tip">입력하면 바로 저장됩니다. 담당자는 로그인한 직원으로 자동 지정됩니다.</p>
       <h2 class="mt">데이터 백업</h2>
       <p class="tip">데이터는 이 PC 브라우저에 저장됩니다. 주기적으로 백업하세요. 백업 파일에는 주민번호가 포함되니 안전하게 보관하세요.</p>
       <div class="btns"><button class="btn sm ghost" id="bkOut">백업 파일 받기</button><label class="btn sm ghost">백업 불러오기<input type="file" id="bkIn" accept=".json" hidden></label><button class="btn sm ghost danger" id="bkWipe">전체 삭제</button></div>
     </div>
-    <div class="card s2">
-      <h2>알림 문구</h2>
+    <div class="card admin-only">
+      <h2>무료 알림 설정 <small>(관리자)</small></h2>
+      <label>카카오 JavaScript 키 <small>(카카오톡 공유용, 무료 — README 참고)</small><input id="kakaoKey" placeholder="미입력 시 [카카오톡] 버튼은 문구 복사 후 카카오톡 열기로 동작"></label>
+      <label>홈페이지 주소<input id="siteUrl" placeholder="https://insulawcheonan.com"></label>
+      <button class="btn sm" id="cfgSave">저장</button>
+    </div>
+    <div class="card s2 admin-only">
+      <h2>알림 문구 <small>(관리자)</small></h2>
       <p class="tip">치환자: #{고객명} #{보험사} #{담당자} #{담당자연락처} #{전송방식} #{발신번호} #{수신번호} #{전송일시} #{전송일자} #{페이지수} #{콜센터}</p>
       <div class="g2"><label>고객용<textarea id="tplCustomer" rows="14"></textarea></label><label>담당자용<textarea id="tplStaff" rows="14"></textarea></label></div>
       <div class="btns"><button class="btn sm" id="tplSave">저장</button><button class="btn sm ghost" id="tplReset">기본값</button></div>
     </div>
-    <div class="card s2">
-      <div class="card-h"><h2>보험사 · 청구서 양식</h2><input class="q" id="isQ" placeholder="보험사 검색"></div>
+    <div class="card s2 admin-only">
+      <div class="card-h"><h2>보험사 · 청구서 양식 <small>(관리자)</small></h2><input class="q" id="isQ" placeholder="보험사 검색"></div>
       <p class="tip">보험사 홈페이지에서 받은 <b>보험금 청구서(PDF/이미지)</b>를 [양식 등록]으로 올리고 입력칸 위치를 한 번만 찍어두면, 이후 청구서가 자동으로 작성됩니다. 미등록 보험사는 표준 청구서로 작성됩니다.</p>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>보험사</th><th>수신팩스</th><th>콜센터</th><th>보험금 전용</th><th>단체실손</th><th>청구서 양식</th></tr></thead><tbody id="isBody"></tbody></table></div>
     </div>

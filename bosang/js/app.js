@@ -58,6 +58,7 @@ function applyLogin(u) {
   if (!st) { st = { id: u.id, name: "", phone: "", fax: "", ok: true }; S.staff.unshift(st); }
   st.name = u.name || u.email || "직원"; if (u.phone) st.phone = fmtPhone(u.phone); st.ok = true;
   S.cfg.me = u.id; saveStaff(); saveCfg();
+  document.body.classList.toggle("admin", u.role === "admin");
 }
 
 /* ---------- 헤더 / 탭 ---------- */
@@ -652,21 +653,17 @@ $("#cuDlg").addEventListener("close", async () => {
 function startClaimFor(c) { showView("claim"); resetForm(false); fillCustomer(c); goStep(0); toast(`${c.name} 고객 — 보험사를 선택하세요`); }
 
 /* ================= 설정 ================= */
+// 직원은 로그인만 하면 됨: [설정]에는 내 정보·백업만. 알림·문구·보험사 양식 같은 관리 항목은 관리자(role=admin)에게만 보임
+const isAdmin = () => S.login?.role === "admin";
 function renderSettings() {
-  $("#stBody").innerHTML = S.staff.map(s => `<tr><td>${esc(s.name)}</td><td><input data-sf="phone" data-id="${s.id}" value="${esc(s.phone)}"></td>
-    <td><input data-sf="fax" data-id="${s.id}" value="${esc(s.fax)}"></td><td><label class="ck"><input type="checkbox" data-ok="${s.id}" ${s.ok ? "checked" : ""}> 승인</label></td>
-    <td><button class="btn sm ghost danger" data-sdel="${s.id}">삭제</button></td></tr>`).join("");
+  const st = me() || {}; $("#myName").value = st.name || ""; $("#myPhone").value = st.phone || ""; $("#myFaxSet").value = st.fax || "";
+  if (!isAdmin()) return;
   $("#kakaoKey").value = S.cfg.kakaoKey || ""; $("#siteUrl").value = S.cfg.siteUrl || "";
   $("#tplCustomer").value = S.cfg.tpl.customer; $("#tplStaff").value = S.cfg.tpl.staff;
   renderInsTable();
 }
-$("#stBody").onchange = e => { const t = e.target, s = staffById(t.dataset.id || t.dataset.ok); if (!s) return;
-  if (t.dataset.sf) s[t.dataset.sf] = fmtPhone(t.value); else s.ok = t.checked; saveStaff(); renderMe(); toast("저장됨"); };
-$("#stBody").onclick = e => { const id = e.target.dataset.sdel; if (id && confirm("직원을 삭제할까요?")) { S.staff = S.staff.filter(s => s.id !== id); saveStaff(); renderMe(); renderSettings(); } };
-["stPhone", "stFax"].forEach(id => $("#" + id).addEventListener("input", e => e.target.value = fmtPhone(e.target.value)));
-$("#stAdd").onclick = () => { const name = $("#stName").value.trim(); if (!name) return toast("이름을 입력하세요");
-  S.staff.push({ id: uid(), name, phone: $("#stPhone").value, fax: $("#stFax").value, ok: false }); saveStaff();
-  $("#stName").value = $("#stPhone").value = $("#stFax").value = ""; renderSettings(); toast("추가됨 — [승인] 체크 후 사용할 수 있습니다"); };
+[["myPhone", "phone"], ["myFaxSet", "fax"]].forEach(([id, k]) => $("#" + id).addEventListener("change", e => {
+  const st = me(); if (!st) return; st[k] = e.target.value.trim() ? fmtPhone(e.target.value) : ""; e.target.value = st[k]; saveStaff(); toast("저장됨"); }));
 $("#cfgSave").onclick = () => { S.cfg.kakaoKey = $("#kakaoKey").value.trim(); S.cfg.siteUrl = $("#siteUrl").value.trim(); saveCfg(); toast("저장됨"); };
 $("#tplSave").onclick = () => { S.cfg.tpl = { customer: $("#tplCustomer").value, staff: $("#tplStaff").value }; saveCfg(); toast("문구 저장됨"); };
 $("#tplReset").onclick = () => { if (confirm("기본 문구로 되돌릴까요?")) { S.cfg.tpl = { ...DEFAULT_MSG }; saveCfg(); renderSettings(); } };

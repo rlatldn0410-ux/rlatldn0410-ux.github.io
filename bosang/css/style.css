@@ -248,3 +248,4 @@ details.manual[open] summary{margin-bottom:4px}
 .ib-t{flex:1 1 220px;font-size:14px;line-height:1.5}.ib-t small{display:block;font-size:12.5px}
 .ib-row .btn{flex:0 0 auto}
 @media (max-width:640px){.ib-row .btn{flex:1 1 auto;padding:12px}}
+body:not(.admin) .admin-only{display:none!important}

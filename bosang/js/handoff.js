@@ -125,13 +125,14 @@ function hoShow(st, x) {
     done: ["", `✓ 휴대폰에서 팩스를 보냈습니다 (${(f.at || "").slice(11, 16)})`, `수신 ${esc(f.to || "")} · ${f.pages || ""}장 — 청구내역에 기록했습니다.`],
     nodev: ["warn", "아직 연결된 휴대폰이 없습니다.",
       `휴대폰에서 <b>${esc(location.host)}</b> → 이 PC와 <b>같은 계정</b>으로 직원 로그인 → <b>보상관리</b>를 한 번 열어주세요. 자동으로 연결됩니다.<br>그다음 여기서 <b>[다시 보내기]</b>`],
-    setup: ["warn", "처음 한 번만 설정이 필요합니다 (1분).",
-      "① 아래 <b>[설정 문장 복사 · Supabase 열기]</b><br>② 열린 화면 빈칸에 붙여넣기(Ctrl+V) → 오른쪽 아래 <b>[Run]</b><br>③ 휴대폰에서 보상관리를 한 번 열고 → 여기서 <b>[다시 보내기]</b>"],
+    setup: isAdmin() ? ["warn", "처음 한 번만 서버 설정이 필요합니다 (관리자, 1분).",
+      "① 아래 <b>[설정 문장 복사 · Supabase 열기]</b><br>② 열린 화면 빈칸에 붙여넣기(Ctrl+V) → 오른쪽 아래 <b>[Run]</b><br>③ 여기서 <b>[다시 보내기]</b> — 이후 직원들은 로그인만 하면 바로 사용합니다"]
+      : ["warn", "아직 관리자 서버 설정 전입니다.", "지사장님(관리자)이 설정을 마치면 자동으로 사용할 수 있습니다. 급하면 창을 닫고 <b>[PDF로 저장]</b>으로 지사 팩스기에서 보내세요."],
     login: ["warn", "업무툴 로그인이 만료되었습니다.", "홈페이지에서 다시 로그인한 뒤 <b>[다시 보내기]</b>를 누르세요."],
     err: ["warn", "보내지 못했습니다.", `인터넷 연결을 확인하고 <b>[다시 보내기]</b>를 누르세요. <small>(${esc(String(x?.message || x || ""))})</small>`],
   }[st];
   $("#hoSt").className = "mf-st" + (T[0] ? " " + T[0] : ""); $("#hoSt").textContent = T[1]; $("#hoTxt").innerHTML = T[2]; $("#hoTxt").hidden = !T[2];
-  $("#hoSetup").hidden = st !== "setup"; $("#hoRetry").hidden = !["nodev", "setup", "login", "err"].includes(st); $("#hoGo").hidden = !["sent", "done"].includes(st);
+  $("#hoSetup").hidden = st !== "setup" || !isAdmin(); $("#hoRetry").hidden = !["nodev", "setup", "login", "err"].includes(st) || (st === "setup" && !isAdmin()); $("#hoGo").hidden = !["sent", "done"].includes(st);
   $("#hoClose").disabled = st === "busy";
   if (!$("#hoDlg").open) $("#hoDlg").showModal();
 }
