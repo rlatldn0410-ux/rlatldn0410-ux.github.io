@@ -33,7 +33,7 @@
 <main>
 <!-- ================= 보험금 청구 ================= -->
 <section class="view on" id="v-claim">
-  <ol class="flow" id="flow"><li class="on"><i>1</i>보험사 선택</li><li><i>2</i>청구서 작성</li><li><i>3</i>확인 · 전송</li></ol>
+  <ol class="flow" id="flow"><li class="on"><i>1</i>보험사 선택</li><li><i>2</i>청구서 작성</li><li><i>3</i>모바일팩스 전송</li><li><i>4</i>완료 · 알림톡</li></ol>
 
   <!-- STEP 1 -->
   <div class="pane on" data-pane="0">
@@ -153,21 +153,32 @@
           <h4>② 모바일팩스로 전송 <small id="pgCnt"></small></h4>
           <label>보험사 팩스번호 (받는 곳) <span class="copy" data-copy="faxTo">복사</span><input id="faxTo" inputmode="tel" placeholder="보험사 보험금 접수 팩스번호"></label>
           <label>내 모바일팩스 번호 <small>(발신팩스 · 한 번만 입력하면 기억)</small><input id="myFax" inputmode="tel" placeholder="모바일팩스 앱에 나오는 내 팩스번호"></label>
+          <p class="note-box" id="insNote" hidden></p>
           <button class="btn primary mfax" id="mfaxBtn">📠 모바일팩스로 보내기</button>
           <p class="tip">누르면 청구서 PDF가 휴대폰에 저장되고 보험사 팩스번호가 복사되며, <b>청구내역에 전송 기록이 자동 저장</b>됩니다. SK브로드밴드 <b>모바일팩스</b> 앱에서 파일 첨부로 보내세요.</p>
         </div>
-        <div class="box" id="notiBox">
-          <h4>③ 카톡 알림 <small>(고객 → 담당자 순서)</small></h4>
-          <div class="seg sm" id="msgSeg"><button data-m="customer" class="on">고객에게</button><button data-m="staff">담당자(나)에게</button></div>
-          <div class="kk"><div class="kk-h">알림 미리보기</div><textarea id="msgTxt" rows="12"></textarea></div>
-          <label>받는 번호<input id="msgTo" inputmode="tel"></label>
-          <div class="btns three"><button class="btn kakao" id="kakaoBtn">카카오톡</button><button class="btn" id="smsBtn">문자</button><button class="btn ghost" id="copyBtn">복사</button></div>
-          <p class="tip" id="msgTip"></p>
-        </div>
-        <button class="btn primary wide" id="finBtn">청구 완료 → 청구내역으로</button>
-        <button class="btn ghost wide" id="againBtn">같은 고객, 다른 보험사 청구</button>
       </aside>
     </div>
+  </div>
+
+  <!-- STEP 4 완료 · 알림톡 (보케어 방식) -->
+  <div class="pane" data-pane="3">
+    <div class="done-card">
+      <div class="done-ic" aria-hidden="true"></div>
+      <h2>보험금 청구가 완료되었습니다.</h2>
+      <p id="doneTxt"></p>
+      <div class="done-btns"><button class="btn ghost" id="againBtn">⟲ 계속 청구</button><button class="btn kakao" id="atBtn">💬 알림톡 발송</button></div>
+      <p class="done-st" id="doneSt" hidden></p>
+      <button type="button" class="link go" id="goClaims2">청구내역 바로가기 →</button>
+    </div>
+    <details class="box manual" id="notiBox">
+      <summary>알림 문구 직접 보내기 <small>(카카오톡 · 문자 · 복사)</small></summary>
+      <div class="seg sm" id="msgSeg"><button data-m="customer" class="on">고객에게</button><button data-m="staff">담당자(나)에게</button></div>
+      <div class="kk"><div class="kk-h">알림 미리보기</div><textarea id="msgTxt" rows="12"></textarea></div>
+      <label>받는 번호<input id="msgTo" inputmode="tel"></label>
+      <div class="btns three"><button class="btn kakao" id="kakaoBtn">카카오톡</button><button class="btn" id="smsBtn">문자</button><button class="btn ghost" id="copyBtn">복사</button></div>
+      <p class="tip" id="msgTip"></p>
+    </details>
   </div>
 </section>
 
@@ -177,7 +188,7 @@
     <div class="card-h"><h2>청구내역 <small id="clCnt"></small></h2>
       <div class="filters"><input class="q" id="clQ" placeholder="고객·보험사 검색"><select id="clSt"><option value="">전체 상태</option></select><select id="clStaff"><option value="">전체 담당</option></select></div></div>
     <div class="stats" id="clStats"></div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>접수일</th><th>고객</th><th>보험사</th><th>사고</th><th>매수</th><th>담당</th><th>알림</th><th>상태</th><th></th></tr></thead><tbody id="clBody"></tbody></table></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>접수일</th><th>고객</th><th>보험사</th><th>사고</th><th>매수</th><th>담당</th><th>알림톡</th><th>상태</th><th></th></tr></thead><tbody id="clBody"></tbody></table></div>
   </div>
 </section>
 
@@ -274,11 +285,51 @@
     <li><a class="btn sm" id="mfOpen" target="_blank" rel="noopener">모바일팩스 앱 열기</a> → <b>팩스 보내기</b> <small>(스토어 화면이 뜨면 [열기])</small></li>
     <li>받는 번호 칸을 길게 눌러 <b id="mfTo"></b> 붙여넣기 <button type="button" class="link" id="mfCopy">다시 복사</button></li>
     <li><b>파일 첨부 → 다운로드(Download)</b> 폴더에서 <b id="mfName"></b> 선택 <small>(<span id="mfPg"></span>장)</small></li>
-    <li><b>보내기</b> → 이 화면으로 돌아와 <b>[전송 끝]</b> → 고객 카톡 알림이 바로 열립니다</li>
+    <li><b>보내기</b> → 이 화면으로 돌아와 <b>[전송 완료]</b> → 완료 화면에서 <b>[알림톡 발송]</b></li>
   </ol>
   <p class="tip">발신팩스: <b id="mfFrom"></b> (내 모바일팩스)<span id="mfPicTip"><br>파일 첨부에 PDF가 안 보이면 [사진으로 저장]을 누른 뒤 앱에서 <b>사진</b>으로 첨부하세요.</span></p>
-  <div class="btns end"><span class="sp"></span><button class="btn ghost" id="mfImg">사진으로 저장</button><button class="btn ghost" id="mfClose">닫기</button><button class="btn primary" id="mfOk">전송 끝 → 카톡 알림 보내기</button></div>
+  <div class="btns end"><span class="sp"></span><button class="btn ghost" id="mfImg">사진으로 저장</button><button class="btn ghost" id="mfClose">닫기</button><button class="btn primary" id="mfOk">전송 완료</button></div>
 </dialog>
+
+<!-- 보험금 청구 확인 (보케어 방식) -->
+<dialog id="okDlg" class="dlg ok-dlg">
+  <h3 class="ok-h"><span class="ok-ck">✓</span> 보험금 청구 확인</h3>
+  <div class="ok-body">
+    <div class="ok-name"><span>👤 피보험자명</span><b id="okName"></b></div>
+    <p class="ok-warn">※ 피보험자명과 <b>첨부파일의 내용</b>이 정확히 일치하는지 확인 바랍니다.</p>
+    <h4 class="ok-sub">📋 추가 확인사항</h4>
+    <dl class="ok-dl" id="okDl"></dl>
+    <p class="ok-note" id="okNote"></p>
+  </div>
+  <div class="ok-btns"><button class="btn gray" id="okEdit">수정하기</button><button class="btn blue" id="okGo">청구하기</button></div>
+</dialog>
+
+<!-- 알림톡 발송 결과 -->
+<dialog id="atDlg" class="dlg at-dlg">
+  <div class="done-ic sm" aria-hidden="true"></div>
+  <h3 id="atH">알림톡이 발송되었습니다.</h3>
+  <ul class="at-list" id="atList"></ul>
+  <p class="tip" id="atTip"></p>
+  <button class="btn gray wide" id="atClose">닫기</button>
+</dialog>
+
+<!-- 보험금청구 진행상황 확인 -->
+<dialog id="psDlg" class="dlg ps-dlg">
+  <h3>보험금청구 진행상황 확인</h3>
+  <div class="ps-st" id="psSt"></div>
+  <dl class="ok-dl" id="psDl"></dl>
+  <div class="ps-faq">
+    <p class="q">○ 전송완료시간이란 무엇인가요?</p>
+    <p class="a">: 보험사로 서류가 전송 완료된 시간입니다. 전송완료시간으로 보험사에 청구 진행상황을 확인할 수 있습니다. (정확한 시간은 모바일팩스 앱의 <u>보낸 팩스함</u>에도 있습니다.)</p>
+    <p class="q">○ 보험금청구 전송 완료인데 접수가 안된 경우는 무엇인가요?</p>
+    <p class="a">: 전송 완료라 뜨더라도 보상담당자가 배정이 안된 경우 접수가 되지 않습니다. 정확한 조회를 위해서 발신팩스번호(내 모바일팩스)와 전송 완료 시간으로 보험사에 조회하시길 바랍니다.</p>
+    <div id="psNote"></div>
+  </div>
+  <div class="ps-btns"><button class="btn ghost" id="psOpen">청구서 열기</button><button class="btn kakao" id="psAt">💬 알림톡 발송</button><button class="btn gray" id="psClose">닫기</button></div>
+</dialog>
+
+<!-- 처리 중 -->
+<div class="busy" id="busy" hidden><div class="busy-card"><b id="busyH">보험 청구서 처리 중...</b><div class="pbar"><i id="busyBar"></i></div><small id="busyTxt"></small></div></div>
 
 <dialog id="prevDlg" class="dlg"><img id="prevImg"><form method="dialog"><button class="btn">닫기</button></form></dialog>
 

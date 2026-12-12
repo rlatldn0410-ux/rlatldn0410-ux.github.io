@@ -8,6 +8,8 @@ let sig;
 /* ---------- 로드 / 저장 ---------- */
 async function load() {
   S.cfg = (await DB.get("kv", "cfg")) || { id: "cfg", me: "", kakaoKey: "", siteUrl: "", tpl: { ...DEFAULT_MSG } };
+  S.cfg.tpl = { ...DEFAULT_MSG, ...S.cfg.tpl };
+  for (const k in OLD_MSG_SIG) if (S.cfg.tpl[k]?.includes(OLD_MSG_SIG[k])) S.cfg.tpl[k] = DEFAULT_MSG[k];
   S.staff = (await DB.get("kv", "staff"))?.list || [{ id: uid(), name: "000", phone: "", fax: "", ok: true }];
   const ov = (await DB.get("kv", "insurers"))?.map || {};
   S.insurers = INSURERS.map(i => ({ ...i, ...(ov[i.id] || {}) }));
@@ -243,11 +245,30 @@ async function upsertCustomer(d) {
 
 $("#b2prev").onclick = () => goStep(0);
 $("#chgIns").onclick = () => goStep(0);
-$("#b2next").onclick = async () => {
+$("#b2next").onclick = () => {
   const d = collect(), errs = validate(d); if (errs.length) return showMissing(errs);
-  const ok = confirm(`청구서류를 접수할까요?\n\n보험사: ${S.ins.name}\n피보험자: ${d.name}\n사고: ${d.accType} ${d.accDate}${d.diag ? " · " + d.diag : ""}\n첨부서류: ${S.files.length ? S.files.length + "장" : "없음 (청구서만 작성)"}\n\n[확인]을 누르면 보험사 청구서가 작성되고 청구내역에 저장됩니다.`);
-  if (!ok) return;
-  const btn = $("#b2next"); btn.disabled = true; btn.textContent = "청구서류 접수 중…";
+  S.pend = d; fillOk(d); $("#okDlg").showModal();
+};
+// [보험금 청구 확인] — 피보험자명·주민번호·연락처·사고내용을 한 번 더 보여주고 [청구하기]
+function fillOk(d) {
+  const st = me() || {};
+  $("#okName").textContent = d.name;
+  const acc = [d.accType, d.accDate, d.diag || d.hosp].filter(Boolean).join(" · ") + (d.accDesc ? ` (${d.accDesc})` : "");
+  const rows = [["보험사", S.ins.name], ["주민등록번호", d.rrn], ["연락처", d.phone], ["사고내용", acc], ["첨부서류", S.files.length ? `${S.files.length}장` : "없음 (청구서만)"]];
+  $("#okDl").innerHTML = rows.map(([k, v]) => `<div><dt>- ${k}</dt><dd>${esc(v)}</dd></div>`).join("");
+  $("#okNote").innerHTML = st.fax ? `※ 발신팩스(내 모바일팩스) <b>${esc(st.fax)}</b> 로 보냅니다. 번호는 <b>[설정]</b>에서 바꿀 수 있습니다.`
+    : `※ <b>[설정]</b>에서 <b>개인 발신팩스번호(내 모바일팩스)</b>를 등록하실 수 있습니다. 다음 화면에서 바로 입력해도 됩니다.`;
+}
+$("#okEdit").onclick = () => $("#okDlg").close();
+// 처리 중 진행바
+function busy(pct, txt) {
+  if (pct === false) { $("#busy").hidden = true; $("#busyBar").style.width = "0"; return; }
+  $("#busy").hidden = false; $("#busyBar").style.width = pct + "%"; if (txt) $("#busyTxt").textContent = txt;
+}
+const tick = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+$("#okGo").onclick = async () => {
+  const d = S.pend; if (!d) return; S.pend = null; $("#okDlg").close();
+  busy(12, "청구서 접수 중..."); await tick();
   try {
     const cust = await upsertCustomer(d);
     const c = S.claim || { id: uid(), created: ymdhms(), status: "작성", log: [], notified: {} };
@@ -259,7 +280,7 @@ $("#b2next").onclick = async () => {
     await openSend(c);
     if (isNew) toast("청구내역에 자동 저장되었습니다");
   } catch (e) { console.error(e); toast("청구서 생성 오류: " + e.message); }
-  btn.disabled = false; btn.textContent = "청구서류 접수 →";
+  busy(false);
 };
 async function saveClaim(c) { await DB.put("claims", c); const i = S.claims.findIndex(x => x.id === c.id); i >= 0 ? S.claims[i] = c : S.claims.push(c); }
 
@@ -275,7 +296,9 @@ async function buildPages(c) {
 const localDT = (s = ymdhms()) => s.replace(" ", "T");
 async function openSend(c) {
   S.claim = c; S.ins = insById(c.insId);
+  busy(40, "청구서 작성 중..."); await tick();
   S.pages = await buildPages(c); S.pdfP = null; S.coverKey = null;
+  busy(80, "청구서 제출 준비 중...");
   const st = staffById(c.staffId) || me();
   $("#sIns").textContent = c.insName; $("#sSub").textContent = `· ${c.data.name} · ${c.data.accType} ${c.data.accDate}`;
   $("#pgCnt").textContent = `총 ${S.pages.length}장`;
@@ -284,9 +307,17 @@ async function openSend(c) {
   renderPages(); $("#myFax").value = st?.fax || ""; $("#myFax").classList.remove("miss");
   const f = c.fax || {};
   $("#faxTo").value = (f.via === "팩스" && f.to) || S.ins.fax || ""; $("#faxTo").classList.remove("miss");
-  setMsg(S.msg); showSaved(c);
-  refreshCover(); pdfFile().catch(() => {}); // 공유가 바로 열리도록 PDF 미리 만들기
+  setMsg("customer"); showSaved(c); renderInsNote();
+  refreshCover(); await pdfFile().catch(() => {}); // [모바일팩스로 보내기]가 바로 되도록 PDF 미리 만들기
+  busy(100, "완료"); await tick(); busy(false);
   goStep(2);
+}
+// 보험사 팩스 접수 유의사항 (예: DB손해보험 20시~08시 팩스접수 중단)
+const insOff = id => { const n = INS_NOTE[id], h = new Date().getHours(); return !!n?.off && (h >= n.off[0] || h < n.off[1]); };
+function renderInsNote() {
+  const id = S.claim.insId, n = INS_NOTE[id], el = $("#insNote"); el.hidden = !n; if (!n) return;
+  const off = insOff(id); el.classList.toggle("warn", off);
+  el.innerHTML = off ? `⚠ <b>지금은 팩스 접수 중단 시간입니다.</b> ${esc(n.text)} ${pad(n.off[1])}시 이후에 보내세요.` : `※ ${esc(n.text)}`;
 }
 // 팩스표지의 수신팩스·발신팩스를 화면에 입력된 번호로 다시 그림 (표지 1장만, 바로 끝남)
 function refreshCover() {
@@ -328,12 +359,13 @@ $("#mfaxBtn").onclick = async () => {
   const need = (el, msg) => { el.classList.add("miss"); el.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => el.focus(), 350); toast(msg); };
   if (!$("#myFax").value.trim()) return need($("#myFax"), "내 모바일팩스 번호(발신팩스)를 먼저 입력하세요 — 한 번만 입력하면 기억합니다");
   if (!to) return need($("#faxTo"), `${S.ins.name} 수신팩스번호를 먼저 입력하세요`);
+  if (insOff(S.claim.insId) && !confirm(`지금은 ${S.ins.name} 팩스 접수 중단 시간입니다.\n${INS_NOTE[S.claim.insId].text}\n\n그래도 지금 보낼까요?`)) return;
   await (S.myFaxP || saveMyFax()); S.myFaxP = null; refreshCover();
   const file = await pdfFile();
   try { await navigator.clipboard.writeText(to); } catch {}
   download(file, file.name);
   recordFax(to, $("#myFax").value.trim());
-  $("#mfSt").textContent = isMobile ? `✓ 청구서 PDF 저장 · 받는 번호 ${to} 복사 · 청구내역에 전송 기록 저장` : `✓ 청구서 PDF 저장 · 받는 번호 ${to} 복사 · 청구내역에 전송 기록 저장. 인터넷팩스·지사 팩스기로 보낸 뒤 [전송 끝]을 누르세요.`;
+  $("#mfSt").textContent = isMobile ? `✓ 청구서 PDF 저장 · 받는 번호 ${to} 복사 · 청구내역에 전송 기록 저장` : `✓ 청구서 PDF 저장 · 받는 번호 ${to} 복사 · 청구내역에 전송 기록 저장. 인터넷팩스·지사 팩스기로 보낸 뒤 [전송 완료]를 누르세요.`;
   $("#mfTo").textContent = to; $("#mfPg").textContent = S.pages.length; $("#mfName").textContent = file.name;
   $("#mfFrom").textContent = $("#myFax").value; $("#mfOpen").href = MF_APP;
   $("#mfSteps").hidden = $("#mfImg").hidden = $("#mfPicTip").hidden = !isMobile;
@@ -352,11 +384,88 @@ $("#mfImg").onclick = async () => {
   for (const f of files) { download(f, f.name); await new Promise(r => setTimeout(r, 400)); }
   log("사진 저장(모바일팩스용)"); toast(`사진 ${files.length}장을 저장했습니다 → 모바일팩스 앱에서 사진으로 첨부하세요`);
 };
-$("#mfOk").onclick = () => {
+$("#mfOk").onclick = async () => {
   $("#mfDlg").close();
-  setMsg("customer"); $("#notiBox").scrollIntoView({ behavior: "smooth", block: "start" });
-  $("#kakaoBtn").click(); // 고객 청구접수 안내 카톡 → 이어서 담당자(나)에게 전송완료 카톡
+  const c = S.claim; if (c.fax) c.fax.at = ymdhms(); // 전송완료시간 = 앱에서 보내고 돌아와 누른 시간
+  await log("모바일팩스 전송 완료"); openDone();
 };
+function openDone() {
+  const c = S.claim, f = c.fax || {};
+  $("#doneTxt").innerHTML = `<b>${esc(c.insName)}</b> · ${esc(c.data.name)} 고객님 · 수신 ${esc(f.to || "")} · ${f.pages || S.pages.length}장 전송<br>`
+    + (ALIMTALK.on ? "[알림톡 발송]을 누르면 고객에게 <b>청구 접수 안내</b>, 담당자(나)에게 <b>전송완료 알림</b>이 지사 카카오톡 채널로 갑니다."
+      : "[알림톡 발송]을 누르면 고객 안내 문구가 복사되고 카카오톡이 열립니다. 고객 대화방에 붙여넣으세요.");
+  setMsg("customer"); renderDoneSt(); goStep(3);
+}
+function renderDoneSt() {
+  const c = S.claim; if (!c) return; const n = c.notified || {};
+  const t = [n.customer && `고객 ✔ ${n.customer.slice(11, 16)} ${n.customer.slice(20)}`, n.staff && `담당자 ✔ ${n.staff.slice(11, 16)} ${n.staff.slice(20)}`].filter(Boolean);
+  $("#doneSt").hidden = !t.length; $("#doneSt").textContent = t.join("  ·  ");
+  $("#atBtn").textContent = n.customer ? "💬 알림톡 다시 발송" : "💬 알림톡 발송";
+}
+$("#atBtn").onclick = () => notifyClaim(S.claim);
+$("#goClaims2").onclick = () => $("#goClaims").click();
+$("#atClose").onclick = () => $("#atDlg").close();
+// 알림톡 발송: 지사 채널 알림톡(연결 후) → 안 되면 고객 안내 문구 복사 + 카카오톡 열기(무료)
+async function notifyClaim(c) {
+  if (ALIMTALK.on) {
+    const r = await sendAlimtalk(c);
+    if (r.state !== "none") { showAtResult(c, r); return refreshNoti(c); }
+  }
+  const body = fillMsg(S.cfg.tpl.customer, c);
+  await copy(body); toast("고객 안내 문구를 복사했습니다. 카카오톡 고객 대화방에 붙여넣으세요.");
+  c.notified = { ...c.notified, customer: `${ymdhms()} 카카오톡(붙여넣기)` }; await logC(c, "고객 알림 (카카오톡 붙여넣기)");
+  refreshNoti(c);
+  if (isMobile) location.href = "kakaotalk://launch";
+}
+function refreshNoti(c) {
+  if (c === S.claim) { renderDoneSt(); setMsg(S.msg); }
+  if ($("#psDlg").open && S.ps === c) openPs(c.id);
+  if ($("#v-claims").classList.contains("on")) renderClaims();
+}
+function showAtResult(c, r) {
+  const st = staffById(c.staffId) || me() || {};
+  const row = (k, who, to, what) => { const ok = r.sent.includes(k); return `<li class="${ok ? "ok" : "no"}"><b>${ok ? "✓" : "✕"} ${esc(who)}</b> ${esc(to || "")}<small>${what}${ok ? "" : " — 보내지 못했습니다"}</small></li>`; };
+  $("#atList").innerHTML = row("customer", `고객 ${c.data.name}`, c.data.phone, "보험금청구 접수 안내") + (st.phone ? row("staff", `담당자 ${st.name}`, st.phone, "팩스 전송완료 알림") : "");
+  $("#atH").textContent = r.state === "all" ? "알림톡이 발송되었습니다." : "알림톡 일부만 발송되었습니다.";
+  $("#atTip").textContent = r.state === "all" ? "" : "보내지 못한 분은 아래 [알림 문구 직접 보내기]에서 카카오톡·문자로 보내세요.";
+  $("#atDlg").showModal();
+}
+
+/* ---------- 카카오 알림톡 자동 발송 ---------- */
+// 업무툴 로그인 세션(bj_sess)으로 접근 토큰을 받음. 회전된 refresh token은 업무툴과 같은 자리에 되돌려 저장
+async function staffToken() {
+  const store = localStorage.getItem("bj_keep") !== "0" ? localStorage : sessionStorage;
+  try { const c = JSON.parse(sessionStorage.getItem("bj_bosang_at") || "null"); if (c?.at && c.uid === S.login?.id && Date.now() < c.exp - 120000) return c.at; } catch {}
+  const sess = JSON.parse(store.getItem("bj_sess") || "null"); if (!sess?.rt) throw new Error("login");
+  const r = await fetch(`${ALIMTALK.sb}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: { apikey: ALIMTALK.key, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: sess.rt }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.access_token) throw new Error("login");
+  store.setItem("bj_sess", JSON.stringify({ rt: j.refresh_token, uid: j.user?.id || sess.uid, email: j.user?.email || sess.email }));
+  sessionStorage.setItem("bj_bosang_at", JSON.stringify({ at: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000, uid: sess.uid }));
+  return j.access_token;
+}
+async function sendAlimtalk(c) {
+  const v = msgVars(c), st = staffById(c.staffId) || me() || {};
+  toast("카카오 알림톡 보내는 중…");
+  try {
+    const at = await staffToken();
+    const r = await fetch(`${ALIMTALK.sb}/functions/v1/${ALIMTALK.fn}`, { method: "POST", headers: { apikey: ALIMTALK.key, Authorization: `Bearer ${at}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ customer: { to: c.data.phone, vars: v }, ...(st.phone ? { staff: { to: st.phone, vars: v } } : {}) }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || r.status);
+    const now = ymdhms(), sent = [], names = { customer: "고객", staff: "담당자" };
+    for (const k of ["customer", "staff"]) if (j.result?.[k] === "sent") { c.notified = { ...c.notified, [k]: `${now} 카카오 알림톡(자동)` }; sent.push(k); }
+    await logC(c, `카카오 알림톡 자동 발송: ${sent.map(k => names[k]).join("·") || "없음"}${j.failed?.length ? ` (실패 ${j.failed.length}건)` : ""}`);
+    if (!sent.length) throw new Error(j.failed?.[0]?.msg || "실패");
+    const left = !sent.includes("customer") ? "customer" : st.phone && !sent.includes("staff") ? "staff" : "";
+    if (c === S.claim) { setMsg(left || "customer"); if (left) $("#notiBox").open = true; }
+    toast(`${sent.map(k => names[k]).join("·")}에게 카카오 알림톡을 보냈습니다`);
+    return { state: left ? "partial" : "all", sent };
+  } catch (e) {
+    const m = String(e.message || e);
+    toast(m === "login" ? "업무툴 로그인이 만료되어 알림톡을 못 보냈습니다. 문구를 복사해 카카오톡으로 보냅니다." : `알림톡 자동 발송 실패(${m}) — 문구를 복사해 카카오톡으로 보냅니다.`);
+    return { state: "none", sent: [] };
+  }
+}
 
 // 전송 기록: [모바일팩스로 보내기]를 누르면 자동 저장 (보험사 팩스번호·내 모바일팩스 번호도 기억)
 async function recordFax(to, from) {
@@ -370,29 +479,28 @@ async function recordFax(to, from) {
 }
 
 // 알림 문구
-function fillMsg(t, c) {
+function msgVars(c) {
   const ins = insById(c.insId), st = staffById(c.staffId) || me() || {}, f = c.fax || {};
   const at = f.at || ymdhms(), [y, m, d] = at.slice(0, 10).split("-");
-  const call = ins.call ? (ins.callClaim ? `${ins.call} (보험금 전용 ${ins.callClaim})` : ins.call) : "(콜센터 번호 미등록)";
-  const map = { "고객명": c.data.name, "보험사": c.insName, "담당자": st.name || "", "담당자연락처": st.phone || "",
+  const call = ins.call ? (ins.callClaim ? `${ins.call} (보험금 전용 ${ins.callClaim})` : ins.call) : "(번호는 담당자에게 문의)";
+  return { "고객명": c.data.name, "보험사": c.insName, "담당자": st.name || "", "담당자연락처": st.phone || "",
     "발신팩스": f.from || "-", "수신팩스": f.to || ins.fax || "-", "발신번호": f.from || "-", "수신번호": f.to || "-", "전송방식": f.via || "팩스", "전송일시": at, "전송일자": `${y}년 ${m}월 ${d}일`,
-    "페이지수": f.pages || S.pages.length, "콜센터": call };
-  return t.replace(/#\{(.+?)\}/g, (_, k) => map[k] ?? _);
+    "접수일시": at.slice(0, 16), "페이지수": String(f.pages || S.pages.length), "콜센터": call };
 }
+function fillMsg(t, c) { const map = msgVars(c); return t.replace(/#\{(.+?)\}/g, (_, k) => map[k] ?? _); }
 function setMsg(m) {
   S.msg = m; $$("#msgSeg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
   const c = S.claim; if (!c) return;
   $("#msgTxt").value = fillMsg(S.cfg.tpl[m], c);
   $("#msgTo").value = m === "customer" ? c.data.phone : (staffById(c.staffId) || me())?.phone || "";
   const sent = c.notified?.[m];
-  $("#msgTip").textContent = (sent ? `✔ ${sent} 보냄. ` : "") + (c.fax ? "" : "② [모바일팩스로 보내기]를 누르면 전송내역이 문구에 자동으로 들어갑니다.");
+  $("#msgTip").textContent = sent ? `✔ ${sent} 보냄` : "";
 }
 $$("#msgSeg button").forEach(b => b.onclick = () => setMsg(b.dataset.m));
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast("복사했습니다"); return true; } catch { toast("복사 실패 — 직접 선택해 복사하세요"); } }
 async function markSent(how) {
   const c = S.claim, m = S.msg; c.notified = { ...c.notified, [m]: `${ymdhms()} ${how}` }; await log(`${m === "customer" ? "고객" : "담당자"} 알림 (${how})`);
-  if (m === "customer" && !c.notified.staff) { setMsg("staff"); $("#msgTip").textContent = "✔ 고객 알림 보냄. 이제 [카카오톡]을 누르면 담당자(나)에게 전송완료 알림이 갑니다."; }
-  else setMsg(m);
+  setMsg(m); renderDoneSt();
 }
 const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
 // 내 휴대폰 문자: 휴대폰이면 문자앱 바로 열기, PC면 QR → 본인 휴대폰 카메라로 찍어 문자앱 열기 (무료)
@@ -423,7 +531,8 @@ $("#kakaoBtn").onclick = async () => {
     markSent("카카오톡");
   } catch (e) { console.error(e); toast("카카오톡 공유 실패 — 키·도메인 설정을 확인하세요"); }
 };
-async function log(t) { const c = S.claim; if (!c) return; c.log.push(`${ymdhms()} ${t}`); c.updated = ymdhms(); await saveClaim(c); }
+async function logC(c, t) { c.log.push(`${ymdhms()} ${t}`); c.updated = ymdhms(); await saveClaim(c); }
+async function log(t) { if (S.claim) await logC(S.claim, t); }
 
 function resetForm(keepCustomer) {
   if (!keepCustomer) { F.reset(); S.custId = null; sig.clear(); S.files = []; $$("#itemChips .on").forEach(c => c.classList.remove("on"));
@@ -431,14 +540,8 @@ function resetForm(keepCustomer) {
   F.elements.cover.checked = true; S.claim = null; S.ins = null; renderThumbs(); renderInsGrid(); $("#descCnt").textContent = `${F.elements.accDesc.value.length}/100`;
 }
 function showSaved(c) { $("#savedSt").textContent = `· ${c.created.slice(0, 16)} · 상태: ${c.status}`; }
-async function finishClaim() {
-  const c = S.claim;
-  if (c) { if (c.status === "작성") c.status = "전송완료"; c.log.push(`${ymdhms()} 청구 완료`); c.updated = ymdhms(); await saveClaim(c); S.lastId = c.id; }
-  resetForm(false); goStep(0); showView("claims"); toast("청구내역에 저장되었습니다");
-}
-$("#finBtn").onclick = finishClaim;
 $("#goClaims").onclick = () => { const id = S.claim?.id; resetForm(false); goStep(0); S.lastId = id; showView("claims"); };
-$("#againBtn").onclick = () => { resetForm(true); goStep(0); toast("고객 정보·서명·첨부는 유지됩니다. 다른 보험사를 선택하세요."); };
+$("#againBtn").onclick = () => { resetForm(true); goStep(0); toast("계속 청구: 고객 정보·서명·첨부는 그대로입니다. 보험사를 선택하세요."); };
 
 /* 기존 청구 다시 열기 */
 async function reopen(id) {
@@ -466,16 +569,35 @@ function renderClaims() {
     <td>${esc(c.data.accType)}<br><small>${esc(c.data.accDate)}</small></td><td>${c.fax?.pages || "-"}</td><td>${esc(staffById(c.staffId)?.name || "-")}</td>
     <td><span class="dot ${c.notified?.customer ? "on" : ""}">고객</span><span class="dot ${c.notified?.staff ? "on" : ""}">담당</span></td>
     <td><select data-st="${c.id}">${STATUS.map(s => `<option ${s === c.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
-    <td class="nowrap"><button class="btn sm ghost" data-open="${c.id}">열기</button> <button class="btn sm ghost danger" data-del="${c.id}">삭제</button></td></tr>`).join("")
+    <td class="nowrap"><button class="btn sm" data-ps="${c.id}">진행상황</button> <button class="btn sm ghost" data-open="${c.id}">열기</button> <button class="btn sm ghost danger" data-del="${c.id}">삭제</button></td></tr>`).join("")
     || `<tr><td colspan="9" class="empty">청구내역이 없습니다</td></tr>`;
 }
 $("#clQ").oninput = renderClaims; $("#clSt").onchange = renderClaims; $("#clStaff").onchange = e => { renderClaims.staff = e.target.value; renderClaims(); };
 $("#clBody").onchange = async e => { const id = e.target.dataset.st; if (!id) return; const c = S.claims.find(x => x.id === id); c.status = e.target.value; c.log.push(`${ymdhms()} 상태 → ${c.status}`); await saveClaim(c); renderClaims(); };
 $("#clBody").onclick = async e => {
-  const o = e.target.dataset.open, d = e.target.dataset.del;
+  const o = e.target.dataset.open, d = e.target.dataset.del, ps = e.target.dataset.ps;
+  if (ps) openPs(ps);
   if (o) reopen(o);
   if (d && confirm("이 청구내역을 삭제할까요?")) { await DB.del("claims", d); S.claims = S.claims.filter(c => c.id !== d); renderClaims(); }
 };
+
+// 보험금청구 진행상황 확인 (보케어 방식)
+function openPs(id) {
+  const c = S.claims.find(x => x.id === id); if (!c) return; S.ps = c;
+  const f = c.fax, n = c.notified || {}, v = msgVars(c);
+  $("#psSt").className = "ps-st" + (f ? "" : " draft"); $("#psSt").textContent = f ? "● 전송완료" : "✎ 작성 (아직 안 보냄)";
+  const rows = [["고객", `${c.data.name} ${c.data.phone || ""}`], ["보험사", c.insName], ["전송완료시간", f?.at || "-"], ["받는 팩스(보험사)", f?.to || "-"],
+    ["발신팩스(내 모바일팩스)", f?.from || "-"], ["매수", f ? `${f.pages}장` : "-"], ["보험사 콜센터", v["콜센터"]],
+    ["고객 알림톡", n.customer ? `✔ ${n.customer.slice(0, 16)}` : "안 보냄"], ["담당자 알림톡", n.staff ? `✔ ${n.staff.slice(0, 16)}` : "안 보냄"]];
+  $("#psDl").innerHTML = rows.map(([k, x]) => `<div><dt>- ${k}</dt><dd>${esc(x)}</dd></div>`).join("");
+  const note = INS_NOTE[c.insId];
+  $("#psNote").innerHTML = note ? `<p class="ins-note">※ ${esc(note.text)}</p>` : "";
+  $("#psAt").hidden = !f; $("#psAt").textContent = n.customer ? "💬 알림톡 다시 발송" : "💬 알림톡 발송";
+  if (!$("#psDlg").open) { $("#psDlg").showModal(); $("#psDlg").scrollTop = 0; }
+}
+$("#psClose").onclick = () => $("#psDlg").close();
+$("#psOpen").onclick = () => { $("#psDlg").close(); reopen(S.ps.id); };
+$("#psAt").onclick = () => notifyClaim(S.ps);
 
 /* ================= 고객관리 ================= */
 function renderCustomers() {
