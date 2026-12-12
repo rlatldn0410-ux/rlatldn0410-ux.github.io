@@ -356,12 +356,12 @@ $("#mfaxBtn").onclick = async () => {
   if (!from) return need($("#myFax"), "내 모바일팩스 번호(발신팩스)를 먼저 입력하세요 — 한 번만 입력하면 기억합니다");
   if (!to) return need($("#faxTo"), `${S.ins.name} 수신팩스번호를 먼저 입력하세요`);
   await (S.myFaxP || saveMyFax()); S.myFaxP = null; refreshCover();
-  const file = await pdfFile();
-  try { await navigator.clipboard.writeText(to); } catch {}
+  const file = await pdfFile(), num = to.replace(/\D/g, ""); // 앱 번호칸에 그대로 들어가도록 숫자만
+  try { await navigator.clipboard.writeText(num); } catch {}
   let st = "saved";
   if (isMobile && navigator.canShare?.({ files: [file] })) {
     toast(`받는 번호 ${to} 복사됨 → 공유 목록에서 [모바일팩스] 선택`);
-    try { await navigator.share({ files: [file], title: file.name }); st = "shared"; }
+    try { await navigator.share({ files: [file], title: file.name, text: num }); st = "shared"; } // 받는 번호를 공유 내용으로도 함께 넘김
     catch (e) { if (e.name === "AbortError") return toast("취소했습니다"); }
   }
   if (st === "saved") download(file, file.name); // PC(또는 공유가 안 되는 휴대폰): PDF 저장 → 인터넷팩스·지사 팩스기로
@@ -371,7 +371,7 @@ $("#mfaxBtn").onclick = async () => {
   $("#mfTo").textContent = to; $("#mfFrom").textContent = from; $("#mfPg").textContent = S.pages.length;
   if (!$("#mfDlg").open) $("#mfDlg").showModal();
 };
-$("#mfCopy").onclick = () => copy($("#mfTo").textContent);
+$("#mfCopy").onclick = () => copy($("#mfTo").textContent.replace(/\D/g, ""));
 $("#mfAgain").onclick = () => $("#mfaxBtn").click();
 $("#mfOk").onclick = async () => {
   $("#mfDlg").close();
