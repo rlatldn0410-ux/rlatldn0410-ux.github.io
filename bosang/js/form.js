@@ -8,7 +8,7 @@ function fieldValues(c, staff) {
   return {
     name: c.name, rrn, rrn1: rrn.split("-")[0] || "", rrn2: rrn.split("-")[1] || "", birth,
     phone: c.phone, job: c.job, addr: [c.addr, c.addr2].filter(Boolean).join(" "),
-    pName: c.pSame ? c.name : c.pName, pRel: c.pSame ? "본인" : c.pRel, pPhone: c.pSame ? c.phone : c.pPhone,
+    cRrn: c.pSame ? rrn : "", pName: c.pSame ? c.name : c.pName, pRel: c.pSame ? "본인" : c.pRel, pPhone: c.pSame ? c.phone : c.pPhone,
     chk_disease: c.accType === "질병" ? "V" : "", chk_injury: c.accType === "상해" ? "V" : "", chk_traffic: c.accType === "교통사고" ? "V" : "",
     accDate: c.accDate, accY: y || "", accM: m || "", accD: d || "", accDesc: c.accDesc, hosp: c.hosp, diag: c.diag || "",
     todayYY: String(t.getFullYear()).slice(2),
@@ -34,7 +34,10 @@ async function renderTemplate(tpl, c, staff) {
       if (f.key === "sign") { if (c.sign) g.drawImage(await loadImg(c.sign), f.x * W, f.y * H - px * 1.2, px * 7.5, px * 2.5); continue; }
       FONT(g, px, f.key.startsWith("chk_") ? 800 : 500); g.textAlign = f.align || "left";
       const val = v[f.key] || "";
-      if (f.wrap || f.key === "accDesc" || f.key === "addr") {
+      if (f.cells) { // 한 칸에 한 글자씩 쓰는 양식(주민번호·전화번호·날짜 칸)
+        const ch = [...String(val).replace(/[^0-9A-Za-z]/g, "")]; g.textAlign = "center";
+        f.cells.forEach((cx, i) => ch[i] && g.fillText(ch[i], cx * W, f.y * H));
+      } else if (f.wrap || f.key === "accDesc" || f.key === "addr") {
         const mw = (f.w || 0.5) * W, lh = px * 1.3, max = f.lines || 4;
         let n = 1, line = ""; for (const ch of String(val)) { if (ch === "\n" || g.measureText(line + ch).width > mw) { n++; line = ch === "\n" ? "" : ch; } else line += ch; }
         wrapText(g, val, f.x * W, f.y * H - (f.vc ? (Math.min(n, max) - 1) * lh / 2 : 0), mw, lh, max);

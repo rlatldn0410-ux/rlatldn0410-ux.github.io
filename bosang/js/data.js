@@ -36,7 +36,7 @@ const FIELDS = [
   ["chk_disease","☑ 질병"],["chk_injury","☑ 상해"],["chk_traffic","☑ 교통사고"],
   ["accDate","사고일자"],["accY","사고 연"],["accM","사고 월"],["accD","사고 일"],["accDesc","질병·사고 내용"],
   ["diag","진단명(병명)"],["hosp","병원명"],["bank","은행"],["acct","계좌번호"],["holder","예금주"],
-  ["today","작성일"],["todayY","작성 연"],["todayYY","작성 연(끝 2자리)"],["todayM","작성 월"],["todayD","작성 일"],
+  ["cRrn","계약자 주민번호(본인일 때)"],["today","작성일"],["todayY","작성 연"],["todayYY","작성 연(끝 2자리)"],["todayM","작성 월"],["todayD","작성 일"],
   ["chk_notify_insured","☑ 안내받을 분: 피보험자"],["chk_planner_yes","☑ 설계사 안내: 예"],["chk_planner_no","☑ 설계사 안내: 아니오"],
   ["chk_first","☑ 최초청구"],["chk_add","☑ 추가청구"],["chk_auto_acct","☑ 자동이체계좌"],
   ["chk_i_hosp","☑ 담보: 입원"],["chk_i_out","☑ 담보: 통원"],["chk_i_surg","☑ 담보: 수술"],["chk_i_diag","☑ 담보: 진단"],
