@@ -13,7 +13,8 @@ async function load() {
     if (OLD_MSG_SIG[k]?.some(s => t.includes(s)) || (FIXED_MSG_SIG[k] && t.includes(FIXED_MSG_SIG[k]) && !t.includes("#{"))) S.cfg.tpl[k] = DEFAULT_MSG[k]; }
   S.staff = (await DB.get("kv", "staff"))?.list || [{ id: uid(), name: "000", phone: "", fax: "", ok: true }];
   const ov = (await DB.get("kv", "insurers"))?.map || {};
-  S.insurers = INSURERS.map(i => ({ ...i, ...(ov[i.id] || {}) }));
+  // 직원이 저장한 값이 우선. 단, 비워 둔 칸은 새로 등록된 공식 번호로 채움
+  S.insurers = INSURERS.map(i => { const o = { ...i }; for (const [k, v] of Object.entries(ov[i.id] || {})) if (v !== "" && v != null) o[k] = v; return o; });
   S.forms = new Set((await DB.all("forms")).filter(f => f.pages?.length && !f.id.startsWith("builtin:")).map(f => f.id));
   try { S.builtin = (await (await fetch("forms/forms.json", { cache: "no-cache" })).json()).forms || {}; } catch { S.builtin = {}; }
   S.customers = await DB.all("customers"); S.claims = await DB.all("claims");
@@ -306,7 +307,7 @@ async function openSend(c) {
   $("#sIns").textContent = c.insName; $("#sSub").textContent = `· ${c.data.name} · ${c.data.accType} ${c.data.accDate}`;
   $("#pgCnt").textContent = `총 ${S.pages.length}장`;
   const official = hasOfficial(c.insId); $("#noForm").hidden = official;
-  if (!official) $("#noForm").innerHTML = `⚠ <b>${esc(c.insName)}</b> 공식 청구서 양식이 아직 등록되지 않아 <b>표준 청구서</b>로 만들었습니다. 보험사 공식 양식이 아니면 <b>접수되지 않을 수 있습니다.</b> [설정 &gt; 보험사 · 청구서 양식]에서 ${esc(c.insName)} 공식 양식을 등록한 뒤 다시 만드세요.`;
+  if (!official) $("#noForm").innerHTML = `⚠ <b>${esc(c.insName)}</b> 공식 청구서 양식이 아직 등록되지 않아 <b>임시 청구서(공식 양식 아님)</b>로 만들었습니다. 보험사 공식 양식이 아니면 <b>접수되지 않을 수 있습니다.</b> [설정 &gt; 보험사 · 청구서 양식]에서 ${esc(c.insName)} 공식 양식을 등록한 뒤 다시 만드세요.`;
   renderPages(); $("#myFax").value = st?.fax || ""; $("#myFax").classList.remove("miss");
   const f = c.fax || {};
   $("#faxTo").value = (f.via === "팩스" && f.to) || S.ins.fax || ""; $("#faxTo").classList.remove("miss");
@@ -368,7 +369,6 @@ $("#mfaxBtn").onclick = async () => {
   if (!isMobile) return sendToPhone(r.to, r.from);
   shareFax(await pdfFile(), r.to, r.from, S.pages.length);
 };
-$("#pdfSave").onclick = async () => { const r = await faxReady(); if (r) shareFax(await pdfFile(), r.to, r.from, S.pages.length); };
 async function shareFax(file, to, from, pages) {
   const num = to.replace(/\D/g, ""); // 앱 번호칸에 그대로 들어가도록 숫자만
   try { await navigator.clipboard.writeText(num); } catch {}
@@ -378,11 +378,11 @@ async function shareFax(file, to, from, pages) {
     try { await navigator.share({ files: [file], title: file.name, text: num }); st = "shared"; } // 받는 번호를 공유 내용으로도 함께 넘김
     catch (e) { if (e.name === "AbortError") { toast("취소했습니다"); return false; } }
   }
-  if (st === "saved") download(file, file.name); // PC(또는 공유가 안 되는 휴대폰): PDF 저장 → 인터넷팩스·지사 팩스기로
+  if (st === "saved") download(file, file.name); // 공유가 안 되는 휴대폰: PDF 저장 → 모바일팩스 앱에서 첨부
   await recordFax(to, from, pages);
   S.resend = () => shareFax(file, to, from, pages);
   $("#mfSt").textContent = st === "shared" ? "✓ 청구서를 모바일팩스로 넘겼습니다. 앱에서 [보내기]를 누른 뒤 이 화면으로 돌아와 [전송 완료]를 누르세요."
-    : "✓ 청구서 PDF를 저장했습니다. 인터넷팩스·지사 팩스기로 보낸 뒤 [전송 완료]를 누르세요.";
+    : "✓ 청구서 PDF를 저장했습니다. 모바일팩스 앱에서 이 파일을 첨부해 보낸 뒤 [전송 완료]를 누르세요.";
   $("#mfTo").textContent = to; $("#mfFrom").textContent = from; $("#mfPg").textContent = pages;
   if (!$("#mfDlg").open) $("#mfDlg").showModal();
   return true;
@@ -831,7 +831,7 @@ $("#tplOk").onclick = async () => {
   await DB.put("forms", { id: T.ins.id, pages: T.pages, text: T.text, fields: T.fields, updated: ymdhms() }); S.forms.add(T.ins.id);
   $("#tplDlg").close(); renderInsTable(); renderInsGrid(); toast(`${T.ins.name} 양식 저장 (${T.fields.length}개 항목)`);
 };
-$("#tplDel").onclick = async () => { if (!confirm("이 보험사 양식을 삭제할까요? 표준 청구서로 작성됩니다.")) return;
+$("#tplDel").onclick = async () => { if (!confirm("이 보험사 양식을 삭제할까요? 공식 양식이 없으면 임시 청구서로 작성됩니다.")) return;
   await DB.del("forms", T.ins.id); S.forms.delete(T.ins.id); $("#tplDlg").close(); renderInsTable(); renderInsGrid(); };
 $("#tplClose").onclick = () => $("#tplDlg").close();
 

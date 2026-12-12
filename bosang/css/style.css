@@ -50,6 +50,7 @@ main{max-width:1240px;margin:0 auto;padding:24px 24px 120px}
 .ins-card .nm{font-weight:700;flex:1}
 .ins-card .bs{position:absolute;top:6px;right:8px;display:flex;gap:3px}
 .mono{display:inline-grid;place-items:center;flex:none;width:42px;height:42px;border-radius:11px;background:hsl(var(--h) 70% 95%);color:hsl(var(--h) 55% 35%);font-weight:800;font-size:13px;letter-spacing:-.5px;border:1px solid hsl(var(--h) 50% 88%)}
+.mono.logo{background:#fff;border-color:var(--ln);padding:4px}.mono.logo img{max-width:100%;max-height:100%;object-fit:contain;display:block}
 .tbl .mono{width:28px;height:28px;font-size:10px;border-radius:8px;vertical-align:middle;margin-right:4px}
 
 /* step2 form */
@@ -191,7 +192,7 @@ body.locked main,body.locked #tabs,body.locked .me{display:none}
   #tabs{order:3;width:100%;margin:0;overflow-x:auto}#tabs button{padding:10px 12px;white-space:nowrap}#tabs .sep{margin:12px 4px}
   main{padding:14px 12px 100px}.flow li{padding:8px;font-size:12px;gap:6px}.flow i{width:22px;height:22px}
   .g4,.g2{grid-template-columns:1fr}.s2,.s3{grid-column:auto}.seg{width:100%;overflow-x:auto}.seg button{padding:9px 12px;white-space:nowrap}.q{max-width:none}
-  .ins-grid{grid-template-columns:1fr 1fr}.ins-card{padding:10px;gap:8px}.ins-card .nm{font-size:13px}.mono{width:34px;height:34px;font-size:11px}
+  .ins-grid{grid-template-columns:1fr 1fr}.ins-card{padding:10px;gap:6px 8px;flex-wrap:wrap}.ins-card .nm{font-size:13px;min-width:0;word-break:keep-all}.ins-card .bs{position:static;order:-1;width:100%;justify-content:flex-end}.ins-card .bs:empty{display:none}.mono{width:34px;height:34px;font-size:11px}
   fieldset{padding:16px}.stats{grid-template-columns:repeat(3,1fr)}.tpl-body{grid-template-columns:1fr;grid-template-rows:auto 1fr}.tpl-fields{max-height:30vh;border-right:0;border-bottom:1px solid var(--ln)}
 }
 
@@ -240,7 +241,6 @@ details.manual[open] summary{margin-bottom:4px}
 /* 청구서 전달함 (PC → 내 휴대폰) */
 .mf-st.warn{background:#fff4e5;color:#a04b00}
 .ho-dlg .tip{line-height:1.7}.ho-dlg #hoSetup{flex-basis:100%;order:3}
-#pdfSave{display:block;margin:8px auto 0}
 .inbox{margin:0 0 16px;padding:12px 16px;border:2px solid var(--p2);border-radius:14px;background:var(--p3)}
 .inbox h3{margin:0 0 4px;font-size:15px;color:var(--p)}
 .ib-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-top:1px solid #c9d6f5}

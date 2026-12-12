@@ -127,7 +127,7 @@ function hoShow(st, x) {
       `휴대폰에서 <b>${esc(location.host)}</b> → 이 PC와 <b>같은 계정</b>으로 직원 로그인 → <b>보상관리</b>를 한 번 열어주세요. 자동으로 연결됩니다.<br>그다음 여기서 <b>[다시 보내기]</b>`],
     setup: isAdmin() ? ["warn", "처음 한 번만 서버 설정이 필요합니다 (관리자, 1분).",
       "① 아래 <b>[설정 문장 복사 · Supabase 열기]</b><br>② 열린 화면 빈칸에 붙여넣기(Ctrl+V) → 오른쪽 아래 <b>[Run]</b><br>③ 여기서 <b>[다시 보내기]</b> — 이후 직원들은 로그인만 하면 바로 사용합니다"]
-      : ["warn", "아직 관리자 서버 설정 전입니다.", "지사장님(관리자)이 설정을 마치면 자동으로 사용할 수 있습니다. 급하면 창을 닫고 <b>[PDF로 저장]</b>으로 지사 팩스기에서 보내세요."],
+      : ["warn", "아직 관리자 서버 설정 전입니다.", "지사장님(관리자)이 설정을 마치면 바로 사용할 수 있습니다. 지금은 <b>휴대폰에서 보상관리</b>로 청구서를 만들어 모바일팩스로 보내세요."],
     login: ["warn", "업무툴 로그인이 만료되었습니다.", "홈페이지에서 다시 로그인한 뒤 <b>[다시 보내기]</b>를 누르세요."],
     err: ["warn", "보내지 못했습니다.", `인터넷 연결을 확인하고 <b>[다시 보내기]</b>를 누르세요. <small>(${esc(String(x?.message || x || ""))})</small>`],
   }[st];
@@ -235,9 +235,8 @@ async function syncHandoff(force) {
 setInterval(() => syncHandoff(), 15000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) syncHandoff(true); });
 
-// PC 화면: 휴대폰으로 보내기가 기본, 지사 팩스기·인터넷팩스용 PDF 저장은 작은 링크로
+// PC 화면: 팩스는 각자 휴대폰 모바일팩스(MMS)로 → PC는 내 휴대폰으로 보내기
 if (!isMobile) {
   $("#mfaxBtn").textContent = "📱 휴대폰 모바일팩스로 보내기";
   $("#mfTip").innerHTML = "누르면 청구서가 <b>내 휴대폰</b>으로 갑니다(같은 계정 로그인) → 휴대폰에서 보상관리를 열고 <b>[📠 모바일팩스로 보내기]</b>. 전송 기록은 이 PC 청구내역에 자동 저장됩니다.";
-  $("#pdfSave").hidden = false;
 }

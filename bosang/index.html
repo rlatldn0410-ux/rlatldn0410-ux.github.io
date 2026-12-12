@@ -157,7 +157,6 @@
           <p class="note-box" id="insNote" hidden></p>
           <button class="btn primary mfax" id="mfaxBtn">📠 모바일팩스로 보내기</button>
           <p class="tip" id="mfTip">누르면 공유 목록이 열립니다 → <b>[모바일팩스]</b> 선택 → 청구서가 첨부된 채로 앱이 열리면 <b>[보내기]</b>. 보험사 팩스번호는 자동 복사되고, <b>전송 기록은 청구내역에 자동 저장</b>됩니다.</p>
-          <button type="button" class="link" id="pdfSave" hidden>PDF로 저장 (지사 팩스기·인터넷팩스용)</button>
         </div>
       </aside>
     </div>
@@ -230,7 +229,7 @@
     </div>
     <div class="card s2 admin-only">
       <div class="card-h"><h2>보험사 · 청구서 양식 <small>(관리자)</small></h2><input class="q" id="isQ" placeholder="보험사 검색"></div>
-      <p class="tip">보험사 홈페이지에서 받은 <b>보험금 청구서(PDF/이미지)</b>를 [양식 등록]으로 올리고 입력칸 위치를 한 번만 찍어두면, 이후 청구서가 자동으로 작성됩니다. 미등록 보험사는 표준 청구서로 작성됩니다.</p>
+      <p class="tip">보험사 홈페이지에서 받은 <b>보험금 청구서(PDF/이미지)</b>를 [양식 등록]으로 올리고 입력칸 위치를 한 번만 찍어두면, 이후 청구서가 자동으로 작성됩니다. 공식 양식이 없는 보험사는 임시 청구서(공식 양식 아님)로 작성됩니다.</p>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>보험사</th><th>수신팩스</th><th>콜센터</th><th>보험금 전용</th><th>단체실손</th><th>청구서 양식</th></tr></thead><tbody id="isBody"></tbody></table></div>
     </div>
   </div>

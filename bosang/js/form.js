@@ -1,4 +1,4 @@
-/* 청구서 자동작성: (1) 보험사 양식에 입력값 채우기 (2) 양식 미등록 시 표준 청구서 (3) 팩스 표지 */
+/* 청구서 자동작성: (1) 보험사 양식에 입력값 채우기 (2) 공식 양식 미등록 시 임시 청구서 (3) 팩스 표지 */
 const FONT = (g, px, w = 400) => g.font = `${w} ${px}px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif`;
 
 const has = (c, it) => (c.items || []).includes(it) ? "V" : "";
@@ -29,7 +29,8 @@ function fieldValues(c, staff) {
     chk_brel_child: !bSame && /자녀|아들|딸/.test(rel) ? "V" : "", chk_brel_sibling: !bSame && /형제|자매|형|누나|오빠|언니|동생/.test(rel) ? "V" : "",
     chk_brel_etc: brelEtc ? "V" : "", brelEtc,
     nation: nat, chk_korean: korean ? "V" : "", nationForeign: korean ? "" : nat,
-    chk_owner_yes: c.owner === "0" ? "" : "V", chk_owner_no: c.owner === "0" ? "V" : "", email: c.email || ""
+    chk_owner_yes: c.owner === "0" ? "" : "V", chk_owner_no: c.owner === "0" ? "V" : "", email: c.email || "",
+    emailId: (c.email || "").split("@")[0], emailDom: (c.email || "").split("@")[1] || ""
   };
 }
 

@@ -169,10 +169,12 @@ function wrapText(g, text, x, y, maxW, lh, maxLines = 99) {
   g.fillText(line, x, y); return y + lh;
 }
 
-/* 보험사 모노그램 로고(자체 제작) */
+/* 보험사 배지: 공식 로고가 있으면 로고, 없으면 글자 배지 */
 function monogram(name) {
   const short = name.replace(/(손해보험|화재|생명|라이프|해상|공제|보험)$/, "").replace(/^(BNP파리바)/, "") || name;
   const label = /^[A-Za-z]/.test(short) ? short.slice(0, 3) : short.slice(0, 2);
   let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+  const logo = typeof LOGO !== "undefined" && LOGO[name];
+  if (logo) return `<span class="mono logo" style="--h:${h}" data-l="${esc(label)}"><img src="logos/${esc(logo)}" alt="${esc(name)}" loading="lazy" onerror="const m=this.parentNode;m.classList.remove('logo');m.textContent=m.dataset.l"></span>`;
   return `<span class="mono" style="--h:${h}">${esc(label)}</span>`;
 }
