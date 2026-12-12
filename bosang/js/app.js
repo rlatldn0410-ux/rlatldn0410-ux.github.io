@@ -23,11 +23,15 @@ const hasOfficial = id => S.forms.has(id) || !!S.builtin?.[id];
 // 사이트에 기본 등록된 보험사 공식 양식: PDF를 페이지 이미지로 바꿔 이 PC에 보관(다음부터 빠름)
 async function builtinTpl(id) {
   const b = S.builtin[id]; if (!b) return null;
-  const key = `builtin:${id}:${b.file}`; let cached = await DB.get("forms", key);
+  const key = `builtin:${id}:${b.file || b.images.join(",")}`; let cached = await DB.get("forms", key);
   if (!cached) {
-    const blob = await (await fetch(b.file)).blob();
-    const all = await pdfToImages(new File([blob], "form.pdf", { type: "application/pdf" }), 2);
-    const pages = []; for (const n of b.usePages || all.map((_, i) => i + 1)) pages.push(await toJpeg(all[n - 1], { max: 2000, q: 0.88 }));
+    const pages = [];
+    if (b.images) for (const u of b.images) pages.push(await fileToDataUrl(await (await fetch(u)).blob())); // 미리 그려둔 양식 이미지
+    else {
+      const blob = await (await fetch(b.file)).blob();
+      const all = await pdfToImages(new File([blob], "form.pdf", { type: "application/pdf" }), 2);
+      for (const n of b.usePages || all.map((_, i) => i + 1)) pages.push(await toJpeg(all[n - 1], { max: 2000, q: 0.88 }));
+    }
     cached = { id: key, pages }; await DB.put("forms", cached);
   }
   return { pages: cached.pages, fields: b.fields, builtin: true };
