@@ -353,7 +353,10 @@ $$("[data-copy]").forEach(b => b.onclick = e => { e.preventDefault(); copy($("#"
 // 모바일팩스(SK브로드밴드) 연동: 이 앱은 휴대폰 공유 목록에 나오지 않으므로
 // 청구서 PDF를 휴대폰에 저장 + 보험사 팩스번호 복사 + 청구내역에 전송 기록 자동 저장 → 모바일팩스 앱에서 파일 첨부로 발송 → [전송 끝] → 카톡 알림
 const isIOS = /iPhone|iPad/i.test(navigator.userAgent);
-const MF_APP = isIOS ? "https://apps.apple.com/kr/app/id1487591338" : "https://play.google.com/store/apps/details?id=com.dho.mobilefax";
+// SK브로드밴드 모바일팩스(com.dho.mobilefax, 개발사 에스케이브로드밴드). 안드로이드는 플레이스토어의 '앱 실행' 링크로 설치된 앱을 바로 열고, 없으면 설치 화면
+const MF_PLAY = "https://play.google.com/store/apps/details?id=com.dho.mobilefax";
+const MF_APP = isIOS ? "https://apps.apple.com/kr/app/id1487591338"
+  : `intent://launch?id=com.dho.mobilefax#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=${encodeURIComponent(MF_PLAY)};end`;
 $("#mfaxBtn").onclick = async () => {
   const to = $("#faxTo").value.trim();
   const need = (el, msg) => { el.classList.add("miss"); el.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => el.focus(), 350); toast(msg); };
@@ -365,11 +368,12 @@ $("#mfaxBtn").onclick = async () => {
   try { await navigator.clipboard.writeText(to); } catch {}
   download(file, file.name);
   recordFax(to, $("#myFax").value.trim());
-  $("#mfSt").textContent = isMobile ? `✓ 청구서 PDF 저장 · 받는 번호 ${to} 복사 · 청구내역에 전송 기록 저장` : `✓ 청구서 PDF 저장 · 받는 번호 ${to} 복사 · 청구내역에 전송 기록 저장. 인터넷팩스·지사 팩스기로 보낸 뒤 [전송 완료]를 누르세요.`;
+  $("#mfSt").textContent = isMobile ? `✓ 청구서 PDF 저장 · 받는 번호 ${to} 복사 완료 → 모바일팩스 앱을 엽니다` : `✓ 청구서 PDF 저장 · 받는 번호 ${to} 복사 · 청구내역에 전송 기록 저장. 인터넷팩스·지사 팩스기로 보낸 뒤 [전송 완료]를 누르세요.`;
   $("#mfTo").textContent = to; $("#mfPg").textContent = S.pages.length; $("#mfName").textContent = file.name;
   $("#mfFrom").textContent = $("#myFax").value; $("#mfOpen").href = MF_APP;
   $("#mfSteps").hidden = $("#mfImg").hidden = $("#mfPicTip").hidden = !isMobile;
   if (!$("#mfDlg").open) $("#mfDlg").showModal();
+  if (isMobile) setTimeout(() => location.href = MF_APP, 700); // PDF 저장이 시작된 뒤 모바일팩스 앱 자동 실행
 };
 $("#mfCopy").onclick = () => copy($("#mfTo").textContent);
 $("#mfClose").onclick = () => $("#mfDlg").close();
