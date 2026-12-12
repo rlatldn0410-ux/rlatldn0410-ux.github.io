@@ -10,7 +10,8 @@ const KNOWN = {
   "한화손해보험": { fax: "0502-779-1004", call: "1566-8000" },
   "메리츠화재": { fax: "0505-021-3500", call: "1566-7711" },
   "교보생명": { call: "1588-1001", callClaim: "1588-1810" },
-  "DB손해보험": { call: "1588-0100" }  // 공식 청구서 하단 표기
+  "DB손해보험": { call: "1588-0100" },  // 공식 청구서 하단 표기
+  "현대해상": { fax: "0507-774-6060", call: "1588-5656" }  // 공식 청구서 표기(팩스 접수 1,000만원 이하)
 };
 
 const INSURERS = (() => {
@@ -34,13 +35,13 @@ const FIELDS = [
   ["phone","휴대폰"],["job","직업"],["addr","주소"],
   ["pName","계약자 성명"],["pRel","계약자 관계"],["pPhone","계약자 연락처"],
   ["chk_disease","☑ 질병"],["chk_injury","☑ 상해"],["chk_traffic","☑ 교통사고"],
-  ["accDate","사고일자"],["accY","사고 연"],["accM","사고 월"],["accD","사고 일"],["accDesc","질병·사고 내용"],
+  ["accDate","사고일자"],["accY","사고 연"],["accYY","사고 연(끝 2자리)"],["accM","사고 월"],["accD","사고 일"],["accDesc","질병·사고 내용"],
   ["diag","진단명(병명)"],["hosp","병원명"],["bank","은행"],["acct","계좌번호"],["holder","예금주"],
   ["cRrn","계약자 주민번호(본인일 때)"],["today","작성일"],["todayY","작성 연"],["todayYY","작성 연(끝 2자리)"],["todayM","작성 월"],["todayD","작성 일"],
   ["chk_notify_insured","☑ 안내받을 분: 피보험자"],["chk_planner_yes","☑ 설계사 안내: 예"],["chk_planner_no","☑ 설계사 안내: 아니오"],
   ["chk_first","☑ 최초청구"],["chk_add","☑ 추가청구"],["chk_auto_acct","☑ 자동이체계좌"],
   ["chk_i_hosp","☑ 담보: 입원"],["chk_i_out","☑ 담보: 통원"],["chk_i_surg","☑ 담보: 수술"],["chk_i_diag","☑ 담보: 진단"],
-  ["chk_i_death","☑ 담보: 사망"],["chk_i_disab","☑ 담보: 장해"],["chk_i_etc","☑ 담보: 기타"],["chk_agree","☑ 동의함"],
+  ["chk_i_death","☑ 담보: 사망"],["chk_i_disab","☑ 담보: 장해"],["chk_i_etc","☑ 담보: 기타"],["chk_i_silson","☑ 담보: 실손의료비"],["chk_sms","☑ 안내방법: 문자"],["chk_agree","☑ 동의함"],
   ["staffName","담당자 성명"],["staffPhone","담당자 연락처"],["sign","서명(이미지)"]
 ];
 

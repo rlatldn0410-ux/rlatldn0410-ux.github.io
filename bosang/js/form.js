@@ -11,7 +11,7 @@ function fieldValues(c, staff) {
     cRrn: c.pSame ? rrn : "", pName: c.pSame ? c.name : c.pName, pRel: c.pSame ? "본인" : c.pRel, pPhone: c.pSame ? c.phone : c.pPhone,
     chk_disease: c.accType === "질병" ? "V" : "", chk_injury: c.accType === "상해" ? "V" : "", chk_traffic: c.accType === "교통사고" ? "V" : "",
     accDate: c.accDate, accY: y || "", accM: m || "", accD: d || "", accDesc: c.accDesc, hosp: c.hosp, diag: c.diag || "",
-    todayYY: String(t.getFullYear()).slice(2),
+    todayYY: String(t.getFullYear()).slice(2), accYY: (y || "").slice(2), chk_i_silson: has(c, "실손의료비"), chk_sms: "V",
     chk_notify_insured: "V", chk_planner_yes: c.notify === "planner" ? "V" : "", chk_planner_no: c.notify === "planner" ? "" : "V",
     chk_first: c.claimKind === "추가" ? "" : "V", chk_add: c.claimKind === "추가" ? "V" : "", chk_auto_acct: c.acctMode === "auto" ? "V" : "",
     chk_i_hosp: has(c, "입원"), chk_i_out: has(c, "통원"), chk_i_surg: has(c, "수술"), chk_i_diag: has(c, "진단"),
@@ -34,6 +34,7 @@ async function renderTemplate(tpl, c, staff) {
       if (f.key === "sign") { if (c.sign) g.drawImage(await loadImg(c.sign), f.x * W, f.y * H - px * 1.2, px * 7.5, px * 2.5); continue; }
       FONT(g, px, f.key.startsWith("chk_") ? 800 : 500); g.textAlign = f.align || "left";
       const val = v[f.key] || "";
+      if (f.clr && val) { g.fillStyle = "#fff"; g.fillRect(f.clr[0] * W, f.clr[1] * H, (f.clr[2] - f.clr[0]) * W, (f.clr[3] - f.clr[1]) * H); g.fillStyle = "#0a1a5c"; } // 양식의 회색 안내문구 위에 쓸 때만 지움
       if (f.cells) { // 한 칸에 한 글자씩 쓰는 양식(주민번호·전화번호·날짜 칸)
         const ch = [...String(val).replace(/[^0-9A-Za-z]/g, "")]; g.textAlign = "center";
         f.cells.forEach((cx, i) => ch[i] && g.fillText(ch[i], cx * W, f.y * H));
