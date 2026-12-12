@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="../mark-yakgwan.png">
+<title>보상관리 | 프라임에셋 약관본부 천안지사</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../index.html" title="홈페이지로"><img class="logo-img" src="../mark-yakgwan.png" alt=""><span><b>보상관리</b><small>프라임에셋 약관본부 천안지사</small></span></a>
+  <nav id="tabs">
+    <button data-view="claim" class="on">보험금 청구</button>
+    <button data-view="claims">청구내역</button>
+    <button data-view="customers">고객관리</button>
+    <button data-view="settings">설정</button>
+  </nav>
+  <div class="me" id="meBox"></div>
+</header>
+
+<div class="lock" id="lock" hidden>
+  <div class="lock-card">
+    <img src="../mark-yakgwan.png" alt="" width="56">
+    <h2>직원 전용 · 보상관리</h2>
+    <p>가입 승인된 직원만 이용할 수 있습니다.<br>직원 로그인 후 자동으로 이 화면으로 돌아옵니다.</p>
+    <a class="btn primary" id="lockLogin" href="../app.html">직원 로그인</a>
+    <a class="link" href="../index.html">홈페이지로</a>
+  </div>
+</div>
+<main>
+<!-- ================= 보험금 청구 ================= -->
+<section class="view on" id="v-claim">
+  <ol class="flow" id="flow"><li class="on"><i>1</i>보험사 선택</li><li><i>2</i>청구서 작성</li><li><i>3</i>확인 · 전송</li></ol>
+
+  <!-- STEP 1 -->
+  <div class="pane on" data-pane="0">
+    <div class="pick-head">
+      <div class="seg" id="catSeg">
+        <button data-cat="son" class="on">손해보험</button><button data-cat="life">생명보험</button><button data-cat="pet">펫보험</button><button data-cat="liab">배상책임</button>
+      </div>
+      <input id="insQ" class="q" placeholder="보험사 검색">
+    </div>
+    <p class="legend"><span class="b fax">팩스</span> 수신팩스 등록 <span class="b mms">문자</span> MMS 접수번호 등록 <span class="b grp">단체</span> 단체실손 접수 <span class="b tpl">공식양식</span> 보험사 공식 청구서 등록(자동작성)</p>
+    <div class="ins-grid" id="insGrid"></div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="pane" data-pane="1">
+    <div class="form-title"><span id="fIns"></span> 청구서 작성 <button class="link" id="chgIns">보험사 변경</button></div>
+    <form id="cf" autocomplete="off" onsubmit="return false">
+      <fieldset><legend>피보험자 <small>(보험대상자)</small></legend>
+        <div class="g4">
+          <label class="s2 ac">성명 *<input name="name" required placeholder="이름 입력 시 저장된 고객 자동검색"><div class="ac-list" id="acList"></div></label>
+          <label class="s2">주민등록번호 *<span class="rrn"><input name="rrn1" maxlength="6" inputmode="numeric" placeholder="앞 6자리"><b>-</b><input name="rrn2" maxlength="7" inputmode="numeric" type="password" placeholder="뒤 7자리"><button type="button" class="eye" data-eye="rrn2">보기</button></span></label>
+          <label>휴대폰 *<input name="phone" inputmode="tel" placeholder="010-0000-0000"></label>
+          <label>직업<input name="job" list="jobs" placeholder="회사원"></label>
+          <label class="s2">주소<span class="addr"><input name="addr" placeholder="주소"><button type="button" class="btn sm ghost" id="addrBtn">주소검색</button></span></label>
+          <label class="s4">상세주소<input name="addr2" placeholder="동·호수"></label>
+        </div>
+      </fieldset>
+
+      <fieldset><legend>계약자</legend>
+        <div class="g4">
+          <div class="s2"><span class="lb">계약자와 피보험자 동일 여부</span><div class="tg" data-name="pSame"><button data-v="1" class="on">예</button><button data-v="0">아니오</button></div></div>
+          <div class="s2"><span class="lb">보상안내 받으실 분</span><div class="tg" data-name="notify"><button data-v="planner" class="on">보험설계사</button><button data-v="claimant">보험청구인</button></div></div>
+          <label class="pOnly">계약자 성명<input name="pName"></label>
+          <label class="pOnly">피보험자와 관계<input name="pRel" list="rels"></label>
+          <label class="pOnly s2">계약자 연락처<input name="pPhone" inputmode="tel"></label>
+        </div>
+      </fieldset>
+
+      <fieldset><legend>진료 정보</legend>
+        <div class="g4">
+          <div class="s2"><span class="lb">사고유형 *</span><div class="tg" data-name="accType"><button data-v="질병" class="on">질병</button><button data-v="상해">상해</button><button data-v="교통사고">교통사고</button></div></div>
+          <label>진료(사고)일자 *<input name="accDate" type="date"></label>
+          <label>병원명<input name="hosp" placeholder="○○병원"></label>
+          <div class="s4"><span class="lb">청구 담보 <small>(복수 선택)</small></span><div class="chips" id="itemChips"></div></div>
+          <label class="s4">질병 / 사고 내용 <small class="cnt" id="descCnt">0/100</small><textarea name="accDesc" maxlength="100" rows="2" placeholder="질병(사고)내용을 간략히 입력해 주세요 (최대 100자)"></textarea></label>
+        </div>
+        <div class="need" id="needBox"></div>
+      </fieldset>
+
+      <fieldset><legend>계좌 정보</legend>
+        <div class="g4">
+          <div class="s4"><span class="lb">계좌유형</span><div class="tg" data-name="acctMode"><button data-v="auto" class="on">자동이체 계좌</button><button data-v="manual">직접 입력</button></div></div>
+          <label class="aOnly">은행<select name="bank"></select></label>
+          <label class="aOnly s2">계좌번호<input name="acct" inputmode="numeric" placeholder="- 없이 입력"></label>
+          <label class="aOnly">예금주<input name="holder" placeholder="피보험자 본인"></label>
+        </div>
+      </fieldset>
+
+      <fieldset><legend>서명 및 첨부서류</legend>
+        <div class="sig-att">
+          <div>
+            <span class="lb">피보험자 서명 * <button type="button" class="link" id="signClr">다시 쓰기</button></span>
+            <canvas id="sign" width="700" height="260"></canvas>
+            <div class="small-row"><label class="btn sm ghost">서명 사진 불러오기<input type="file" accept="image/*" id="signFile" hidden></label><small>고객이 종이에 한 서명을 찍어 올려도 됩니다.</small></div>
+          </div>
+          <div>
+            <span class="lb">보험금 청구서류 첨부 <small id="attCnt">0 / 50장</small></span>
+            <label class="drop" id="drop"><input type="file" id="attFile" accept="image/*,application/pdf" multiple hidden>
+              <b>📎 청구서류를 끌어다 놓거나 클릭</b><small>사진·스캔 이미지·PDF 가능 (PDF는 페이지별 이미지로 변환)</small></label>
+            <div class="small-row">
+              <div class="tg sm" data-name="scan"><button data-v="0" class="on">원본</button><button data-v="1">스캔(흑백)</button></div>
+              <label class="ck"><input type="checkbox" name="cover" checked> 팩스표지 포함</label>
+              <button type="button" class="link danger" id="attClr">첨부 전체삭제</button>
+            </div>
+          </div>
+        </div>
+        <div class="thumbs" id="thumbs"></div>
+      </fieldset>
+
+      <fieldset><legend>동의</legend>
+        <div class="agree">
+          <label class="ck all"><input type="checkbox" id="agAll"> <b>전체 동의</b></label>
+          <label class="ck"><input type="checkbox" class="ag"> [필수] 개인(신용)정보 수집·이용 동의 (보험금 청구 목적)</label>
+          <label class="ck"><input type="checkbox" class="ag"> [필수] 민감정보(건강정보)·고유식별정보 처리 동의</label>
+          <label class="ck"><input type="checkbox" class="ag"> [필수] 보험회사 제공 및 청구서류 대리 접수 동의</label>
+        </div>
+      </fieldset>
+    </form>
+    <div class="bar"><button class="btn ghost" id="b2prev">이전</button><button class="btn primary" id="b2next">청구서 만들기 →</button></div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="pane" data-pane="2">
+    <div class="form-title"><span id="sIns"></span> 청구 확인 · 전송 <small id="sSub"></small></div>
+    <div class="warn-box" id="noForm" hidden></div>
+    <div class="send-grid">
+      <div class="pages-wrap"><div class="pages" id="pages"></div></div>
+      <aside class="send-side">
+        <div class="box">
+          <h4>① 청구서류 한번에 받기 <small id="pgCnt"></small></h4>
+          <div class="btns"><button class="btn primary" id="pdfBtn">PDF 한번에 저장</button><button class="btn" id="zipBtn">이미지 한번에 저장</button></div>
+          <div class="btns"><button class="btn ghost" id="shareBtn">PDF 공유</button><button class="btn ghost" id="shareImgBtn">이미지 공유</button></div>
+          <button class="btn ghost" id="mmsBtn">📱 내 휴대폰 문자(MMS)로 보험사 접수</button>
+          <p class="tip" id="sendTip">팩스: PDF 저장 → 지사 팩스기·인터넷팩스로 전송<br>MMS: 보험사 <b>문자 접수번호</b>가 있을 때만 가능 (팩스번호로 보낸 문자는 팩스로 가지 않습니다)</p>
+        </div>
+        <div class="box">
+          <h4>② 전송 기록</h4>
+          <div class="seg sm" id="viaSeg"><button data-via="팩스" class="on">팩스</button><button data-via="문자(MMS)">문자(MMS)</button></div>
+          <label>수신번호 <span class="copy" data-copy="faxTo">복사</span><input id="faxTo"></label>
+          <label>발신번호<input id="faxFrom" placeholder="담당자 팩스 또는 휴대폰"></label>
+          <div class="g2"><label>전송완료일시<input id="faxAt" type="datetime-local" step="1"></label><label>페이지수<input id="faxPages" type="number" min="1"></label></div>
+          <button class="btn" id="faxDone">전송완료 기록</button>
+        </div>
+        <div class="box">
+          <h4>③ 알림 보내기 <small>(무료)</small></h4>
+          <div class="seg sm" id="msgSeg"><button data-m="customer" class="on">고객에게</button><button data-m="staff">담당자에게</button></div>
+          <div class="kk"><div class="kk-h">알림 미리보기</div><textarea id="msgTxt" rows="12"></textarea></div>
+          <label>받는 번호<input id="msgTo" inputmode="tel"></label>
+          <div class="btns three"><button class="btn primary" id="smsBtn">내 폰 문자</button><button class="btn kakao" id="kakaoBtn">카카오톡</button><button class="btn ghost" id="copyBtn">복사</button></div>
+          <p class="tip" id="msgTip"></p>
+        </div>
+        <button class="btn primary wide" id="finBtn">청구 완료 → 새 청구</button>
+        <button class="btn ghost wide" id="againBtn">같은 고객, 다른 보험사 청구</button>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 청구내역 ================= -->
+<section class="view" id="v-claims">
+  <div class="card">
+    <div class="card-h"><h2>청구내역 <small id="clCnt"></small></h2>
+      <div class="filters"><input class="q" id="clQ" placeholder="고객·보험사 검색"><select id="clSt"><option value="">전체 상태</option></select><select id="clStaff"><option value="">전체 담당</option></select></div></div>
+    <div class="stats" id="clStats"></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>접수일</th><th>고객</th><th>보험사</th><th>사고</th><th>매수</th><th>담당</th><th>알림</th><th>상태</th><th></th></tr></thead><tbody id="clBody"></tbody></table></div>
+  </div>
+</section>
+
+<!-- ================= 고객관리 ================= -->
+<section class="view" id="v-customers">
+  <div class="card">
+    <div class="card-h"><h2>고객관리 <small id="cuCnt"></small></h2><div class="filters"><input class="q" id="cuQ" placeholder="이름·휴대폰 검색"><button class="btn sm" id="cuNew">+ 고객 등록</button></div></div>
+    <p class="tip">청구서를 작성하면 고객 인적사항(주민번호·연락처·주소·계좌·계약자 정보)이 자동 저장되고, 다음 청구 때 이름만 입력하면 자동으로 채워집니다.</p>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>성명</th><th>주민번호</th><th>휴대폰</th><th>주소</th><th>계좌</th><th>청구</th><th>최근수정</th><th></th></tr></thead><tbody id="cuBody"></tbody></table></div>
+  </div>
+</section>
+
+<!-- ================= 설정 ================= -->
+<section class="view" id="v-settings">
+  <div class="set-grid">
+    <div class="card">
+      <h2>직원 (승인된 직원만 사용)</h2>
+      <div class="add-row"><input id="stName" placeholder="이름"><input id="stPhone" placeholder="휴대폰" inputmode="tel"><input id="stFax" placeholder="발신팩스번호(선택)" inputmode="tel"><button class="btn sm" id="stAdd">추가</button></div>
+      <table class="tbl"><thead><tr><th>이름</th><th>휴대폰</th><th>발신팩스</th><th>승인</th><th></th></tr></thead><tbody id="stBody"></tbody></table>
+    </div>
+    <div class="card">
+      <h2>무료 알림 설정</h2>
+      <label>카카오 JavaScript 키 <small>(카카오톡 공유용, 무료 — README 참고)</small><input id="kakaoKey" placeholder="미입력 시 [카카오톡] 버튼은 문구 복사 후 카카오톡 열기로 동작"></label>
+      <label>홈페이지 주소<input id="siteUrl" placeholder="https://insulawcheonan.com"></label>
+      <button class="btn sm" id="cfgSave">저장</button>
+      <h2 class="mt">데이터 백업</h2>
+      <p class="tip">데이터는 이 PC 브라우저에 저장됩니다. 주기적으로 백업하세요. 백업 파일에는 주민번호가 포함되니 안전하게 보관하세요.</p>
+      <div class="btns"><button class="btn sm ghost" id="bkOut">백업 파일 받기</button><label class="btn sm ghost">백업 불러오기<input type="file" id="bkIn" accept=".json" hidden></label><button class="btn sm ghost danger" id="bkWipe">전체 삭제</button></div>
+    </div>
+    <div class="card s2">
+      <h2>알림 문구</h2>
+      <p class="tip">치환자: #{고객명} #{보험사} #{담당자} #{담당자연락처} #{전송방식} #{발신번호} #{수신번호} #{전송일시} #{전송일자} #{페이지수} #{콜센터}</p>
+      <div class="g2"><label>고객용<textarea id="tplCustomer" rows="14"></textarea></label><label>담당자용<textarea id="tplStaff" rows="14"></textarea></label></div>
+      <div class="btns"><button class="btn sm" id="tplSave">저장</button><button class="btn sm ghost" id="tplReset">기본값</button></div>
+    </div>
+    <div class="card s2">
+      <div class="card-h"><h2>보험사 · 청구서 양식</h2><input class="q" id="isQ" placeholder="보험사 검색"></div>
+      <p class="tip">보험사 홈페이지에서 받은 <b>보험금 청구서(PDF/이미지)</b>를 [양식 등록]으로 올리고 입력칸 위치를 한 번만 찍어두면, 이후 청구서가 자동으로 작성됩니다. 미등록 보험사는 표준 청구서로 작성됩니다.</p>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>보험사</th><th>수신팩스</th><th>MMS 접수번호</th><th>콜센터</th><th>보험금 전용</th><th>단체실손</th><th>청구서 양식</th></tr></thead><tbody id="isBody"></tbody></table></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- 고객 편집 -->
+<dialog id="cuDlg" class="dlg">
+  <form method="dialog" id="cuForm">
+    <h3>고객 정보</h3>
+    <div class="g2">
+      <label>성명<input name="name" required></label><label>주민등록번호<input name="rrn" placeholder="000000-0000000"></label>
+      <label>휴대폰<input name="phone"></label><label>직업<input name="job"></label>
+      <label class="s2">주소<input name="addr"></label><label class="s2">상세주소<input name="addr2"></label>
+      <label>은행<select name="bank"></select></label><label>계좌번호<input name="acct"></label>
+      <label>예금주<input name="holder"></label><label>계약자(다를 경우)<input name="pName"></label>
+      <label class="s2">메모<textarea name="memo" rows="2"></textarea></label>
+    </div>
+    <div class="btns end"><button class="btn ghost danger" value="del" id="cuDel">삭제</button><span class="sp"></span><button class="btn ghost" value="cancel">닫기</button><button class="btn ghost" value="claim">이 고객으로 청구</button><button class="btn primary" value="save">저장</button></div>
+  </form>
+</dialog>
+
+<!-- 양식 편집기 -->
+<dialog id="tplDlg" class="dlg full">
+  <div class="tpl-ed">
+    <div class="tpl-top"><h3><span id="tplIns"></span> 청구서 양식</h3>
+      <label class="btn sm ghost">양식 파일 올리기(PDF/이미지)<input type="file" id="tplFile" accept="image/*,application/pdf" multiple hidden></label>
+      <div class="seg sm" id="tplPg"></div><span class="sp"></span>
+      <button class="btn sm ghost" id="tplAuto">자동 배치</button><button class="btn sm ghost" id="tplPrev">샘플로 미리보기</button><button class="btn sm ghost danger" id="tplDel">양식 삭제</button><button class="btn sm ghost" id="tplClose">닫기</button><button class="btn sm primary" id="tplOk">저장</button></div>
+    <div class="tpl-body">
+      <aside class="tpl-fields"><p class="tip">PDF 양식을 올리면 <b>자동 배치</b>로 칸이 찍힙니다. 틀린 곳은 끌어서 옮기고, 빠진 항목은 ① 항목 선택 → ② 양식에서 그 칸 클릭.</p><div id="tplList"></div>
+        <div class="tpl-sel" id="tplSel" hidden><b id="selName"></b><label>글자 크기<input type="range" min="8" max="30" step="0.5" id="selSize"></label><label class="wOnly">줄바꿈 너비<input type="range" min="0.1" max="0.9" step="0.01" id="selW"></label><button class="btn sm ghost danger" id="selDel">이 표시 삭제</button></div></aside>
+      <div class="tpl-canvas" id="tplCanvas"><div class="empty">보험사 청구서 양식 파일을 올려주세요</div></div>
+    </div>
+  </div>
+</dialog>
+
+<!-- PC → 내 휴대폰 문자 (QR) -->
+<dialog id="qrDlg" class="dlg qr-dlg">
+  <h3>내 휴대폰으로 문자 보내기</h3>
+  <div class="qr-wrap"><div id="qrBox"></div>
+    <ol class="qr-steps"><li>본인 휴대폰 <b>카메라</b>로 QR코드를 비춥니다</li><li>뜨는 알림을 눌러 <b>문자 앱</b>을 엽니다</li><li>받는 사람 <b id="qrTo"></b>과 내용이 채워져 있으면 <b>보내기</b></li></ol></div>
+  <p class="tip">직원 본인 휴대폰 요금제로 발송되며 무제한 요금제는 무료입니다. QR이 인식되지 않으면 [문구 복사] 후 문자에 붙여넣으세요.</p>
+  <div class="btns end"><span class="sp"></span><button class="btn ghost" id="qrCopy">문구 복사</button><button class="btn ghost" id="qrClose">닫기</button><button class="btn primary" id="qrSent">보냈어요 (기록)</button></div>
+</dialog>
+
+<dialog id="prevDlg" class="dlg"><img id="prevImg"><form method="dialog"><button class="btn">닫기</button></form></dialog>
+
+<datalist id="jobs"><option>회사원</option><option>자영업</option><option>공무원</option><option>주부</option><option>학생</option><option>무직</option><option>미취학아동</option><option>사무직</option><option>생산직</option><option>운전직</option></datalist>
+<datalist id="rels"><option>배우자</option><option>부</option><option>모</option><option>자녀</option><option>형제자매</option><option>기타</option></datalist>
+<div class="toast" id="toast"></div>
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="js/data.js"></script>
+<script src="js/lib.js"></script>
+<script src="js/form.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

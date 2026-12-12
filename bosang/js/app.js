@@ -1,0 +1,627 @@
+/* 보상관리 메인 — 모든 데이터는 이 브라우저(IndexedDB)에 저장 */
+const ITEMS = ["실손의료비", "진단비", "수술비", "입원일당", "통원일당", "골절진단비", "후유장해", "기타"];
+const STATUS = ["작성", "전송완료", "심사중", "지급완료", "부지급"];
+const S = { cfg: {}, staff: [], insurers: [], forms: new Set(), customers: [], claims: [],
+  step: 0, cat: "son", ins: null, claim: null, files: [], pages: [], msg: "customer", custId: null };
+let sig;
+
+/* ---------- 로드 / 저장 ---------- */
+async function load() {
+  S.cfg = (await DB.get("kv", "cfg")) || { id: "cfg", me: "", kakaoKey: "", siteUrl: "", tpl: { ...DEFAULT_MSG } };
+  S.staff = (await DB.get("kv", "staff"))?.list || [{ id: uid(), name: "000", phone: "", fax: "", ok: true }];
+  const ov = (await DB.get("kv", "insurers"))?.map || {};
+  S.insurers = INSURERS.map(i => ({ ...i, ...(ov[i.id] || {}) }));
+  S.forms = new Set((await DB.all("forms")).filter(f => f.pages?.length).map(f => f.id));
+  S.customers = await DB.all("customers"); S.claims = await DB.all("claims");
+}
+const saveCfg = () => DB.put("kv", S.cfg);
+const saveStaff = () => DB.put("kv", { id: "staff", list: S.staff });
+const saveIns = () => DB.put("kv", { id: "insurers", map: Object.fromEntries(S.insurers.map(i => [i.id, { fax: i.fax, mms: i.mms, call: i.call, callClaim: i.callClaim, group: i.group }])) });
+const insById = id => S.insurers.find(i => i.id === id) || { id, name: id };
+const staffById = id => S.staff.find(s => s.id === id);
+const me = () => staffById(S.cfg.me) || S.staff.find(s => s.ok);
+
+/* ---------- 홈페이지 직원 로그인(app.html)과 같은 세션 사용: 승인된 직원만 ---------- */
+function staffLogin() {
+  const j = t => { try { return JSON.parse(t || "null"); } catch { return null; } };
+  let sess = null, cached = null;
+  try { sess = j((localStorage.getItem("bj_keep") !== "0" ? localStorage : sessionStorage).getItem("bj_sess")); cached = j(localStorage.getItem("bj_me")); } catch {}
+  if (!sess?.rt || !sess?.uid || !cached?.me || cached.uid !== sess.uid) return null;
+  return cached.me.status === "approved" ? cached.me : null;
+}
+function applyLogin(u) {
+  S.login = u;
+  S.staff = S.staff.filter(s => !(s.name === "000" && !s.phone && !s.fax)); // 처음 넣어둔 예시 직원 제거
+  let st = S.staff.find(s => s.id === u.id);
+  if (!st) { st = { id: u.id, name: "", phone: "", fax: "", ok: true }; S.staff.unshift(st); }
+  st.name = u.name || u.email || "직원"; if (u.phone) st.phone = fmtPhone(u.phone); st.ok = true;
+  S.cfg.me = u.id; saveStaff(); saveCfg();
+}
+
+/* ---------- 헤더 / 탭 ---------- */
+function renderMe() {
+  if (S.login) { const st = me(); $("#meBox").innerHTML = `<span>담당</span><b>${esc(st?.name || "")}</b>`; return; }
+  const ok = S.staff.filter(s => s.ok);
+  if (!ok.find(s => s.id === S.cfg.me)) S.cfg.me = ok[0]?.id || "";
+  $("#meBox").innerHTML = ok.length ? `<span>담당</span><select id="meSel">${ok.map(s => `<option value="${s.id}" ${s.id === S.cfg.me ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>`
+    : `<span class="warn">승인 직원 없음</span>`;
+  $("#meSel")?.addEventListener("change", e => { S.cfg.me = e.target.value; saveCfg(); });
+}
+function showView(v) {
+  $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  $$(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  ({ claims: renderClaims, customers: renderCustomers, settings: renderSettings })[v]?.();
+  scrollTo({ top: 0 });
+}
+$$("#tabs button").forEach(b => b.onclick = () => showView(b.dataset.view));
+
+function goStep(n) {
+  S.step = n;
+  $$("#v-claim .pane").forEach(p => p.classList.toggle("on", +p.dataset.pane === n));
+  $$("#flow li").forEach((li, i) => { li.classList.toggle("on", i === n); li.classList.toggle("done", i < n); });
+  if (n === 1) $("#fIns").textContent = S.ins.name;
+  scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ================= STEP 1 보험사 ================= */
+function renderInsGrid() {
+  const q = $("#insQ").value.trim();
+  const list = S.insurers.filter(i => q ? i.name.toLowerCase().includes(q.toLowerCase()) : i.cats.includes(S.cat));
+  $("#insGrid").innerHTML = list.map(i => `<button class="ins-card ${S.ins?.id === i.id ? "on" : ""}" data-id="${esc(i.id)}">
+    ${monogram(i.name)}<span class="nm">${esc(i.name)}</span>
+    <span class="bs">${i.fax ? '<span class="b fax">팩스</span>' : ""}${i.mms ? '<span class="b mms">문자</span>' : ""}${i.group ? '<span class="b grp">단체</span>' : ""}${S.forms.has(i.id) ? '<span class="b tpl">공식양식</span>' : ""}</span></button>`).join("")
+    || `<p class="empty">검색 결과가 없습니다</p>`;
+  $$(".ins-card").forEach(b => b.onclick = () => { S.ins = insById(b.dataset.id); goStep(1); });
+}
+$$("#catSeg button").forEach(b => b.onclick = () => { S.cat = b.dataset.cat; $$("#catSeg button").forEach(x => x.classList.toggle("on", x === b)); $("#insQ").value = ""; renderInsGrid(); });
+$("#insQ").oninput = renderInsGrid;
+
+/* ================= STEP 2 청구서 작성 ================= */
+const F = $("#cf"), fv = n => F.elements[n]?.value.trim() ?? "";
+const getTg = n => $(`.tg[data-name="${n}"] .on`)?.dataset.v;
+function setTg(n, v) { $$(`.tg[data-name="${n}"] button`).forEach(b => b.classList.toggle("on", b.dataset.v === String(v))); syncTg(); }
+function syncTg() {
+  $$(".pOnly").forEach(e => e.hidden = getTg("pSame") === "1");
+  $$(".aOnly").forEach(e => e.hidden = getTg("acctMode") === "auto");
+  const need = NEED_DOCS[getTg("accType")] || [];
+  $("#needBox").innerHTML = `<b>📋 준비 서류</b> ${need.map(esc).join(" · ")} <small>(청구 금액·담보에 따라 추가될 수 있음)</small>`;
+}
+$$(".tg").forEach(t => t.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; e.preventDefault(); setTg(t.dataset.name, b.dataset.v); }));
+$("#itemChips").innerHTML = ITEMS.map(t => `<button type="button" class="chip" data-v="${t}">${t}</button>`).join("");
+$("#itemChips").onclick = e => e.target.closest(".chip")?.classList.toggle("on");
+F.elements.bank.innerHTML = `<option value="">선택</option>` + BANKS.map(b => `<option>${b}</option>`).join("");
+["phone", "pPhone"].forEach(n => F.elements[n].addEventListener("input", e => e.target.value = fmtPhone(e.target.value)));
+["rrn1", "rrn2", "acct"].forEach(n => F.elements[n].addEventListener("input", e => e.target.value = e.target.value.replace(/\D/g, "")));
+F.elements.rrn1.addEventListener("input", e => { if (e.target.value.length === 6) F.elements.rrn2.focus(); });
+F.elements.accDesc.addEventListener("input", e => $("#descCnt").textContent = `${e.target.value.length}/100`);
+$$("[data-eye]").forEach(b => b.onclick = () => { const i = F.elements[b.dataset.eye]; i.type = i.type === "password" ? "text" : "password"; b.textContent = i.type === "password" ? "보기" : "숨김"; });
+
+// 고객 자동검색
+F.elements.name.addEventListener("input", e => {
+  const q = e.target.value.trim(); S.custId = null;
+  const hits = q ? S.customers.filter(c => c.name.includes(q)).slice(0, 8) : [];
+  $("#acList").innerHTML = hits.map(c => `<button type="button" data-id="${c.id}"><b>${esc(c.name)}</b> ${esc((c.rrn || "").slice(0, 6))} · ${esc(c.phone || "")}<small>${esc(c.addr || "")}</small></button>`).join("");
+  $("#acList").classList.toggle("on", hits.length > 0);
+});
+$("#acList").onclick = e => { const b = e.target.closest("button"); if (!b) return; fillCustomer(S.customers.find(c => c.id === b.dataset.id)); $("#acList").classList.remove("on"); toast("저장된 고객 정보를 불러왔습니다"); };
+document.addEventListener("click", e => { if (!e.target.closest(".ac")) $("#acList").classList.remove("on"); });
+
+function fillCustomer(c) {
+  if (!c) return; S.custId = c.id;
+  const [r1, r2] = (c.rrn || "").split("-");
+  Object.entries({ name: c.name, rrn1: r1 || "", rrn2: r2 || "", phone: c.phone, job: c.job, addr: c.addr, addr2: c.addr2,
+    pName: c.pName, pRel: c.pRel, pPhone: c.pPhone, bank: c.bank, acct: c.acct, holder: c.holder }).forEach(([k, v]) => F.elements[k].value = v || "");
+  setTg("pSame", c.pSame === false ? 0 : 1); setTg("notify", c.notify || "planner"); setTg("acctMode", c.acctMode || "auto");
+}
+
+// 주소검색 (다음 우편번호 서비스 — 무료, 키 불필요)
+$("#addrBtn").onclick = () => {
+  const open = () => new daum.Postcode({ oncomplete: d => { F.elements.addr.value = `(${d.zonecode}) ${d.roadAddress || d.jibunAddress}${d.buildingName ? ` (${d.buildingName})` : ""}`; F.elements.addr2.focus(); } }).open();
+  if (window.daum?.Postcode) return open();
+  const s = document.createElement("script"); s.src = "https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js";
+  s.onload = open; s.onerror = () => toast("주소검색을 불러오지 못했습니다. 직접 입력해 주세요."); document.head.appendChild(s);
+};
+
+// 서명
+sig = signPad($("#sign"));
+$("#signClr").onclick = () => sig.clear();
+$("#signFile").onchange = async e => { const f = e.target.files[0]; if (f) await sig.load(await toJpeg(URL.createObjectURL(f), { max: 900 }), true); e.target.value = ""; };
+
+// 첨부
+async function addFiles(list) {
+  const files = [...list]; if (!files.length) return;
+  toast("서류 변환 중…");
+  try { const pages = await filesToPages(files); S.files.push(...pages.slice(0, 50 - S.files.length)); if (S.files.length >= 50) toast("최대 50장까지 첨부됩니다"); }
+  catch (err) { console.error(err); toast("파일을 읽지 못했습니다: " + err.message); }
+  renderThumbs();
+}
+function renderThumbs() {
+  $("#attCnt").textContent = `${S.files.length} / 50장`;
+  $("#thumbs").innerHTML = S.files.map((u, i) => `<div class="th" draggable="true" data-i="${i}"><img src="${u}"><span>${i + 1}</span><button type="button" data-del="${i}">✕</button></div>`).join("");
+}
+$("#attFile").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+const drop = $("#drop");
+["dragover", "dragenter"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, () => drop.classList.remove("over")));
+drop.addEventListener("drop", e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+$("#thumbs").onclick = e => {
+  const d = e.target.closest("[data-del]"); if (d) { S.files.splice(+d.dataset.del, 1); return renderThumbs(); }
+  const t = e.target.closest(".th"); if (t) preview(S.files[+t.dataset.i]);
+};
+// 첨부 순서 끌어서 바꾸기
+let dragI = null;
+$("#thumbs").addEventListener("dragstart", e => dragI = +e.target.closest(".th")?.dataset.i);
+$("#thumbs").addEventListener("dragover", e => e.preventDefault());
+$("#thumbs").addEventListener("drop", e => { e.preventDefault(); e.stopPropagation(); const t = e.target.closest(".th"); if (t == null || dragI == null) return;
+  const [m] = S.files.splice(dragI, 1); S.files.splice(+t.dataset.i, 0, m); dragI = null; renderThumbs(); });
+$("#attClr").onclick = () => { if (S.files.length && confirm("첨부서류를 모두 삭제할까요?")) { S.files = []; renderThumbs(); } };
+
+// 동의
+$("#agAll").onchange = e => $$(".ag").forEach(c => c.checked = e.target.checked);
+$$(".ag").forEach(c => c.onchange = () => $("#agAll").checked = $$(".ag").every(x => x.checked));
+
+function collect() {
+  const rrn = fv("rrn1") && fv("rrn2") ? `${fv("rrn1")}-${fv("rrn2")}` : "";
+  const g = fv("rrn2")[0], cent = "34780".includes(g) && g ? "20" : "19";
+  const birth = fv("rrn1").length === 6 ? `${cent}${fv("rrn1").slice(0, 2)}-${fv("rrn1").slice(2, 4)}-${fv("rrn1").slice(4, 6)}` : "";
+  return {
+    name: fv("name"), rrn, birth, phone: fv("phone"), job: fv("job"), addr: fv("addr"), addr2: fv("addr2"),
+    pSame: getTg("pSame") === "1", pName: fv("pName"), pRel: fv("pRel"), pPhone: fv("pPhone"), notify: getTg("notify"),
+    accType: getTg("accType"), accDate: fv("accDate"), hosp: fv("hosp"), accDesc: fv("accDesc"),
+    items: $$("#itemChips .on").map(c => c.dataset.v),
+    acctMode: getTg("acctMode"), bank: fv("bank"), acct: fv("acct"), holder: fv("holder"), sign: sig.signed ? sig.url() : ""
+  };
+}
+function validate(d) {
+  if (!me()) return "설정에서 승인된 직원을 먼저 등록하세요";
+  if (!d.name) return "피보험자 성명을 입력하세요";
+  if (!/^\d{6}-\d{7}$/.test(d.rrn)) return "주민등록번호 13자리를 입력하세요";
+  if (!/^01\d-\d{3,4}-\d{4}$/.test(d.phone)) return "휴대폰 번호를 확인하세요";
+  if (!d.pSame && !d.pName) return "계약자 성명을 입력하세요";
+  if (!d.accDate) return "진료(사고)일자를 입력하세요";
+  if (d.acctMode === "manual" && (!d.bank || !d.acct)) return "은행과 계좌번호를 입력하세요";
+  if (!d.sign) return "피보험자 서명이 필요합니다";
+  if (!$$(".ag").every(c => c.checked)) return "필수 동의 항목에 모두 체크해 주세요";
+}
+
+// 고객 자동 저장 (이름+주민번호 기준으로 갱신)
+async function upsertCustomer(d) {
+  let c = S.customers.find(x => x.id === S.custId) || S.customers.find(x => x.name === d.name && x.rrn === d.rrn);
+  const { sign, items, accType, accDate, hosp, accDesc, ...person } = d;
+  c = { ...(c || { id: uid(), created: ymdhms(), memo: "" }), ...person, updated: ymdhms() };
+  await DB.put("customers", c);
+  const i = S.customers.findIndex(x => x.id === c.id); i >= 0 ? S.customers[i] = c : S.customers.push(c);
+  S.custId = c.id; return c;
+}
+
+$("#b2prev").onclick = () => goStep(0);
+$("#chgIns").onclick = () => goStep(0);
+$("#b2next").onclick = async () => {
+  const d = collect(), err = validate(d); if (err) return toast(err);
+  if (!S.files.length && !confirm("첨부서류가 없습니다. 청구서만 만들까요?")) return;
+  const btn = $("#b2next"); btn.disabled = true; btn.textContent = "청구서 만드는 중…";
+  try {
+    const cust = await upsertCustomer(d);
+    const c = S.claim || { id: uid(), created: ymdhms(), status: "작성", log: [], notified: {} };
+    Object.assign(c, { insId: S.ins.id, insName: S.ins.name, customerId: cust.id, staffId: c.staffId || me().id, data: d, files: [...S.files],
+      scan: getTg("scan") === "1", cover: F.elements.cover.checked, updated: ymdhms() });
+    if (!c.log.length) c.log.push(`${ymdhms()} 청구서 작성`);
+    S.claim = c; await saveClaim(c);
+    await openSend(c);
+  } catch (e) { console.error(e); toast("청구서 생성 오류: " + e.message); }
+  btn.disabled = false; btn.textContent = "청구서 만들기 →";
+};
+async function saveClaim(c) { await DB.put("claims", c); const i = S.claims.findIndex(x => x.id === c.id); i >= 0 ? S.claims[i] = c : S.claims.push(c); }
+
+/* ================= STEP 3 확인·전송 ================= */
+async function buildPages(c) {
+  const ins = insById(c.insId), st = staffById(c.staffId) || me();
+  const tpl = S.forms.has(ins.id) ? await DB.get("forms", ins.id) : null;
+  const form = tpl ? await renderTemplate(tpl, c.data, st) : await renderStandard(c.data, ins, st);
+  const att = c.scan ? await Promise.all(c.files.map(f => toJpeg(f, { scan: true }))) : c.files;
+  const body = [...form, ...att];
+  return c.cover ? [renderCover(c.data, ins, { ...st, fax: c.fax?.from || st?.fax }, body.length + 1), ...body] : body;
+}
+const localDT = (s = ymdhms()) => s.replace(" ", "T");
+async function openSend(c) {
+  S.claim = c; S.ins = insById(c.insId);
+  S.pages = await buildPages(c);
+  const st = staffById(c.staffId) || me();
+  $("#sIns").textContent = c.insName; $("#sSub").textContent = `· ${c.data.name} · ${c.data.accType} ${c.data.accDate}`;
+  $("#pgCnt").textContent = `총 ${S.pages.length}장`;
+  const official = S.forms.has(c.insId); $("#noForm").hidden = official;
+  if (!official) $("#noForm").innerHTML = `⚠ <b>${esc(c.insName)}</b> 공식 청구서 양식이 아직 등록되지 않아 <b>표준 청구서</b>로 만들었습니다. 보험사 공식 양식이 아니면 <b>접수되지 않을 수 있습니다.</b> [설정 &gt; 보험사 · 청구서 양식]에서 ${esc(c.insName)} 공식 양식을 등록한 뒤 다시 만드세요.`;
+  $("#pages").innerHTML = S.pages.map((u, i) => `<figure data-i="${i}"><img src="${u}"><figcaption>${i + 1}</figcaption></figure>`).join("");
+  const f = c.fax || {};
+  setVia(f.via || (!S.ins.fax && S.ins.mms ? "문자(MMS)" : "팩스"), f);
+  $("#faxAt").value = localDT(f.at || ymdhms()); $("#faxPages").value = f.pages || S.pages.length;
+  setMsg(S.msg);
+  goStep(2);
+}
+$("#pages").onclick = e => { const f = e.target.closest("figure"); if (f) preview(S.pages[+f.dataset.i]); };
+function preview(u) { $("#prevImg").src = u; $("#prevDlg").showModal(); }
+
+const pdfName = c => `보험금청구_${c.data.name}_${c.insName}_${ymd()}.pdf`;
+$("#pdfBtn").onclick = async () => { download(await makePdf(S.pages), pdfName(S.claim)); log("PDF 저장"); };
+$("#shareBtn").onclick = async () => {
+  const file = new File([await makePdf(S.pages)], pdfName(S.claim), { type: "application/pdf" });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.clipboard?.writeText($("#faxTo").value); } catch {}
+    try { await navigator.share({ files: [file], title: pdfName(S.claim) }); log("휴대폰 공유"); } catch (e) { if (e.name !== "AbortError") toast("공유 실패: " + e.message); }
+  } else toast("이 기기는 파일 공유를 지원하지 않습니다. [PDF 저장]을 이용하세요.");
+};
+const imgNames = () => S.pages.map((_, i) => `${S.claim.data.name}_${S.claim.insName}_${pad(i + 1)}.jpg`);
+$("#zipBtn").onclick = () => { const n = imgNames();
+  download(makeZip(S.pages.map((u, i) => ({ name: n[i], data: dataUrlBytes(u) }))), pdfName(S.claim).replace(/\.pdf$/, "_이미지.zip")); log("이미지 저장"); };
+$("#shareImgBtn").onclick = async () => {
+  const n = imgNames(), files = S.pages.map((u, i) => new File([dataUrlBytes(u)], n[i], { type: "image/jpeg" }));
+  if (!navigator.canShare?.({ files })) return toast("이 기기는 이미지 공유를 지원하지 않습니다. [이미지 한번에 저장]을 이용하세요.");
+  try { await navigator.clipboard?.writeText($("#faxTo").value); } catch {}
+  try { await navigator.share({ files }); log("이미지 공유"); } catch (e) { if (e.name !== "AbortError") toast("공유 실패: " + e.message); }
+};
+$$("[data-copy]").forEach(b => b.onclick = e => { e.preventDefault(); copy($("#" + b.dataset.copy).value); });
+["faxTo", "faxFrom", "msgTo"].forEach(id => $("#" + id).addEventListener("input", e => e.target.value = fmtPhone(e.target.value)));
+$("#faxDone").onclick = async () => {
+  const c = S.claim; if (!$("#faxTo").value) return toast("수신팩스번호를 입력하세요");
+  c.fax = { via: S.via, to: $("#faxTo").value, from: $("#faxFrom").value, at: $("#faxAt").value.replace("T", " ").slice(0, 19), pages: +$("#faxPages").value || S.pages.length };
+  if (c.fax.at.length === 16) c.fax.at += ":00";
+  if (c.status === "작성") c.status = "전송완료";
+  const ins = S.insurers.find(i => i.id === c.insId), k = S.via === "팩스" ? "fax" : "mms";
+  if (ins && !ins[k]) { ins[k] = c.fax.to; saveIns(); }
+  const st = staffById(c.staffId); if (st && S.via === "팩스" && !st.fax && c.fax.from) { st.fax = c.fax.from; saveStaff(); }
+  await log(`${S.via} 전송완료 기록 (${c.fax.to}, ${c.fax.pages}장)`);
+  setMsg(S.msg); toast("전송완료로 기록했습니다. 이제 알림을 보내세요.");
+};
+
+// 알림 문구
+function fillMsg(t, c) {
+  const ins = insById(c.insId), st = staffById(c.staffId) || me() || {}, f = c.fax || {};
+  const at = f.at || ymdhms(), [y, m, d] = at.slice(0, 10).split("-");
+  const call = ins.call ? (ins.callClaim ? `${ins.call} (보험금 전용 ${ins.callClaim})` : ins.call) : "(콜센터 번호 미등록)";
+  const map = { "고객명": c.data.name, "보험사": c.insName, "담당자": st.name || "", "담당자연락처": st.phone || "",
+    "발신팩스": f.from || "-", "수신팩스": f.to || ins.fax || "-", "발신번호": f.from || "-", "수신번호": f.to || "-", "전송방식": f.via || "팩스", "전송일시": at, "전송일자": `${y}년 ${m}월 ${d}일`,
+    "페이지수": f.pages || S.pages.length, "콜센터": call };
+  return t.replace(/#\{(.+?)\}/g, (_, k) => map[k] ?? _);
+}
+function setMsg(m) {
+  S.msg = m; $$("#msgSeg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+  const c = S.claim; if (!c) return;
+  $("#msgTxt").value = fillMsg(S.cfg.tpl[m], c);
+  $("#msgTo").value = m === "customer" ? c.data.phone : (staffById(c.staffId) || me())?.phone || "";
+  const sent = c.notified?.[m];
+  $("#msgTip").textContent = (sent ? `✔ ${sent} 발송함. ` : "") + (c.fax ? "" : "② 전송 기록을 먼저 저장하면 전송내역이 문구에 들어갑니다.");
+}
+$$("#msgSeg button").forEach(b => b.onclick = () => setMsg(b.dataset.m));
+async function copy(t) { try { await navigator.clipboard.writeText(t); toast("복사했습니다"); return true; } catch { toast("복사 실패 — 직접 선택해 복사하세요"); } }
+async function markSent(how) { const c = S.claim; c.notified = { ...c.notified, [S.msg]: `${ymdhms()} ${how}` }; await log(`${S.msg === "customer" ? "고객" : "담당자"} 알림 (${how})`); setMsg(S.msg); }
+const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+// 내 휴대폰 문자: 휴대폰이면 문자앱 바로 열기, PC면 QR → 본인 휴대폰 카메라로 찍어 문자앱 열기 (무료)
+$("#smsBtn").onclick = () => {
+  const to = $("#msgTo").value.replace(/\D/g, ""), body = $("#msgTxt").value; if (!to) return toast("받는 번호를 입력하세요");
+  if (isMobile) { location.href = `sms:${to}${/iPhone|iPad/i.test(navigator.userAgent) ? "&" : "?"}body=${encodeURIComponent(body)}`; return markSent("휴대폰 문자"); }
+  const qr = qrcode(0, "L"); qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+  try { qr.addData(`SMSTO:${to}:${body}`, "Byte"); qr.make(); }
+  catch { return toast("문구가 너무 길어 QR을 만들 수 없습니다. 문구를 줄여주세요."); }
+  $("#qrBox").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+  $("#qrTo").textContent = fmtPhone(to); $("#qrDlg").showModal();
+};
+$("#qrCopy").onclick = () => copy($("#msgTxt").value);
+$("#qrClose").onclick = () => $("#qrDlg").close();
+$("#qrSent").onclick = () => { $("#qrDlg").close(); markSent("휴대폰 문자(QR)"); toast("발송 기록했습니다"); };
+
+// 전송방식 (팩스 / 문자MMS)
+function setVia(v, f = {}) {
+  S.via = v; $$("#viaSeg button").forEach(b => b.classList.toggle("on", b.dataset.via === v));
+  const st = staffById(S.claim?.staffId) || me() || {}, fax = v === "팩스";
+  $("#faxTo").value = f.via === v && f.to ? f.to : (fax ? S.ins.fax : S.ins.mms) || "";
+  $("#faxFrom").value = f.via === v && f.from ? f.from : (fax ? st.fax : st.phone) || "";
+}
+$$("#viaSeg button").forEach(b => b.onclick = () => setVia(b.dataset.via, S.claim?.fax || {}));
+
+// 보험사 MMS 접수: 청구서·서류를 사진으로 줄여 휴대폰 문자앱으로 공유
+$("#mmsBtn").onclick = async () => {
+  if (!S.ins.mms) return toast(`${S.ins.name}의 문자(MMS) 접수번호가 없습니다. 보험사에 확인 후 [설정 > 보험사]에 등록하세요.`);
+  if (!isMobile) return toast("서류 MMS 발송은 휴대폰에서 청구서를 작성했을 때 가능합니다. PC에서는 PDF를 저장해 팩스로 보내세요.");
+  toast("사진 준비 중…");
+  const files = await Promise.all(S.pages.map(async (u, i) => { const j = await toJpeg(u, { max: 1280, q: 0.6 });
+    return new File([await (await fetch(j)).blob()], `청구서류_${S.claim.data.name}_${pad(i + 1)}.jpg`, { type: "image/jpeg" }); }));
+  if (!navigator.canShare?.({ files })) return toast("이 휴대폰은 사진 공유를 지원하지 않습니다");
+  await copy(S.ins.mms);
+  toast(`받는 번호 ${S.ins.mms} 복사됨 → 문자 앱 선택 후 받는 사람에 붙여넣기`);
+  try { await navigator.share({ files, text: `[보험금청구] 피보험자 ${S.claim.data.name} / ${S.claim.data.accType} ${S.claim.data.accDate}` });
+    setVia("문자(MMS)"); log("MMS 서류 공유"); } catch (e) { if (e.name !== "AbortError") toast("공유 실패: " + e.message); }
+};
+$("#copyBtn").onclick = () => copy($("#msgTxt").value);
+$("#kakaoBtn").onclick = async () => {
+  const body = $("#msgTxt").value, key = S.cfg.kakaoKey;
+  if (!key) { await copy(body); toast("문구를 복사했습니다. 카카오톡 대화방에 붙여넣으세요."); if (isMobile) location.href = "kakaotalk://launch"; return markSent("카카오톡(붙여넣기)"); }
+  try {
+    if (!window.Kakao) await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    if (!Kakao.isInitialized()) Kakao.init(key);
+    const url = S.cfg.siteUrl || location.origin;
+    if (body.length > 200) await copy(body);
+    Kakao.Share.sendDefault({ objectType: "text", text: body.length > 200 ? body.slice(0, 196) + " …" : body, link: { webUrl: url, mobileWebUrl: url }, buttonTitle: "프라임에셋 약관본부 천안지사" });
+    if (body.length > 200) toast("카카오 공유는 200자까지라 전체 문구도 복사해 두었습니다");
+    markSent("카카오톡");
+  } catch (e) { console.error(e); toast("카카오톡 공유 실패 — 키·도메인 설정을 확인하세요"); }
+};
+async function log(t) { const c = S.claim; if (!c) return; c.log.push(`${ymdhms()} ${t}`); c.updated = ymdhms(); await saveClaim(c); }
+
+function resetForm(keepCustomer) {
+  if (!keepCustomer) { F.reset(); S.custId = null; sig.clear(); S.files = []; $$("#itemChips .on").forEach(c => c.classList.remove("on"));
+    $$(".ag").forEach(c => c.checked = false); $("#agAll").checked = false; ["pSame", "notify", "acctMode", "accType", "scan"].forEach(n => setTg(n, { pSame: 1, notify: "planner", acctMode: "auto", accType: "질병", scan: 0 }[n])); }
+  F.elements.cover.checked = true; S.claim = null; S.ins = null; renderThumbs(); renderInsGrid(); $("#descCnt").textContent = `${F.elements.accDesc.value.length}/100`;
+}
+$("#finBtn").onclick = () => { resetForm(false); goStep(0); toast("청구가 저장되었습니다. [청구내역]에서 확인하세요."); };
+$("#againBtn").onclick = () => { resetForm(true); goStep(0); toast("고객 정보·서명·첨부는 유지됩니다. 다른 보험사를 선택하세요."); };
+
+/* 기존 청구 다시 열기 */
+async function reopen(id) {
+  const c = S.claims.find(x => x.id === id); if (!c) return;
+  showView("claim"); resetForm(false); S.ins = insById(c.insId); fillCustomer({ ...c.data, id: c.customerId });
+  Object.entries({ accDate: c.data.accDate, hosp: c.data.hosp, accDesc: c.data.accDesc }).forEach(([k, v]) => F.elements[k].value = v || "");
+  setTg("accType", c.data.accType); (c.data.items || []).forEach(v => $(`#itemChips [data-v="${v}"]`)?.classList.add("on"));
+  await sig.load(c.data.sign); S.files = [...c.files]; renderThumbs(); setTg("scan", c.scan ? 1 : 0); F.elements.cover.checked = c.cover;
+  $$(".ag").forEach(x => x.checked = true); $("#agAll").checked = true; $("#fIns").textContent = S.ins.name;
+  await openSend(c);
+}
+
+/* ================= 청구내역 ================= */
+$("#clSt").innerHTML += STATUS.map(s => `<option>${s}</option>`).join("");
+function renderClaims() {
+  $("#clStaff").innerHTML = `<option value="">전체 담당</option>` + S.staff.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+  $("#clStaff").value = renderClaims.staff || "";
+  const q = $("#clQ").value.trim(), st = $("#clSt").value, sf = $("#clStaff").value;
+  const rows = S.claims.filter(c => (!q || c.data.name.includes(q) || c.insName.includes(q)) && (!st || c.status === st) && (!sf || c.staffId === sf))
+    .sort((a, b) => b.created.localeCompare(a.created));
+  $("#clCnt").textContent = `${rows.length}건`;
+  $("#clStats").innerHTML = STATUS.map(s => `<div><b>${S.claims.filter(c => c.status === s).length}</b>${s}</div>`).join("");
+  $("#clBody").innerHTML = rows.map(c => `<tr>
+    <td>${c.created.slice(0, 10)}</td><td><b>${esc(c.data.name)}</b><br><small>${esc(c.data.phone)}</small></td><td>${esc(c.insName)}</td>
+    <td>${esc(c.data.accType)}<br><small>${esc(c.data.accDate)}</small></td><td>${c.fax?.pages || "-"}</td><td>${esc(staffById(c.staffId)?.name || "-")}</td>
+    <td><span class="dot ${c.notified?.customer ? "on" : ""}">고객</span><span class="dot ${c.notified?.staff ? "on" : ""}">담당</span></td>
+    <td><select data-st="${c.id}">${STATUS.map(s => `<option ${s === c.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+    <td class="nowrap"><button class="btn sm ghost" data-open="${c.id}">열기</button> <button class="btn sm ghost danger" data-del="${c.id}">삭제</button></td></tr>`).join("")
+    || `<tr><td colspan="9" class="empty">청구내역이 없습니다</td></tr>`;
+}
+$("#clQ").oninput = renderClaims; $("#clSt").onchange = renderClaims; $("#clStaff").onchange = e => { renderClaims.staff = e.target.value; renderClaims(); };
+$("#clBody").onchange = async e => { const id = e.target.dataset.st; if (!id) return; const c = S.claims.find(x => x.id === id); c.status = e.target.value; c.log.push(`${ymdhms()} 상태 → ${c.status}`); await saveClaim(c); renderClaims(); };
+$("#clBody").onclick = async e => {
+  const o = e.target.dataset.open, d = e.target.dataset.del;
+  if (o) reopen(o);
+  if (d && confirm("이 청구내역을 삭제할까요?")) { await DB.del("claims", d); S.claims = S.claims.filter(c => c.id !== d); renderClaims(); }
+};
+
+/* ================= 고객관리 ================= */
+function renderCustomers() {
+  const q = $("#cuQ").value.trim();
+  const rows = S.customers.filter(c => !q || c.name.includes(q) || (c.phone || "").replace(/\D/g, "").includes(q.replace(/\D/g, "") || "§")).sort((a, b) => (b.updated || "").localeCompare(a.updated || ""));
+  $("#cuCnt").textContent = `${rows.length}명`;
+  $("#cuBody").innerHTML = rows.map(c => `<tr data-id="${c.id}"><td><b>${esc(c.name)}</b></td><td>${esc(maskRrn(c.rrn))}</td><td>${esc(c.phone || "")}</td>
+    <td class="ell">${esc([c.addr, c.addr2].filter(Boolean).join(" "))}</td><td>${c.acct ? esc(`${c.bank} ${c.acct}`) : c.acctMode === "auto" ? "자동이체" : "-"}</td>
+    <td>${S.claims.filter(x => x.customerId === c.id).length}</td><td>${esc((c.updated || "").slice(0, 10))}</td>
+    <td class="nowrap"><button class="btn sm ghost" data-edit="${c.id}">상세</button> <button class="btn sm" data-claim="${c.id}">청구</button></td></tr>`).join("")
+    || `<tr><td colspan="8" class="empty">저장된 고객이 없습니다</td></tr>`;
+}
+$("#cuQ").oninput = renderCustomers;
+const CF = $("#cuForm"); CF.elements.bank.innerHTML = `<option value="">선택</option>` + BANKS.map(b => `<option>${b}</option>`).join("");
+let editing = null;
+function editCustomer(c) {
+  editing = c || { id: uid(), created: ymdhms(), pSame: true, acctMode: "manual", notify: "planner" };
+  ["name", "rrn", "phone", "job", "addr", "addr2", "bank", "acct", "holder", "pName", "memo"].forEach(k => CF.elements[k].value = editing[k] || "");
+  $("#cuDel").hidden = !c; $("#cuDlg").showModal();
+}
+$("#cuNew").onclick = () => editCustomer(null);
+$("#cuBody").onclick = e => { const id = e.target.dataset.edit || e.target.dataset.claim; if (!id) return; const c = S.customers.find(x => x.id === id);
+  if (e.target.dataset.edit) editCustomer(c); else startClaimFor(c); };
+CF.elements.phone.addEventListener("input", e => e.target.value = fmtPhone(e.target.value));
+$("#cuDlg").addEventListener("close", async () => {
+  const v = $("#cuDlg").returnValue; if (v === "cancel" || !v) return;
+  if (v === "del") { if (!confirm(`${editing.name} 고객을 삭제할까요? (청구내역은 유지)`)) return; await DB.del("customers", editing.id); S.customers = S.customers.filter(c => c.id !== editing.id); return renderCustomers(); }
+  const c = { ...editing }; ["name", "rrn", "phone", "job", "addr", "addr2", "bank", "acct", "holder", "pName", "memo"].forEach(k => c[k] = CF.elements[k].value.trim());
+  if (!c.name) return toast("성명을 입력하세요");
+  if (c.pName && c.pName !== c.name) c.pSame = false;
+  if (c.acct) c.acctMode = "manual";
+  c.updated = ymdhms(); await DB.put("customers", c);
+  const i = S.customers.findIndex(x => x.id === c.id); i >= 0 ? S.customers[i] = c : S.customers.push(c);
+  renderCustomers(); if (v === "claim") startClaimFor(c); else toast("저장했습니다");
+});
+function startClaimFor(c) { showView("claim"); resetForm(false); fillCustomer(c); goStep(0); toast(`${c.name} 고객 — 보험사를 선택하세요`); }
+
+/* ================= 설정 ================= */
+function renderSettings() {
+  $("#stBody").innerHTML = S.staff.map(s => `<tr><td>${esc(s.name)}</td><td><input data-sf="phone" data-id="${s.id}" value="${esc(s.phone)}"></td>
+    <td><input data-sf="fax" data-id="${s.id}" value="${esc(s.fax)}"></td><td><label class="ck"><input type="checkbox" data-ok="${s.id}" ${s.ok ? "checked" : ""}> 승인</label></td>
+    <td><button class="btn sm ghost danger" data-sdel="${s.id}">삭제</button></td></tr>`).join("");
+  $("#kakaoKey").value = S.cfg.kakaoKey || ""; $("#siteUrl").value = S.cfg.siteUrl || "";
+  $("#tplCustomer").value = S.cfg.tpl.customer; $("#tplStaff").value = S.cfg.tpl.staff;
+  renderInsTable();
+}
+$("#stBody").onchange = e => { const t = e.target, s = staffById(t.dataset.id || t.dataset.ok); if (!s) return;
+  if (t.dataset.sf) s[t.dataset.sf] = fmtPhone(t.value); else s.ok = t.checked; saveStaff(); renderMe(); toast("저장됨"); };
+$("#stBody").onclick = e => { const id = e.target.dataset.sdel; if (id && confirm("직원을 삭제할까요?")) { S.staff = S.staff.filter(s => s.id !== id); saveStaff(); renderMe(); renderSettings(); } };
+["stPhone", "stFax"].forEach(id => $("#" + id).addEventListener("input", e => e.target.value = fmtPhone(e.target.value)));
+$("#stAdd").onclick = () => { const name = $("#stName").value.trim(); if (!name) return toast("이름을 입력하세요");
+  S.staff.push({ id: uid(), name, phone: $("#stPhone").value, fax: $("#stFax").value, ok: false }); saveStaff();
+  $("#stName").value = $("#stPhone").value = $("#stFax").value = ""; renderSettings(); toast("추가됨 — [승인] 체크 후 사용할 수 있습니다"); };
+$("#cfgSave").onclick = () => { S.cfg.kakaoKey = $("#kakaoKey").value.trim(); S.cfg.siteUrl = $("#siteUrl").value.trim(); saveCfg(); toast("저장됨"); };
+$("#tplSave").onclick = () => { S.cfg.tpl = { customer: $("#tplCustomer").value, staff: $("#tplStaff").value }; saveCfg(); toast("문구 저장됨"); };
+$("#tplReset").onclick = () => { if (confirm("기본 문구로 되돌릴까요?")) { S.cfg.tpl = { ...DEFAULT_MSG }; saveCfg(); renderSettings(); } };
+
+function renderInsTable() {
+  const q = $("#isQ").value.trim();
+  $("#isBody").innerHTML = S.insurers.filter(i => !q || i.name.includes(q)).map(i => `<tr><td>${monogram(i.name)} ${esc(i.name)}<br><small>${i.cats.map(c => CAT[c]).join(" · ")}</small></td>
+    <td><input data-if="fax" data-id="${esc(i.id)}" value="${esc(i.fax)}" placeholder="미등록"></td>
+    <td><input data-if="mms" data-id="${esc(i.id)}" value="${esc(i.mms)}" placeholder="확인 후 입력"></td>
+    <td><input data-if="call" data-id="${esc(i.id)}" value="${esc(i.call)}" placeholder="미등록"></td>
+    <td><input data-if="callClaim" data-id="${esc(i.id)}" value="${esc(i.callClaim)}" placeholder="-"></td>
+    <td><input type="checkbox" data-if="group" data-id="${esc(i.id)}" ${i.group ? "checked" : ""}></td>
+    <td><button class="btn sm ${S.forms.has(i.id) ? "" : "ghost"}" data-tpl="${esc(i.id)}">${S.forms.has(i.id) ? "양식 수정" : "양식 등록"}</button></td></tr>`).join("");
+}
+$("#isQ").oninput = renderInsTable;
+$("#isBody").onchange = e => { const t = e.target, i = S.insurers.find(x => x.id === t.dataset.id); if (!i) return;
+  i[t.dataset.if] = t.type === "checkbox" ? t.checked : fmtPhone(t.value); if (t.type !== "checkbox") t.value = i[t.dataset.if]; saveIns(); renderInsGrid(); toast("저장됨"); };
+$("#isBody").onclick = e => { const id = e.target.dataset.tpl; if (id) openTplEditor(insById(id)); };
+
+// 백업
+$("#bkOut").onclick = async () => {
+  const data = { app: "bosang", ver: 1, at: ymdhms(), customers: await DB.all("customers"), claims: await DB.all("claims"), forms: await DB.all("forms"), kv: await DB.all("kv") };
+  download(new Blob([JSON.stringify(data)], { type: "application/json" }), `보상관리_백업_${ymd()}.json`);
+};
+$("#bkIn").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { const d = JSON.parse(await f.text()); if (d.app !== "bosang") throw new Error("보상관리 백업 파일이 아닙니다");
+    if (!confirm(`고객 ${d.customers.length}명, 청구 ${d.claims.length}건을 불러옵니다. 같은 항목은 덮어씁니다.`)) return;
+    for (const s of ["customers", "claims", "forms", "kv"]) for (const v of d[s] || []) await DB.put(s, v);
+    await load(); boot(); toast("복원 완료");
+  } catch (err) { toast("복원 실패: " + err.message); }
+};
+$("#bkWipe").onclick = async () => {
+  if (!confirm("고객·청구·양식·설정을 모두 삭제합니다. 먼저 백업하셨나요?") || prompt("삭제하려면 '삭제'를 입력하세요") !== "삭제") return;
+  for (const s of ["customers", "claims", "forms", "kv"]) await DB.clear(s); await load(); boot(); toast("전체 삭제됨");
+};
+
+/* ================= 청구서 양식 편집기 ================= */
+const T = { ins: null, pages: [], text: [], fields: [], page: 0, arm: null, sel: -1 };
+const FL = Object.fromEntries(FIELDS);
+async function openTplEditor(ins) {
+  const f = await DB.get("forms", ins.id);
+  Object.assign(T, { ins, pages: f?.pages || [], text: f?.text || [], fields: (f?.fields || []).map(x => ({ ...x })), page: 0, arm: null, sel: -1 });
+  $("#tplIns").textContent = ins.name; renderTpl(); $("#tplDlg").showModal();
+}
+function renderTpl() {
+  $("#tplPg").innerHTML = T.pages.map((_, i) => `<button data-p="${i}" class="${i === T.page ? "on" : ""}">${i + 1}쪽</button>`).join("");
+  $("#tplList").innerHTML = FIELDS.map(([k, l]) => { const n = T.fields.filter(f => f.key === k).length;
+    return `<button class="fbtn ${T.arm === k ? "arm" : ""} ${n ? "set" : ""}" data-k="${k}">${esc(l)}${n ? ` <i>${n}</i>` : ""}</button>`; }).join("");
+  const cv = $("#tplCanvas");
+  if (!T.pages.length) { cv.innerHTML = `<div class="empty">보험사 홈페이지에서 받은 보험금 청구서(PDF 또는 사진)를 올려주세요</div>`; }
+  else {
+    cv.innerHTML = `<div class="tpl-page ${T.arm ? "arming" : ""}"><img src="${T.pages[T.page]}" draggable="false">${T.fields.map((f, i) => f.page !== T.page ? "" :
+      `<div class="mk ${i === T.sel ? "sel" : ""} ${f.key === "sign" ? "sg" : ""}" data-i="${i}" style="left:${f.x * 100}%;top:${f.y * 100}%;--s:${f.size};${f.w ? `--w:${f.w * 100}%` : ""}">${esc(FL[f.key])}</div>`).join("")}</div>`;
+    sizeMarkers();
+  }
+  const s = T.fields[T.sel]; $("#tplSel").hidden = !s;
+  if (s) { $("#selName").textContent = FL[s.key]; $("#selSize").value = s.size; $("#selW").value = s.w || 0.5; $(".wOnly").hidden = !["accDesc", "addr"].includes(s.key); }
+}
+function sizeMarkers() { const pg = $(".tpl-page"); if (pg) pg.style.setProperty("--pw", pg.clientWidth / 1000); }
+addEventListener("resize", sizeMarkers);
+$("#tplPg").onclick = e => { const p = e.target.dataset.p; if (p != null) { T.page = +p; T.sel = -1; renderTpl(); } };
+$("#tplList").onclick = e => { const b = e.target.closest(".fbtn"); if (!b) return; T.arm = T.arm === b.dataset.k ? null : b.dataset.k; renderTpl(); if (T.arm) toast(`양식에서 '${FL[T.arm]}' 칸을 클릭하세요`); };
+$("#tplFile").onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
+  if (T.pages.length && !confirm("기존 양식 이미지를 바꿀까요? (찍어둔 위치는 유지됩니다)")) return;
+  toast("양식 변환 중…"); T.pages = []; T.text = [];
+  for (const f of files) {
+    if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) for (const p of await pdfToImages(f, 2, true)) { T.pages.push(await toJpeg(p.img, { max: 2000, q: 0.9 })); T.text.push(p.text); }
+    else { T.pages.push(await toJpeg(URL.createObjectURL(f), { max: 2000, q: 0.9 })); T.text.push([]); }
+  }
+  T.page = 0;
+  const n = T.fields.length ? 0 : await autoPlace();
+  renderTpl(); toast(n ? `자동 배치: ${n}개 항목을 찍었습니다. 위치를 확인하세요.` : T.text.some(t => t.length) ? "양식을 불러왔습니다" : "사진·스캔 양식은 글자를 읽을 수 없어 직접 찍어야 합니다");
+};
+// 양식 속 글자("성명", "주민등록번호" 등)를 찾아 그 오른쪽에 입력칸을 자동으로 배치
+const AUTO_RULES = [
+  ["name", /^(피보험자|보험대상자)?(성명|이름|성명\(한글\))$/], ["rrn", /^(피보험자)?주민(등록)?번호$/], ["phone", /^(휴대폰|휴대전화|핸드폰|휴대폰번호|연락처|휴대전화번호)$/],
+  ["job", /^(직업|직업\(직종\)|직종)$/], ["addr", /^(주소|자택주소|주소지)$/],
+  ["accDate", /^(사고|진료|발병|사고발생|최초진료)(일자|일시|일|년월일)$/], ["hosp", /^(병원|의료기관|진료병원|병원명)(명)?$/],
+  ["accDesc", /^(사고|발병|청구)(경위|내용|원인)$|^(질병명|진단명|병명)$/],
+  ["bank", /^(은행|은행명|금융기관|금융기관명)$/], ["acct", /^계좌번호$/], ["holder", /^예금주(명)?$/],
+  ["chk_disease", /^질병$/], ["chk_injury", /^상해$/], ["chk_traffic", /^교통사고$/],
+  ["today", /^(작성|청구|신청)(일|일자)$/], ["name", /^청구인(성명)?$/], ["sign", /^(청구인|피보험자)?(서명|\(서명\)|\(인\)|서명또는인)$/]
+];
+// 글자 위치 추정: 묶인 글자 조각에서 i번째 글자의 x
+const charX = (r, i) => {
+  for (const p of r.parts || []) { if (i < p.s.length) return p.x + p.w * i / Math.max(1, p.s.length); i -= p.s.length; }
+  return r.x + r.w; };
+// 라벨 오른쪽의 표 세로선(칸 경계)을 이미지에서 찾아 그 안쪽 x를 돌려줌
+function cellStart(px, r) {
+  const { d, W, H } = px, y = Math.round(r.y * H), dy = Math.max(3, Math.round(r.h * H * 0.45));
+  const dark = (x, yy) => { const i = (yy * W + x) * 4; return d[i] + d[i + 1] + d[i + 2] < 330; };
+  for (let x = Math.round((r.x + r.w) * W) + 2, end = Math.min(W - 1, x + W * 0.2); x < end; x++)
+    if (dark(x, y) && dark(x, Math.max(0, y - dy)) && dark(x, Math.min(H - 1, y + dy))) return (x / W) + 0.008;
+  return r.x + r.w + 0.012;
+}
+async function pagePixels(u) {
+  const img = await loadImg(u), c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  const g = c.getContext("2d"); g.drawImage(img, 0, 0); return { d: g.getImageData(0, 0, c.width, c.height).data, W: c.width, H: c.height };
+}
+async function autoPlace() {
+  let n = 0, ri = -1; const add = f => { T.fields.push({ ...f, auto: true, rule: ri }); n++; };
+  for (let p = 0; p < T.text.length; p++) {
+    const runs = T.text[p] || []; if (!runs.length) continue;
+    const px = await pagePixels(T.pages[p]), done = new Set(T.fields.filter(f => f.page === p).map(f => f.key));
+    const sz = r => Math.max(9, Math.min(16, r.hw * 1000));
+    for (const [i, [key, re]] of AUTO_RULES.entries()) { // 규칙별 문서 전체에서 처음 찾은 1곳 (성명은 피보험자·청구인 2곳)
+      ri = i; if (key.startsWith("chk_") || T.fields.some(f => f.rule === i || (f.key === key && !f.auto))) continue;
+      const r = runs.find(t => re.test(t.key)); if (!r) continue;
+      if (key === "today") { // "년 월 일" 칸이 있으면 연·월·일로 나눠 넣기
+        const ymdRun = runs.find(t => Math.abs(t.y - r.y) < r.h * 0.5 && t.x >= r.x && /년/.test(t.str) && /월/.test(t.str + runs.map(z => z.str).join("")));
+        const line = runs.filter(t => Math.abs(t.y - r.y) < r.h * 0.5 && t.x >= r.x);
+        const spots = [["todayY", "년", 2.6], ["todayM", "월", 1.4], ["todayD", "일", 1.4]].map(([k, ch, wd]) => {
+          for (const t of line) { const i = t.str.indexOf(ch, t === r ? r.str.length : 0); if (i >= 0) return { k, x: charX(t, i) - sz(t) * wd / 1000, y: t.y, size: sz(t) }; } });
+        if (ymdRun && spots.every(Boolean)) { spots.forEach(o => add({ key: o.k, page: p, x: o.x, y: o.y, size: o.size })); done.add(key); continue; }
+      }
+      if (key === "sign") { const size = 14, sw = size * 7.5 / 1000; add({ key, page: p, x: Math.min(1 - sw, r.x + r.w / 2 - sw * 0.3), y: r.y, size }); done.add(key); continue; }
+      add({ key, page: p, x: Math.min(0.95, cellStart(px, r)), y: r.y, size: sz(r), w: ["accDesc", "addr"].includes(key) ? 0.45 : undefined });
+      done.add(key);
+    }
+    // 체크박스: "□질병 □상해 □교통사고"처럼 한 줄에 있어도 글자 위치로 찾기
+    for (const [key, word] of [["chk_disease", "질병"], ["chk_injury", "상해"], ["chk_traffic", "교통사고"]]) {
+      ri = -1;
+      if (done.has(key) || T.fields.some(f => f.key === key)) continue;
+      const r = runs.find(t => { const i = t.str.indexOf(word); return i >= 0 && (/[□☐■◻\[]/.test(t.str) || t.key === word) && !(word === "상해" && /상해(보험|사망|후유)/.test(t.str)); });
+      if (!r) continue;
+      const i = r.str.indexOf(word), bi = Math.max(r.str.lastIndexOf("□", i), r.str.lastIndexOf("☐", i));
+      const size = sz(r), x = bi >= 0 && i - bi <= 2 ? charX(r, bi) + 0.001 : charX(r, i) - size * 1.4 / 1000;
+      add({ key, page: p, x, y: r.y, size }); done.add(key);
+    }
+  }
+  return n;
+}
+$("#tplAuto").onclick = async () => {
+  if (!T.text.some(t => t?.length)) return toast("글자를 읽을 수 있는 PDF 양식에서만 자동 배치가 됩니다");
+  if (T.fields.length && !confirm("자동 배치한 표시를 지우고 다시 배치할까요? (직접 찍은 표시는 유지)")) return;
+  T.fields = T.fields.filter(f => !f.auto); T.sel = -1; const n = await autoPlace(); renderTpl(); toast(`${n}개 항목 자동 배치`);
+};
+let drag = null;
+$("#tplCanvas").addEventListener("pointerdown", e => {
+  const pg = e.target.closest(".tpl-page"); if (!pg) return;
+  const r = pg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  const mk = e.target.closest(".mk");
+  if (mk) { T.sel = +mk.dataset.i; const f = T.fields[T.sel]; drag = { f, dx: x - f.x, dy: y - f.y, r }; renderTpl(); e.preventDefault(); return; }
+  if (T.arm) { T.fields.push({ key: T.arm, page: T.page, x, y, size: T.arm === "sign" ? 16 : 13, w: ["accDesc", "addr"].includes(T.arm) ? 0.5 : undefined }); T.sel = T.fields.length - 1; T.arm = null; renderTpl(); }
+  else { T.sel = -1; renderTpl(); }
+});
+addEventListener("pointermove", e => { if (!drag) return; const { f, dx, dy, r } = drag;
+  f.x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width - dx)); f.y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height - dy));
+  const el = $(`.mk[data-i="${T.sel}"]`); if (el) { el.style.left = f.x * 100 + "%"; el.style.top = f.y * 100 + "%"; } });
+addEventListener("pointerup", () => drag = null);
+$("#selSize").oninput = e => { T.fields[T.sel].size = +e.target.value; renderTpl(); };
+$("#selW").oninput = e => { T.fields[T.sel].w = +e.target.value; renderTpl(); };
+$("#selDel").onclick = () => { T.fields.splice(T.sel, 1); T.sel = -1; renderTpl(); };
+const SAMPLE = { name: "홍길동", rrn: "850302-1234567", birth: "1985-03-02", phone: "010-1234-5678", job: "회사원", addr: "(31122) 충남 천안시 서북구 예시로 123", addr2: "101동 1001호",
+  pSame: true, accType: "질병", accDate: ymd(), hosp: "천안○○내과", accDesc: "감기 증상으로 통원 치료", bank: "KB국민", acct: "123456789012", holder: "홍길동", acctMode: "manual" };
+$("#tplPrev").onclick = async () => {
+  if (!T.pages.length) return toast("양식 파일을 먼저 올리세요");
+  const c = document.createElement("canvas"); c.width = 300; c.height = 100; const g = c.getContext("2d"); FONT(g, 46, 700); g.fillStyle = "#123"; g.fillText("홍길동", 60, 66);
+  const out = await renderTemplate({ pages: [T.pages[T.page]], fields: T.fields.filter(f => f.page === T.page).map(f => ({ ...f, page: 0 })) }, { ...SAMPLE, sign: c.toDataURL() }, me());
+  preview(out[0]);
+};
+$("#tplOk").onclick = async () => {
+  if (!T.pages.length) return toast("양식 파일을 먼저 올리세요");
+  await DB.put("forms", { id: T.ins.id, pages: T.pages, text: T.text, fields: T.fields, updated: ymdhms() }); S.forms.add(T.ins.id);
+  $("#tplDlg").close(); renderInsTable(); renderInsGrid(); toast(`${T.ins.name} 양식 저장 (${T.fields.length}개 항목)`);
+};
+$("#tplDel").onclick = async () => { if (!confirm("이 보험사 양식을 삭제할까요? 표준 청구서로 작성됩니다.")) return;
+  await DB.del("forms", T.ins.id); S.forms.delete(T.ins.id); $("#tplDlg").close(); renderInsTable(); renderInsGrid(); };
+$("#tplClose").onclick = () => $("#tplDlg").close();
+
+/* ---------- 시작 ---------- */
+function boot() { renderMe(); renderInsGrid(); syncTg(); renderThumbs(); setTg("pSame", 1); if (!$("#v-claim").classList.contains("on")) showView($("#tabs .on").dataset.view); }
+$("#lockLogin").onclick = () => { try { sessionStorage.setItem("bj_return", "bosang/"); } catch {} };
+(async () => {
+  const u = staffLogin();
+  if (!u) { document.body.classList.add("locked"); $("#lock").hidden = false; return; }
+  try { await load(); applyLogin(u); boot(); }
+  catch (e) { console.error(e); toast("저장소를 열 수 없습니다: " + e.message); }
+})();
