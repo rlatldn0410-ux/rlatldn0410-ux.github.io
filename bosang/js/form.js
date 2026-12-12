@@ -11,7 +11,7 @@ function fieldValues(c, staff) {
     cRrn: c.pSame ? rrn : "", pName: c.pSame ? c.name : c.pName, pRel: c.pSame ? "본인" : c.pRel, pPhone: c.pSame ? c.phone : c.pPhone,
     chk_disease: c.accType === "질병" ? "V" : "", chk_injury: c.accType === "상해" ? "V" : "", chk_traffic: c.accType === "교통사고" ? "V" : "",
     accDate: c.accDate, accY: y || "", accM: m || "", accD: d || "", accDesc: c.accDesc, hosp: c.hosp, diag: c.diag || "",
-    todayYY: String(t.getFullYear()).slice(2), accYY: (y || "").slice(2), chk_i_silson: has(c, "실손의료비"), chk_sms: "V", chk_all: "V", chk_owner_yes: "V", chk_i_silson_in: has(c, "실손의료비") && has(c, "입원") ? "V" : "", chk_i_silson_out: has(c, "실손의료비") && (has(c, "통원") || !has(c, "입원")) ? "V" : "", chk_korean: /^[1-49]/.test(rrn.split("-")[1] || "") || /^0/.test(rrn.split("-")[1] || "") ? "V" : "", selfRel: "본인", isInjury: /상해|교통사고/.test(c.accType || "") ? "V" : "", chk_manual_acct: c.acctMode === "auto" ? "" : "V", sangdong: "상동",
+    todayYY: String(t.getFullYear()).slice(2), accYY: (y || "").slice(2), chk_i_silson: has(c, "실손의료비"), chk_sms: "V", chk_manual_acct: c.acctMode === "auto" ? "" : "V", sangdong: "상동",
     chk_notify_insured: "V", chk_planner_yes: c.notify === "planner" ? "V" : "", chk_planner_no: c.notify === "planner" ? "" : "V",
     chk_first: c.claimKind === "추가" ? "" : "V", chk_add: c.claimKind === "추가" ? "V" : "", chk_auto_acct: c.acctMode === "auto" ? "V" : "",
     chk_i_hosp: has(c, "입원"), chk_i_out: has(c, "통원"), chk_i_surg: has(c, "수술"), chk_i_diag: has(c, "진단"),
@@ -30,13 +30,8 @@ async function renderTemplate(tpl, c, staff) {
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const g = cv.getContext("2d"); g.drawImage(img, 0, 0); g.fillStyle = "#0a1a5c"; g.textBaseline = "middle";
     for (const f of tpl.fields.filter(f => f.page === p)) {
-      if (f.if && !v[f.if]) continue; // 조건부 칸(예: 재해일 때만 쓰는 재해발생 항목)
       const px = f.size * W / 1000;
-      if (f.key === "sign") {
-        if (!c.sign) continue;
-        if (f.clr) { g.fillStyle = "#fff"; g.fillRect(f.clr[0] * W, f.clr[1] * H, (f.clr[2] - f.clr[0]) * W, (f.clr[3] - f.clr[1]) * H); g.fillStyle = "#0a1a5c"; } // 회색 '서명' 안내문구 지우기
-        g.drawImage(await loadImg(c.sign), f.x * W, f.y * H - px * 1.2, px * 7.5, px * 2.5); continue;
-      }
+      if (f.key === "sign") { if (c.sign) g.drawImage(await loadImg(c.sign), f.x * W, f.y * H - px * 1.2, px * 7.5, px * 2.5); continue; }
       FONT(g, px, f.key.startsWith("chk_") ? 800 : 500); g.textAlign = f.align || "left";
       const val = v[f.key] || "";
       if (f.clr && val) { g.fillStyle = "#fff"; g.fillRect(f.clr[0] * W, f.clr[1] * H, (f.clr[2] - f.clr[0]) * W, (f.clr[3] - f.clr[1]) * H); g.fillStyle = "#0a1a5c"; } // 양식의 회색 안내문구 위에 쓸 때만 지움
@@ -44,10 +39,8 @@ async function renderTemplate(tpl, c, staff) {
         const ch = [...String(val).replace(/[^0-9A-Za-z]/g, "")]; g.textAlign = "center";
         f.cells.forEach((cx, i) => ch[i] && g.fillText(ch[i], cx * W, f.y * H));
       } else if (f.wrap || f.key === "accDesc" || f.key === "addr") {
-        const mw = (f.w || 0.5) * W, max = f.lines || 4;
-        const count = () => { let n = 1, line = ""; for (const ch of String(val)) { if (ch === "\n" || g.measureText(line + ch).width > mw) { n++; line = ch === "\n" ? "" : ch; } else line += ch; } return n; };
-        let s = px; while (s > px * 0.6 && count() > max) FONT(g, s -= px * 0.05, 500); // 칸에 다 안 들어가면 글자를 줄임
-        const n = count(), lh = s * 1.3;
+        const mw = (f.w || 0.5) * W, lh = px * 1.3, max = f.lines || 4;
+        let n = 1, line = ""; for (const ch of String(val)) { if (ch === "\n" || g.measureText(line + ch).width > mw) { n++; line = ch === "\n" ? "" : ch; } else line += ch; }
         wrapText(g, val, f.x * W, f.y * H - (f.vc ? (Math.min(n, max) - 1) * lh / 2 : 0), mw, lh, max);
       } else {
         if (f.w) { let s = px; while (s > px * 0.6 && g.measureText(val).width > f.w * W) FONT(g, s -= px * 0.05, 500); }
