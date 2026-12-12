@@ -126,8 +126,9 @@ textarea{resize:vertical}
 .btns.three .btn{padding:10px 8px}
 .btn.mfax{width:100%;padding:14px 18px;font-size:16px}
 .mf-dlg{max-width:560px}.mf-dlg label{margin:12px 0 8px}
-.mf-st{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#eef3ff;color:var(--p2);font-size:14px;font-weight:700;line-height:1.5}
-.mf-st.shared{background:#e6f6ee;color:#0b7a4f}.mf-st.cancel{background:#fff6e5;color:#8a5a00}
+.mf-st{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#e6f6ee;color:#0b7a4f;font-size:14px;font-weight:700;line-height:1.5}
+.mf-dlg .sp{display:none}.mf-dlg .btns.end>*{flex:1}.mf-dlg #mfOk{flex-basis:100%;order:3;padding:14px;font-size:15px}
+#mfSteps li{margin-bottom:4px}#mfOpen{vertical-align:middle}#mfName{word-break:break-all}
 
 /* cards / tables */
 .card{background:#fff;border:1px solid var(--ln);border-radius:var(--r);padding:20px 22px;margin-bottom:16px}
