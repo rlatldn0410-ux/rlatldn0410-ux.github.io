@@ -201,19 +201,35 @@ function collect() {
   };
 }
 function validate(d) {
-  if (!me()) return "설정에서 승인된 직원을 먼저 등록하세요";
-  if (!d.name) return "피보험자 성명을 입력하세요";
-  if (!/^\d{6}-\d{7}$/.test(d.rrn)) return "주민등록번호 13자리를 입력하세요";
-  if (!/^01\d-\d{3,4}-\d{4}$/.test(d.phone)) return "휴대폰 번호를 확인하세요";
-  if (!d.pSame && !d.pName) return "계약자 성명을 입력하세요";
-  if (!d.bSame && !d.bName) return "수익자 성명을 입력하세요";
-  if (!d.bSame && (fv("bRrn1") || fv("bRrn2")) && !/^\d{6}-\d{7}$/.test(d.bRrn)) return "수익자 주민등록번호 13자리를 확인하세요";
-  if (!d.nation) return "국적을 입력하세요 (예: 대한민국)";
-  if (!d.accDate) return "진료(사고)일자를 입력하세요";
-  if (d.acctMode === "manual" && (!d.bank || !d.acct)) return "은행과 계좌번호를 입력하세요";
-  if (!d.sign) return "피보험자 서명이 필요합니다";
-  if (!$$(".ag").every(c => c.checked)) return "필수 동의 항목에 모두 체크해 주세요";
+  const E = n => F.elements[n], out = [], miss = (msg, el) => out.push({ msg, el });
+  if (!me()) miss("설정에서 승인된 직원을 먼저 등록하세요");
+  if (!d.name) miss("피보험자 성명을 입력하세요", E("name"));
+  if (!/^\d{6}-\d{7}$/.test(d.rrn)) miss("주민등록번호 13자리를 입력하세요", fv("rrn1").length === 6 ? E("rrn2") : E("rrn1"));
+  if (!/^01\d-\d{3,4}-\d{4}$/.test(d.phone)) miss("휴대폰 번호를 확인하세요", E("phone"));
+  if (!d.pSame && !d.pName) miss("계약자 성명을 입력하세요", E("pName"));
+  if (!d.bSame && !d.bName) miss("수익자 성명을 입력하세요", E("bName"));
+  if (!d.bSame && (fv("bRrn1") || fv("bRrn2")) && !/^\d{6}-\d{7}$/.test(d.bRrn)) miss("수익자 주민등록번호 13자리를 확인하세요", fv("bRrn1").length === 6 ? E("bRrn2") : E("bRrn1"));
+  if (!d.nation) miss("국적을 입력하세요 (예: 대한민국)", E("nation"));
+  if (!d.accDate) miss("진료(사고)일자를 입력하세요", E("accDate"));
+  if (d.acctMode === "manual" && (!d.bank || !d.acct)) miss("은행과 계좌번호를 입력하세요", !d.bank ? E("bank") : E("acct"));
+  if (!d.sign) miss("피보험자 서명이 필요합니다", $("#sign"));
+  const ag = $$(".ag").find(c => !c.checked); if (ag) miss("필수 동의 항목에 모두 체크해 주세요", ag);
+  return out;
 }
+// 빠진 칸으로 자동 이동: 빨간 테두리로 표시하고 첫 칸으로 스크롤·커서 이동
+function showMissing(list) {
+  $$(".miss").forEach(x => x.classList.remove("miss"));
+  list.forEach(m => m.el && (m.el.closest(".ck") || m.el).classList.add("miss"));
+  const first = list.find(m => m.el);
+  toast(list[0].msg + (list.length > 1 ? ` (빠진 곳 ${list.length}군데)` : ""));
+  if (!first) return;
+  const box = first.el.closest(".ck") || first.el;
+  box.scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => { try { first.el.focus({ preventScroll: true }); } catch {} }, 350);
+}
+F.addEventListener("input", e => (e.target.closest(".ck") || e.target).classList.remove("miss"));
+F.addEventListener("change", e => { (e.target.closest(".ck") || e.target).classList.remove("miss"); if (e.target.id === "agAll" && e.target.checked) $$(".ck.miss").forEach(x => x.classList.remove("miss")); });
+$("#sign").addEventListener("pointerdown", () => $("#sign").classList.remove("miss"));
 
 // 고객 자동 저장 (이름+주민번호 기준으로 갱신)
 async function upsertCustomer(d) {
@@ -228,9 +244,10 @@ async function upsertCustomer(d) {
 $("#b2prev").onclick = () => goStep(0);
 $("#chgIns").onclick = () => goStep(0);
 $("#b2next").onclick = async () => {
-  const d = collect(), err = validate(d); if (err) return toast(err);
-  if (!S.files.length && !confirm("첨부서류가 없습니다. 청구서만 만들까요?")) return;
-  const btn = $("#b2next"); btn.disabled = true; btn.textContent = "청구서 만드는 중…";
+  const d = collect(), errs = validate(d); if (errs.length) return showMissing(errs);
+  const ok = confirm(`청구서류를 접수할까요?\n\n보험사: ${S.ins.name}\n피보험자: ${d.name}\n사고: ${d.accType} ${d.accDate}${d.diag ? " · " + d.diag : ""}\n첨부서류: ${S.files.length ? S.files.length + "장" : "없음 (청구서만 작성)"}\n\n[확인]을 누르면 보험사 청구서가 작성되고 청구내역에 저장됩니다.`);
+  if (!ok) return;
+  const btn = $("#b2next"); btn.disabled = true; btn.textContent = "청구서류 접수 중…";
   try {
     const cust = await upsertCustomer(d);
     const c = S.claim || { id: uid(), created: ymdhms(), status: "작성", log: [], notified: {} };
@@ -242,7 +259,7 @@ $("#b2next").onclick = async () => {
     await openSend(c);
     if (isNew) toast("청구내역에 자동 저장되었습니다");
   } catch (e) { console.error(e); toast("청구서 생성 오류: " + e.message); }
-  btn.disabled = false; btn.textContent = "청구서 만들기 →";
+  btn.disabled = false; btn.textContent = "청구서류 접수 →";
 };
 async function saveClaim(c) { await DB.put("claims", c); const i = S.claims.findIndex(x => x.id === c.id); i >= 0 ? S.claims[i] = c : S.claims.push(c); }
 
