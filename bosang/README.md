@@ -6,7 +6,7 @@
 1. 이 `bosang` 폴더를 GitHub 저장소 `rlatldn0410-ux.github.io`의 맨 위에 그대로 올립니다.
    (GitHub 웹 → 저장소 → Add file → Upload files → 폴더를 끌어다 놓기 → Commit)
 2. 1~2분 뒤 `https://insulawcheonan.com/bosang/` 에서 열립니다.
-3. 홈페이지 메뉴에 링크를 추가합니다: `<a href="/bosang/">보상관리</a>`
+3. 고객이 보는 홈페이지 메뉴에는 넣지 않습니다. **직원 전용**(members.html)의 [보험금 청구] 버튼과 업무툴(app.html) 오른쪽 아래 [보험금 청구] 버튼으로만 들어갑니다.
 
 ## 2. 사용 순서
 1. **보험사 선택**: 손해·생명·펫·배상책임 탭에서 선택합니다.
