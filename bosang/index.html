@@ -43,7 +43,7 @@
       </div>
       <input id="insQ" class="q" placeholder="보험사 검색">
     </div>
-    <p class="legend"><span class="b fax">팩스</span> 수신팩스 등록 <span class="b mms">문자</span> MMS 접수번호 등록 <span class="b grp">단체</span> 단체실손 접수 <span class="b tpl">공식양식</span> 보험사 공식 청구서 등록(자동작성)</p>
+    <p class="legend"><span class="b fax">팩스</span> 수신팩스 등록 <span class="b grp">단체</span> 단체실손 접수 <span class="b tpl">공식양식</span> 보험사 공식 청구서 등록(자동작성)</p>
     <div class="ins-grid" id="insGrid"></div>
   </div>
 
@@ -150,29 +150,18 @@
       <div class="pages-wrap"><div class="pages" id="pages"></div></div>
       <aside class="send-side">
         <div class="box">
-          <h4>① 청구서류 보내기 <small id="pgCnt"></small></h4>
+          <h4>② 모바일팩스로 전송 <small id="pgCnt"></small></h4>
+          <label>보험사 팩스번호 (받는 곳) <span class="copy" data-copy="faxTo">복사</span><input id="faxTo" inputmode="tel" placeholder="보험사 보험금 접수 팩스번호"></label>
           <label>내 모바일팩스 번호 <small>(발신팩스 · 한 번만 입력하면 기억)</small><input id="myFax" inputmode="tel" placeholder="모바일팩스 앱에 나오는 내 팩스번호"></label>
           <button class="btn primary mfax" id="mfaxBtn">📠 모바일팩스로 보내기</button>
-          <p class="tip">누르면 청구서 PDF가 <b>휴대폰에 저장</b>되고 보험사 팩스번호가 <b>복사</b>됩니다. SK브로드밴드 <b>모바일팩스</b> 앱에서 파일 첨부로 보내세요. 팩스표지의 발신팩스에는 내 모바일팩스 번호가 들어갑니다.</p>
-          <div class="btns"><button class="btn" id="pdfBtn">PDF 한번에 저장</button><button class="btn" id="zipBtn">이미지 한번에 저장</button></div>
-          <div class="btns"><button class="btn ghost" id="shareBtn">PDF 공유</button><button class="btn ghost" id="shareImgBtn">이미지 공유</button></div>
-          <button class="btn ghost" id="mmsBtn">📱 내 휴대폰 문자(MMS)로 보험사 접수</button>
-          <p class="tip" id="sendTip">팩스: [모바일팩스로 보내기] 또는 PDF 저장 → 지사 팩스기·인터넷팩스로 전송<br>MMS: 보험사 <b>문자 접수번호</b>가 있을 때만 가능 (팩스번호로 보낸 문자는 팩스로 가지 않습니다)</p>
+          <p class="tip">누르면 청구서 PDF가 휴대폰에 저장되고 보험사 팩스번호가 복사되며, <b>청구내역에 전송 기록이 자동 저장</b>됩니다. SK브로드밴드 <b>모바일팩스</b> 앱에서 파일 첨부로 보내세요.</p>
         </div>
-        <div class="box">
-          <h4>② 전송 기록</h4>
-          <div class="seg sm" id="viaSeg"><button data-via="팩스" class="on">팩스</button><button data-via="문자(MMS)">문자(MMS)</button></div>
-          <label>수신번호 <span class="copy" data-copy="faxTo">복사</span><input id="faxTo"></label>
-          <label>발신번호<input id="faxFrom" placeholder="내 모바일팩스 번호 (문자는 휴대폰)"></label>
-          <div class="g2"><label>전송완료일시<input id="faxAt" type="datetime-local" step="1"></label><label>페이지수<input id="faxPages" type="number" min="1"></label></div>
-          <button class="btn" id="faxDone">전송완료 기록</button>
-        </div>
-        <div class="box">
-          <h4>③ 알림 보내기 <small>(무료)</small></h4>
-          <div class="seg sm" id="msgSeg"><button data-m="customer" class="on">고객에게</button><button data-m="staff">담당자에게</button></div>
+        <div class="box" id="notiBox">
+          <h4>③ 카톡 알림 <small>(고객 → 담당자 순서)</small></h4>
+          <div class="seg sm" id="msgSeg"><button data-m="customer" class="on">고객에게</button><button data-m="staff">담당자(나)에게</button></div>
           <div class="kk"><div class="kk-h">알림 미리보기</div><textarea id="msgTxt" rows="12"></textarea></div>
           <label>받는 번호<input id="msgTo" inputmode="tel"></label>
-          <div class="btns three"><button class="btn primary" id="smsBtn">내 폰 문자</button><button class="btn kakao" id="kakaoBtn">카카오톡</button><button class="btn ghost" id="copyBtn">복사</button></div>
+          <div class="btns three"><button class="btn kakao" id="kakaoBtn">카카오톡</button><button class="btn" id="smsBtn">문자</button><button class="btn ghost" id="copyBtn">복사</button></div>
           <p class="tip" id="msgTip"></p>
         </div>
         <button class="btn primary wide" id="finBtn">청구 완료 → 청구내역으로</button>
@@ -227,7 +216,7 @@
     <div class="card s2">
       <div class="card-h"><h2>보험사 · 청구서 양식</h2><input class="q" id="isQ" placeholder="보험사 검색"></div>
       <p class="tip">보험사 홈페이지에서 받은 <b>보험금 청구서(PDF/이미지)</b>를 [양식 등록]으로 올리고 입력칸 위치를 한 번만 찍어두면, 이후 청구서가 자동으로 작성됩니다. 미등록 보험사는 표준 청구서로 작성됩니다.</p>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>보험사</th><th>수신팩스</th><th>MMS 접수번호</th><th>콜센터</th><th>보험금 전용</th><th>단체실손</th><th>청구서 양식</th></tr></thead><tbody id="isBody"></tbody></table></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>보험사</th><th>수신팩스</th><th>콜센터</th><th>보험금 전용</th><th>단체실손</th><th>청구서 양식</th></tr></thead><tbody id="isBody"></tbody></table></div>
     </div>
   </div>
 </section>
@@ -285,10 +274,10 @@
     <li><a class="btn sm" id="mfOpen" target="_blank" rel="noopener">모바일팩스 앱 열기</a> → <b>팩스 보내기</b> <small>(스토어 화면이 뜨면 [열기])</small></li>
     <li>받는 번호 칸을 길게 눌러 <b id="mfTo"></b> 붙여넣기 <button type="button" class="link" id="mfCopy">다시 복사</button></li>
     <li><b>파일 첨부 → 다운로드(Download)</b> 폴더에서 <b id="mfName"></b> 선택 <small>(<span id="mfPg"></span>장)</small></li>
-    <li><b>보내기</b> → 이 화면으로 돌아와 <b>[보냈어요]</b> → 고객에게 보낼 <b>청구접수 안내 문자</b>가 바로 열립니다</li>
+    <li><b>보내기</b> → 이 화면으로 돌아와 <b>[전송 끝]</b> → 고객 카톡 알림이 바로 열립니다</li>
   </ol>
   <p class="tip">발신팩스: <b id="mfFrom"></b> (내 모바일팩스)<span id="mfPicTip"><br>파일 첨부에 PDF가 안 보이면 [사진으로 저장]을 누른 뒤 앱에서 <b>사진</b>으로 첨부하세요.</span></p>
-  <div class="btns end"><span class="sp"></span><button class="btn ghost" id="mfImg">사진으로 저장</button><button class="btn ghost" id="mfClose">닫기</button><button class="btn primary" id="mfOk">보냈어요 → 고객 접수안내 문자</button></div>
+  <div class="btns end"><span class="sp"></span><button class="btn ghost" id="mfImg">사진으로 저장</button><button class="btn ghost" id="mfClose">닫기</button><button class="btn primary" id="mfOk">전송 끝 → 카톡 알림 보내기</button></div>
 </dialog>
 
 <dialog id="prevDlg" class="dlg"><img id="prevImg"><form method="dialog"><button class="btn">닫기</button></form></dialog>
