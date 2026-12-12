@@ -11,7 +11,7 @@ function fieldValues(c, staff) {
     cRrn: c.pSame ? rrn : "", pName: c.pSame ? c.name : c.pName, pRel: c.pSame ? "본인" : c.pRel, pPhone: c.pSame ? c.phone : c.pPhone,
     chk_disease: c.accType === "질병" ? "V" : "", chk_injury: c.accType === "상해" ? "V" : "", chk_traffic: c.accType === "교통사고" ? "V" : "",
     accDate: c.accDate, accY: y || "", accM: m || "", accD: d || "", accDesc: c.accDesc, hosp: c.hosp, diag: c.diag || "",
-    todayYY: String(t.getFullYear()).slice(2), accYY: (y || "").slice(2), chk_i_silson: has(c, "실손의료비"), chk_sms: "V", chk_manual_acct: c.acctMode === "auto" ? "" : "V", sangdong: "상동",
+    todayYY: String(t.getFullYear()).slice(2), accYY: (y || "").slice(2), chk_i_silson: has(c, "실손의료비"), chk_sms: "V", chk_all: "V", selfRel: "본인", isInjury: /상해|교통사고/.test(c.accType || "") ? "V" : "", chk_manual_acct: c.acctMode === "auto" ? "" : "V", sangdong: "상동",
     chk_notify_insured: "V", chk_planner_yes: c.notify === "planner" ? "V" : "", chk_planner_no: c.notify === "planner" ? "" : "V",
     chk_first: c.claimKind === "추가" ? "" : "V", chk_add: c.claimKind === "추가" ? "V" : "", chk_auto_acct: c.acctMode === "auto" ? "V" : "",
     chk_i_hosp: has(c, "입원"), chk_i_out: has(c, "통원"), chk_i_surg: has(c, "수술"), chk_i_diag: has(c, "진단"),
@@ -30,8 +30,13 @@ async function renderTemplate(tpl, c, staff) {
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const g = cv.getContext("2d"); g.drawImage(img, 0, 0); g.fillStyle = "#0a1a5c"; g.textBaseline = "middle";
     for (const f of tpl.fields.filter(f => f.page === p)) {
+      if (f.if && !v[f.if]) continue; // 조건부 칸(예: 재해일 때만 쓰는 재해발생 항목)
       const px = f.size * W / 1000;
-      if (f.key === "sign") { if (c.sign) g.drawImage(await loadImg(c.sign), f.x * W, f.y * H - px * 1.2, px * 7.5, px * 2.5); continue; }
+      if (f.key === "sign") {
+        if (!c.sign) continue;
+        if (f.clr) { g.fillStyle = "#fff"; g.fillRect(f.clr[0] * W, f.clr[1] * H, (f.clr[2] - f.clr[0]) * W, (f.clr[3] - f.clr[1]) * H); g.fillStyle = "#0a1a5c"; } // 회색 '서명' 안내문구 지우기
+        g.drawImage(await loadImg(c.sign), f.x * W, f.y * H - px * 1.2, px * 7.5, px * 2.5); continue;
+      }
       FONT(g, px, f.key.startsWith("chk_") ? 800 : 500); g.textAlign = f.align || "left";
       const val = v[f.key] || "";
       if (f.clr && val) { g.fillStyle = "#fff"; g.fillRect(f.clr[0] * W, f.clr[1] * H, (f.clr[2] - f.clr[0]) * W, (f.clr[3] - f.clr[1]) * H); g.fillStyle = "#0a1a5c"; } // 양식의 회색 안내문구 위에 쓸 때만 지움
