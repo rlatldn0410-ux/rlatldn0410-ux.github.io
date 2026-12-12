@@ -11,7 +11,7 @@ function fieldValues(c, staff) {
     cRrn: c.pSame ? rrn : "", pName: c.pSame ? c.name : c.pName, pRel: c.pSame ? "본인" : c.pRel, pPhone: c.pSame ? c.phone : c.pPhone,
     chk_disease: c.accType === "질병" ? "V" : "", chk_injury: c.accType === "상해" ? "V" : "", chk_traffic: c.accType === "교통사고" ? "V" : "",
     accDate: c.accDate, accY: y || "", accM: m || "", accD: d || "", accDesc: c.accDesc, hosp: c.hosp, diag: c.diag || "",
-    todayYY: String(t.getFullYear()).slice(2), accYY: (y || "").slice(2), chk_i_silson: has(c, "실손의료비"), chk_sms: "V",
+    todayYY: String(t.getFullYear()).slice(2), accYY: (y || "").slice(2), chk_i_silson: has(c, "실손의료비"), chk_sms: "V", chk_manual_acct: c.acctMode === "auto" ? "" : "V", sangdong: "상동",
     chk_notify_insured: "V", chk_planner_yes: c.notify === "planner" ? "V" : "", chk_planner_no: c.notify === "planner" ? "" : "V",
     chk_first: c.claimKind === "추가" ? "" : "V", chk_add: c.claimKind === "추가" ? "V" : "", chk_auto_acct: c.acctMode === "auto" ? "V" : "",
     chk_i_hosp: has(c, "입원"), chk_i_out: has(c, "통원"), chk_i_surg: has(c, "수술"), chk_i_diag: has(c, "진단"),
