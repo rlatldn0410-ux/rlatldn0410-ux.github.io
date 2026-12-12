@@ -15,7 +15,7 @@ const ALLOW = ["https://insulawcheonan.com", "https://www.insulawcheonan.com", "
 
 // 템플릿마다 쓰는 변수 (솔라피에 등록한 템플릿 문구의 #{…}와 같아야 합니다)
 const TPL_VARS: Record<string, string[]> = {
-  customer: ["고객명", "보험사", "전송일자", "콜센터", "담당자", "담당자연락처"],
+  customer: ["담당자", "보험사", "전송일자", "콜센터", "담당자연락처"],
   staff: ["담당자", "고객명", "보험사", "수신번호", "발신번호", "전송일시", "페이지수", "콜센터"],
 };
 const TPL_ENV: Record<string, string> = { customer: "ALIMTALK_TPL_CUSTOMER", staff: "ALIMTALK_TPL_STAFF" };

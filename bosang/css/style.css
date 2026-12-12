@@ -236,3 +236,15 @@ details.manual[open] summary{margin-bottom:4px}
 .ins-note{color:var(--p2);font-weight:700;margin:12px 0 0}
 .note-box{margin:0;padding:10px 12px;border-radius:10px;background:var(--p3);color:var(--p);font-size:13.5px;line-height:1.55}.note-box.warn{background:#fff4e5;color:#a04b00}
 @media(max-width:640px){.flow li{flex-direction:column;text-align:center;gap:3px;font-size:11px;padding:7px 4px;line-height:1.25}.ps-dlg,.ok-dlg{max-height:92vh}.ps-dlg{overflow:auto}}
+
+/* 청구서 전달함 (PC → 내 휴대폰) */
+.mf-st.warn{background:#fff4e5;color:#a04b00}
+.ho-dlg .tip{line-height:1.7}.ho-dlg #hoSetup{flex-basis:100%;order:3}
+#pdfSave{display:block;margin:8px auto 0}
+.inbox{margin:0 0 16px;padding:12px 16px;border:2px solid var(--p2);border-radius:14px;background:var(--p3)}
+.inbox h3{margin:0 0 4px;font-size:15px;color:var(--p)}
+.ib-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-top:1px solid #c9d6f5}
+.inbox h3+.ib-row{border-top:0}
+.ib-t{flex:1 1 220px;font-size:14px;line-height:1.5}.ib-t small{display:block;font-size:12.5px}
+.ib-row .btn{flex:0 0 auto}
+@media (max-width:640px){.ib-row .btn{flex:1 1 auto;padding:12px}}

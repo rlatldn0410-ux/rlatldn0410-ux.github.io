@@ -9,7 +9,8 @@ let sig;
 async function load() {
   S.cfg = (await DB.get("kv", "cfg")) || { id: "cfg", me: "", kakaoKey: "", siteUrl: "", tpl: { ...DEFAULT_MSG } };
   S.cfg.tpl = { ...DEFAULT_MSG, ...S.cfg.tpl };
-  for (const k in OLD_MSG_SIG) if (S.cfg.tpl[k]?.includes(OLD_MSG_SIG[k])) S.cfg.tpl[k] = DEFAULT_MSG[k];
+  for (const k in DEFAULT_MSG) { const t = S.cfg.tpl[k] || "";
+    if (OLD_MSG_SIG[k]?.some(s => t.includes(s)) || (FIXED_MSG_SIG[k] && t.includes(FIXED_MSG_SIG[k]) && !t.includes("#{"))) S.cfg.tpl[k] = DEFAULT_MSG[k]; }
   S.staff = (await DB.get("kv", "staff"))?.list || [{ id: uid(), name: "000", phone: "", fax: "", ok: true }];
   const ov = (await DB.get("kv", "insurers"))?.map || {};
   S.insurers = INSURERS.map(i => ({ ...i, ...(ov[i.id] || {}) }));
@@ -282,7 +283,8 @@ $("#okGo").onclick = async () => {
   } catch (e) { console.error(e); toast("청구서 생성 오류: " + e.message); }
   busy(false);
 };
-async function saveClaim(c) { await DB.put("claims", c); const i = S.claims.findIndex(x => x.id === c.id); i >= 0 ? S.claims[i] = c : S.claims.push(c); }
+async function saveClaim(c) { if (c.remote) return hoAck(c); // PC에서 넘어온 청구: 결과만 PC로 돌려보냄
+  await DB.put("claims", c); const i = S.claims.findIndex(x => x.id === c.id); i >= 0 ? S.claims[i] = c : S.claims.push(c); }
 
 /* ================= STEP 3 확인·전송 ================= */
 async function buildPages(c) {
@@ -350,29 +352,42 @@ $$("[data-copy]").forEach(b => b.onclick = e => { e.preventDefault(); copy($("#"
 
 // 모바일팩스(SK브로드밴드) 연동: [모바일팩스로 보내기] → 보험사 팩스번호 복사 + 청구서 PDF를 휴대폰 공유 목록으로 넘김
 // → [모바일팩스] 선택 → 앱에 청구서가 첨부된 채로 열림 → 앱에서 [보내기] → 돌아와 [전송 완료]
-$("#mfaxBtn").onclick = async () => {
+// 받는 번호·내 모바일팩스 번호 확인 (빠졌으면 그 칸으로 이동)
+async function faxReady() {
   const to = $("#faxTo").value.trim(), from = $("#myFax").value.trim();
   const need = (el, msg) => { el.classList.add("miss"); el.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => el.focus(), 350); toast(msg); };
   if (!from) return need($("#myFax"), "내 모바일팩스 번호(발신팩스)를 먼저 입력하세요 — 한 번만 입력하면 기억합니다");
   if (!to) return need($("#faxTo"), `${S.ins.name} 수신팩스번호를 먼저 입력하세요`);
   await (S.myFaxP || saveMyFax()); S.myFaxP = null; refreshCover();
-  const file = await pdfFile(), num = to.replace(/\D/g, ""); // 앱 번호칸에 그대로 들어가도록 숫자만
+  return { to, from };
+}
+// 휴대폰: 모바일팩스로 공유 / PC: 내 휴대폰으로 보내기(청구서 전달함, handoff.js)
+$("#mfaxBtn").onclick = async () => {
+  const r = await faxReady(); if (!r) return;
+  if (!isMobile) return sendToPhone(r.to, r.from);
+  shareFax(await pdfFile(), r.to, r.from, S.pages.length);
+};
+$("#pdfSave").onclick = async () => { const r = await faxReady(); if (r) shareFax(await pdfFile(), r.to, r.from, S.pages.length); };
+async function shareFax(file, to, from, pages) {
+  const num = to.replace(/\D/g, ""); // 앱 번호칸에 그대로 들어가도록 숫자만
   try { await navigator.clipboard.writeText(num); } catch {}
   let st = "saved";
   if (isMobile && navigator.canShare?.({ files: [file] })) {
     toast(`받는 번호 ${to} 복사됨 → 공유 목록에서 [모바일팩스] 선택`);
     try { await navigator.share({ files: [file], title: file.name, text: num }); st = "shared"; } // 받는 번호를 공유 내용으로도 함께 넘김
-    catch (e) { if (e.name === "AbortError") return toast("취소했습니다"); }
+    catch (e) { if (e.name === "AbortError") { toast("취소했습니다"); return false; } }
   }
   if (st === "saved") download(file, file.name); // PC(또는 공유가 안 되는 휴대폰): PDF 저장 → 인터넷팩스·지사 팩스기로
-  await recordFax(to, from);
+  await recordFax(to, from, pages);
+  S.resend = () => shareFax(file, to, from, pages);
   $("#mfSt").textContent = st === "shared" ? "✓ 청구서를 모바일팩스로 넘겼습니다. 앱에서 [보내기]를 누른 뒤 이 화면으로 돌아와 [전송 완료]를 누르세요."
     : "✓ 청구서 PDF를 저장했습니다. 인터넷팩스·지사 팩스기로 보낸 뒤 [전송 완료]를 누르세요.";
-  $("#mfTo").textContent = to; $("#mfFrom").textContent = from; $("#mfPg").textContent = S.pages.length;
+  $("#mfTo").textContent = to; $("#mfFrom").textContent = from; $("#mfPg").textContent = pages;
   if (!$("#mfDlg").open) $("#mfDlg").showModal();
-};
+  return true;
+}
 $("#mfCopy").onclick = () => copy($("#mfTo").textContent.replace(/\D/g, ""));
-$("#mfAgain").onclick = () => $("#mfaxBtn").click();
+$("#mfAgain").onclick = () => S.resend?.();
 $("#mfOk").onclick = async () => {
   $("#mfDlg").close();
   const c = S.claim; if (c.fax) c.fax.at = ymdhms(); // 전송완료시간 = 앱에서 보내고 돌아와 누른 시간
@@ -383,6 +398,9 @@ function openDone() {
   $("#doneTxt").innerHTML = `<b>${esc(c.insName)}</b> · ${esc(c.data.name)} 고객님 · 수신 ${esc(f.to || "")} · ${f.pages || S.pages.length}장 전송<br>`
     + (ALIMTALK.on ? "[알림톡 발송]을 누르면 고객에게 <b>청구 접수 안내</b>, 담당자(나)에게 <b>전송완료 알림</b>이 지사 카카오톡 채널로 갑니다."
       : "[알림톡 발송]을 누르면 고객 안내 문구가 복사되고 카카오톡이 열립니다. 고객 대화방에 붙여넣으세요.");
+  if (!$("#v-claim").classList.contains("on")) showView("claim");
+  $("#goClaims2").hidden = !!c.remote; // PC에서 넘어온 청구는 PC 청구내역에 기록됨
+  $("#againBtn").textContent = c.remote ? "✓ 확인" : "⟲ 계속 청구";
   setMsg("customer"); renderDoneSt(); goStep(3);
 }
 function renderDoneSt() {
@@ -395,7 +413,14 @@ $("#atBtn").onclick = () => notifyClaim(S.claim);
 $("#goClaims2").onclick = () => $("#goClaims").click();
 $("#atClose").onclick = () => $("#atDlg").close();
 // 알림톡 발송: 지사 채널 알림톡(연결 후) → 안 되면 고객 안내 문구 복사 + 카카오톡 열기(무료)
+// 고객 안내문의 담당자 = 청구서를 만든 로그인 직원. 휴대폰 번호가 없으면 처음 한 번만 물어서 저장
+function staffPhone(c) {
+  const st = staffById(c.staffId) || me(); if (!st || st.phone) return;
+  const v = prompt(`${st.name || "담당자"}님 휴대폰 번호를 입력하세요.\n고객 안내문구의 [☎ 담당자 연락처]에 들어갑니다. (한 번만 입력)`);
+  if (v?.replace(/\D/g, "").length >= 9) { st.phone = fmtPhone(v); saveStaff(); if (c === S.claim) setMsg(S.msg); }
+}
 async function notifyClaim(c) {
+  staffPhone(c);
   if (ALIMTALK.on) {
     const r = await sendAlimtalk(c);
     if (r.state !== "none") { showAtResult(c, r); return refreshNoti(c); }
@@ -457,9 +482,9 @@ async function sendAlimtalk(c) {
 }
 
 // 전송 기록: [모바일팩스로 보내기]를 누르면 자동 저장 (보험사 팩스번호·내 모바일팩스 번호도 기억)
-async function recordFax(to, from) {
+async function recordFax(to, from, pages = S.pages.length) {
   const c = S.claim;
-  c.fax = { via: "팩스", to, from, at: ymdhms(), pages: S.pages.length };
+  c.fax = { via: "팩스", to, from, at: ymdhms(), pages };
   if (c.status === "작성") c.status = "전송완료";
   const ins = S.insurers.find(i => i.id === c.insId); if (ins && !ins.fax) { ins.fax = to; saveIns(); }
   const st = staffById(c.staffId); if (st && from && st.fax !== from) { st.fax = from; saveStaff(); }
@@ -530,7 +555,8 @@ function resetForm(keepCustomer) {
 }
 function showSaved(c) { $("#savedSt").textContent = `· ${c.created.slice(0, 16)} · 상태: ${c.status}`; }
 $("#goClaims").onclick = () => { const id = S.claim?.id; resetForm(false); goStep(0); S.lastId = id; showView("claims"); };
-$("#againBtn").onclick = () => { resetForm(true); goStep(0); toast("계속 청구: 고객 정보·서명·첨부는 그대로입니다. 보험사를 선택하세요."); };
+$("#againBtn").onclick = () => { if (S.claim?.remote) { resetForm(false); return goStep(0); }
+  resetForm(true); goStep(0); toast("계속 청구: 고객 정보·서명·첨부는 그대로입니다. 보험사를 선택하세요."); };
 
 /* 기존 청구 다시 열기 */
 async function reopen(id) {
@@ -661,14 +687,14 @@ $("#isBody").onclick = e => { const id = e.target.dataset.tpl; if (id) openTplEd
 
 // 백업
 $("#bkOut").onclick = async () => {
-  const data = { app: "bosang", ver: 1, at: ymdhms(), customers: await DB.all("customers"), claims: await DB.all("claims"), forms: await DB.all("forms"), kv: await DB.all("kv") };
+  const data = { app: "bosang", ver: 1, at: ymdhms(), customers: await DB.all("customers"), claims: await DB.all("claims"), forms: await DB.all("forms"), kv: (await DB.all("kv")).filter(k => k.id !== "device") }; // 기기 암호키는 백업하지 않음
   download(new Blob([JSON.stringify(data)], { type: "application/json" }), `보상관리_백업_${ymd()}.json`);
 };
 $("#bkIn").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try { const d = JSON.parse(await f.text()); if (d.app !== "bosang") throw new Error("보상관리 백업 파일이 아닙니다");
     if (!confirm(`고객 ${d.customers.length}명, 청구 ${d.claims.length}건을 불러옵니다. 같은 항목은 덮어씁니다.`)) return;
-    for (const s of ["customers", "claims", "forms", "kv"]) for (const v of d[s] || []) await DB.put(s, v);
+    for (const s of ["customers", "claims", "forms", "kv"]) for (const v of d[s] || []) if (v.id !== "device") await DB.put(s, v);
     await load(); boot(); toast("복원 완료");
   } catch (err) { toast("복원 실패: " + err.message); }
 };
@@ -819,6 +845,6 @@ $("#lockLogin").onclick = () => { try { sessionStorage.setItem("bj_return", "bos
 (async () => {
   const u = staffLogin();
   if (!u) { document.body.classList.add("locked"); $("#lock").hidden = false; return; }
-  try { await load(); applyLogin(u); boot(); }
+  try { await load(); applyLogin(u); boot(); syncHandoff(true); }
   catch (e) { console.error(e); toast("저장소를 열 수 없습니다: " + e.message); }
 })();

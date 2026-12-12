@@ -125,8 +125,8 @@ function renderCover(c, ins, staff, pages) {
   const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.fillStyle = "#111";
   FONT(g, 140, 900); g.fillText("FAX", 110, 250);
   FONT(g, 40, 700); g.fillText("보험금 청구서류 송부", 110, 330); g.fillRect(110, 370, W - 220, 6);
-  const rows = [["수  신", `${ins.name} 보상(보험금) 담당자`], ["수신팩스", ins.fax || "-"], ["발  신", "프라임에셋 약관본부 천안지사"],
-    ["담당자", `${staff?.name || ""}  ${staff?.phone || ""}`], ["발신팩스", staff?.fax || "-"], ["일  시", ymdhms()],
+  const rows = [["수  신", `${ins.name} 보상(보험금) 담당자`], ["수신팩스", ins.fax || "-"],
+    ["발신팩스", staff?.fax || "-"], ["일  시", ymdhms()],
     ["매  수", `${pages}매 (표지 포함)`], ["피보험자", `${c.name}  (${(c.rrn || "").slice(0, 6)})`], ["내  용", `보험금 청구 (${c.accType || ""} / ${c.accDate || ""})`]];
   let y = 480; rows.forEach(([k, v]) => { FONT(g, 42, 700); g.fillText(k, 140, y); FONT(g, 42); g.fillText(v, 480, y); g.fillStyle = "#ddd"; g.fillRect(110, y + 34, W - 220, 2); g.fillStyle = "#111"; y += 110; });
   FONT(g, 32); g.fillStyle = "#444";
