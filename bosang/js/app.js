@@ -275,53 +275,128 @@ async function buildPages(c) {
 const localDT = (s = ymdhms()) => s.replace(" ", "T");
 async function openSend(c) {
   S.claim = c; S.ins = insById(c.insId);
-  S.pages = await buildPages(c);
+  S.pages = await buildPages(c); S.pdfP = null; S.coverKey = null;
   const st = staffById(c.staffId) || me();
   $("#sIns").textContent = c.insName; $("#sSub").textContent = `· ${c.data.name} · ${c.data.accType} ${c.data.accDate}`;
   $("#pgCnt").textContent = `총 ${S.pages.length}장`;
   const official = hasOfficial(c.insId); $("#noForm").hidden = official;
   if (!official) $("#noForm").innerHTML = `⚠ <b>${esc(c.insName)}</b> 공식 청구서 양식이 아직 등록되지 않아 <b>표준 청구서</b>로 만들었습니다. 보험사 공식 양식이 아니면 <b>접수되지 않을 수 있습니다.</b> [설정 &gt; 보험사 · 청구서 양식]에서 ${esc(c.insName)} 공식 양식을 등록한 뒤 다시 만드세요.`;
-  $("#pages").innerHTML = S.pages.map((u, i) => `<figure data-i="${i}"><img src="${u}"><figcaption>${i + 1}</figcaption></figure>`).join("");
+  renderPages(); $("#myFax").value = st?.fax || ""; $("#myFax").classList.remove("miss");
   const f = c.fax || {};
   setVia(f.via || (!S.ins.fax && S.ins.mms ? "문자(MMS)" : "팩스"), f);
   $("#faxAt").value = localDT(f.at || ymdhms()); $("#faxPages").value = f.pages || S.pages.length;
   setMsg(S.msg); showSaved(c);
+  refreshCover(); pdfFile().catch(() => {}); // 공유가 바로 열리도록 PDF 미리 만들기
   goStep(2);
+}
+// 팩스표지의 수신팩스·발신팩스를 화면에 입력된 번호로 다시 그림 (표지 1장만, 바로 끝남)
+function refreshCover() {
+  const c = S.claim; if (!c?.cover || !S.pages.length) return;
+  const ins = insById(c.insId), st = staffById(c.staffId) || me() || {};
+  const to = (S.via === "팩스" && $("#faxTo").value.trim()) || ins.fax || "", from = $("#myFax").value.trim() || st.fax || "";
+  const key = to + "|" + from; if (key === S.coverKey) return; S.coverKey = key;
+  S.pages[0] = renderCover(c.data, { ...ins, fax: to }, { ...st, fax: from }, S.pages.length);
+  S.pdfP = null; renderPages();
+}
+$("#faxTo").addEventListener("change", () => { refreshCover(); pdfFile().catch(() => {}); });
+const renderPages = () => $("#pages").innerHTML = S.pages.map((u, i) => `<figure data-i="${i}"><img src="${u}"><figcaption>${i + 1}</figcaption></figure>`).join("");
+// 내 모바일팩스 번호(발신팩스): 직원별로 한 번 저장 → 팩스표지·전송기록에 자동으로 들어감
+$("#myFax").addEventListener("change", () => S.myFaxP = saveMyFax());
+async function saveMyFax() {
+  const v = $("#myFax").value.trim(), c = S.claim, st = staffById(c?.staffId) || me();
+  if (!c || !st || !v || st.fax === v) return;
+  st.fax = v; saveStaff(); if (S.via === "팩스") $("#faxFrom").value = v;
+  if (c.fax?.from && c.fax.via === "팩스") c.fax.from = v;
+  toast("내 모바일팩스 번호를 저장했습니다");
+  refreshCover(); pdfFile().catch(() => {});
 }
 $("#pages").onclick = e => { const f = e.target.closest("figure"); if (f) preview(S.pages[+f.dataset.i]); };
 function preview(u) { $("#prevImg").src = u; $("#prevDlg").showModal(); }
 
 const pdfName = c => `보험금청구_${c.data.name}_${c.insName}_${ymd()}.pdf`;
-$("#pdfBtn").onclick = async () => { download(await makePdf(S.pages), pdfName(S.claim)); log("PDF 저장"); };
+const pdfFile = () => S.pdfP ||= makePdf(S.pages).then(b => new File([b], pdfName(S.claim), { type: "application/pdf" }), e => { S.pdfP = null; throw e; });
+$("#pdfBtn").onclick = async () => { const f = await pdfFile(); download(f, f.name); log("PDF 저장"); };
 $("#shareBtn").onclick = async () => {
-  const file = new File([await makePdf(S.pages)], pdfName(S.claim), { type: "application/pdf" });
+  const file = await pdfFile();
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.clipboard?.writeText($("#faxTo").value); } catch {}
     try { await navigator.share({ files: [file], title: pdfName(S.claim) }); log("휴대폰 공유"); } catch (e) { if (e.name !== "AbortError") toast("공유 실패: " + e.message); }
   } else toast("이 기기는 파일 공유를 지원하지 않습니다. [PDF 저장]을 이용하세요.");
 };
 const imgNames = () => S.pages.map((_, i) => `${S.claim.data.name}_${S.claim.insName}_${pad(i + 1)}.jpg`);
+const imgFiles = () => { const n = imgNames(); return S.pages.map((u, i) => new File([dataUrlBytes(u)], n[i], { type: "image/jpeg" })); };
 $("#zipBtn").onclick = () => { const n = imgNames();
   download(makeZip(S.pages.map((u, i) => ({ name: n[i], data: dataUrlBytes(u) }))), pdfName(S.claim).replace(/\.pdf$/, "_이미지.zip")); log("이미지 저장"); };
 $("#shareImgBtn").onclick = async () => {
-  const n = imgNames(), files = S.pages.map((u, i) => new File([dataUrlBytes(u)], n[i], { type: "image/jpeg" }));
+  const files = imgFiles();
   if (!navigator.canShare?.({ files })) return toast("이 기기는 이미지 공유를 지원하지 않습니다. [이미지 한번에 저장]을 이용하세요.");
   try { await navigator.clipboard?.writeText($("#faxTo").value); } catch {}
   try { await navigator.share({ files }); log("이미지 공유"); } catch (e) { if (e.name !== "AbortError") toast("공유 실패: " + e.message); }
 };
 $$("[data-copy]").forEach(b => b.onclick = e => { e.preventDefault(); copy($("#" + b.dataset.copy).value); });
-["faxTo", "faxFrom", "msgTo"].forEach(id => $("#" + id).addEventListener("input", e => e.target.value = fmtPhone(e.target.value)));
-$("#faxDone").onclick = async () => {
-  const c = S.claim; if (!$("#faxTo").value) return toast("수신팩스번호를 입력하세요");
+["faxTo", "faxFrom", "msgTo", "myFax"].forEach(id => $("#" + id).addEventListener("input", e => { e.target.value = fmtPhone(e.target.value); e.target.classList.remove("miss"); }));
+
+// 모바일팩스(SK브로드밴드) 연동: 보험사 팩스번호 복사 → 청구서 PDF를 모바일팩스 앱으로 공유 → 돌아오면 [보냈어요]로 전송완료 기록
+$("#mfaxBtn").onclick = async () => {
+  if (S.via !== "팩스") setVia("팩스", S.claim?.fax || {});
+  const to = $("#faxTo").value.trim();
+  const need = (el, msg) => { el.classList.add("miss"); el.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => el.focus(), 350); toast(msg); };
+  if (!$("#myFax").value.trim()) return need($("#myFax"), "내 모바일팩스 번호(발신팩스)를 먼저 입력하세요 — 한 번만 입력하면 기억합니다");
+  if (!to) return need($("#faxTo"), `${S.ins.name} 수신팩스번호를 먼저 입력하세요`);
+  await (S.myFaxP || saveMyFax()); S.myFaxP = null; refreshCover();
+  const file = await pdfFile();
+  try { await navigator.clipboard.writeText(to); } catch {}
+  let st = "saved";
+  if (isMobile && navigator.canShare?.({ files: [file] })) {
+    toast(`받는 번호 ${to} 복사됨 → 모바일팩스 선택`);
+    try { await navigator.share({ files: [file], title: file.name }); st = "shared"; log("모바일팩스로 공유"); }
+    catch (e) { st = e.name === "AbortError" ? "cancel" : "saved"; }
+  }
+  if (st === "saved") { download(file, file.name); log("PDF 저장(팩스용)"); }
+  openMf(st, to);
+};
+function openMf(st, to) {
+  const msg = {
+    shared: "✓ 모바일팩스로 넘겼습니다. 받는 번호는 복사되어 있습니다.",
+    cancel: "공유를 닫았습니다. 목록에 모바일팩스가 없으면 아래 [사진으로 공유] 또는 [PDF 저장]을 쓰세요.",
+    saved: isMobile ? "청구서 PDF를 휴대폰 다운로드 폴더에 저장했습니다. 모바일팩스 앱 → 파일첨부로 보내세요." : "청구서 PDF를 저장했습니다. 휴대폰 모바일팩스·인터넷팩스·지사 팩스기로 보내세요."
+  }[st];
+  $("#mfSt").textContent = msg; $("#mfSt").className = "mf-st " + st;
+  $("#mfTo").textContent = to; $("#mfPg").textContent = S.pages.length;
+  $("#mfFrom").textContent = $("#myFax").value;
+  $("#mfImg").hidden = !(isMobile && st === "cancel"); $("#mfSave").hidden = $("#mfHelp").hidden = st !== "cancel";
+  if (!$("#mfDlg").open) $("#mfDlg").showModal();
+}
+$("#mfCopy").onclick = () => copy($("#mfTo").textContent);
+$("#mfClose").onclick = () => $("#mfDlg").close();
+$("#mfSave").onclick = async () => { const f = await pdfFile(); download(f, f.name); log("PDF 저장(팩스용)"); openMf("saved", $("#mfTo").textContent); };
+$("#mfImg").onclick = async () => {
+  const files = imgFiles();
+  if (!navigator.canShare?.({ files })) return toast("이 휴대폰은 사진 공유를 지원하지 않습니다. [PDF 저장]을 이용하세요.");
+  try { await navigator.clipboard.writeText($("#mfTo").textContent); } catch {}
+  try { await navigator.share({ files }); log("모바일팩스로 사진 공유"); openMf("shared", $("#mfTo").textContent); }
+  catch (e) { if (e.name !== "AbortError") toast("공유 실패: " + e.message); }
+};
+$("#mfOk").onclick = async () => {
+  $("#faxTo").value = $("#mfTo").textContent; $("#faxFrom").value = $("#myFax").value.trim();
+  $("#faxAt").value = localDT(ymdhms()); $("#faxPages").value = S.pages.length;
+  $("#mfDlg").close();
+  if (await recordFax("모바일팩스")) $("#msgTxt").closest(".box").scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+$("#faxDone").onclick = () => recordFax();
+async function recordFax(how) {
+  const c = S.claim; if (!$("#faxTo").value) { toast("수신팩스번호를 입력하세요"); return false; }
   c.fax = { via: S.via, to: $("#faxTo").value, from: $("#faxFrom").value, at: $("#faxAt").value.replace("T", " ").slice(0, 19), pages: +$("#faxPages").value || S.pages.length };
   if (c.fax.at.length === 16) c.fax.at += ":00";
   if (c.status === "작성") c.status = "전송완료";
   const ins = S.insurers.find(i => i.id === c.insId), k = S.via === "팩스" ? "fax" : "mms";
   if (ins && !ins[k]) { ins[k] = c.fax.to; saveIns(); }
   const st = staffById(c.staffId); if (st && S.via === "팩스" && !st.fax && c.fax.from) { st.fax = c.fax.from; saveStaff(); }
-  await log(`${S.via} 전송완료 기록 (${c.fax.to}, ${c.fax.pages}장)`);
+  await log(`${how || S.via} 전송완료 기록 (${c.fax.to}, ${c.fax.pages}장)`);
   setMsg(S.msg); showSaved(c); toast("전송완료로 기록했습니다. 이제 알림을 보내세요.");
-};
+  return true;
+}
 
 // 알림 문구
 function fillMsg(t, c) {

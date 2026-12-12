@@ -150,17 +150,20 @@
       <div class="pages-wrap"><div class="pages" id="pages"></div></div>
       <aside class="send-side">
         <div class="box">
-          <h4>① 청구서류 한번에 받기 <small id="pgCnt"></small></h4>
-          <div class="btns"><button class="btn primary" id="pdfBtn">PDF 한번에 저장</button><button class="btn" id="zipBtn">이미지 한번에 저장</button></div>
+          <h4>① 청구서류 보내기 <small id="pgCnt"></small></h4>
+          <label>내 모바일팩스 번호 <small>(발신팩스 · 한 번만 입력하면 기억)</small><input id="myFax" inputmode="tel" placeholder="모바일팩스 앱에 나오는 내 팩스번호"></label>
+          <button class="btn primary mfax" id="mfaxBtn">📠 모바일팩스로 보내기</button>
+          <p class="tip">SK브로드밴드 <b>모바일팩스</b> 앱으로 보험사에 바로 팩스를 보냅니다. 보험사 팩스번호는 자동으로 복사되고, 팩스표지의 발신팩스에는 내 모바일팩스 번호가 들어갑니다.</p>
+          <div class="btns"><button class="btn" id="pdfBtn">PDF 한번에 저장</button><button class="btn" id="zipBtn">이미지 한번에 저장</button></div>
           <div class="btns"><button class="btn ghost" id="shareBtn">PDF 공유</button><button class="btn ghost" id="shareImgBtn">이미지 공유</button></div>
           <button class="btn ghost" id="mmsBtn">📱 내 휴대폰 문자(MMS)로 보험사 접수</button>
-          <p class="tip" id="sendTip">팩스: PDF 저장 → 지사 팩스기·인터넷팩스로 전송<br>MMS: 보험사 <b>문자 접수번호</b>가 있을 때만 가능 (팩스번호로 보낸 문자는 팩스로 가지 않습니다)</p>
+          <p class="tip" id="sendTip">팩스: [모바일팩스로 보내기] 또는 PDF 저장 → 지사 팩스기·인터넷팩스로 전송<br>MMS: 보험사 <b>문자 접수번호</b>가 있을 때만 가능 (팩스번호로 보낸 문자는 팩스로 가지 않습니다)</p>
         </div>
         <div class="box">
           <h4>② 전송 기록</h4>
           <div class="seg sm" id="viaSeg"><button data-via="팩스" class="on">팩스</button><button data-via="문자(MMS)">문자(MMS)</button></div>
           <label>수신번호 <span class="copy" data-copy="faxTo">복사</span><input id="faxTo"></label>
-          <label>발신번호<input id="faxFrom" placeholder="담당자 팩스 또는 휴대폰"></label>
+          <label>발신번호<input id="faxFrom" placeholder="내 모바일팩스 번호 (문자는 휴대폰)"></label>
           <div class="g2"><label>전송완료일시<input id="faxAt" type="datetime-local" step="1"></label><label>페이지수<input id="faxPages" type="number" min="1"></label></div>
           <button class="btn" id="faxDone">전송완료 기록</button>
         </div>
@@ -203,8 +206,8 @@
   <div class="set-grid">
     <div class="card">
       <h2>직원 (승인된 직원만 사용)</h2>
-      <div class="add-row"><input id="stName" placeholder="이름"><input id="stPhone" placeholder="휴대폰" inputmode="tel"><input id="stFax" placeholder="발신팩스번호(선택)" inputmode="tel"><button class="btn sm" id="stAdd">추가</button></div>
-      <table class="tbl"><thead><tr><th>이름</th><th>휴대폰</th><th>발신팩스</th><th>승인</th><th></th></tr></thead><tbody id="stBody"></tbody></table>
+      <div class="add-row"><input id="stName" placeholder="이름"><input id="stPhone" placeholder="휴대폰" inputmode="tel"><input id="stFax" placeholder="모바일팩스 번호(발신팩스)" inputmode="tel"><button class="btn sm" id="stAdd">추가</button></div>
+      <table class="tbl"><thead><tr><th>이름</th><th>휴대폰</th><th>모바일팩스(발신)</th><th>승인</th><th></th></tr></thead><tbody id="stBody"></tbody></table>
     </div>
     <div class="card">
       <h2>무료 알림 설정</h2>
@@ -272,6 +275,21 @@
     <ol class="qr-steps"><li>본인 휴대폰 <b>카메라</b>로 QR코드를 비춥니다</li><li>뜨는 알림을 눌러 <b>문자 앱</b>을 엽니다</li><li>받는 사람 <b id="qrTo"></b>과 내용이 채워져 있으면 <b>보내기</b></li></ol></div>
   <p class="tip">직원 본인 휴대폰 요금제로 발송되며 무제한 요금제는 무료입니다. QR이 인식되지 않으면 [문구 복사] 후 문자에 붙여넣으세요.</p>
   <div class="btns end"><span class="sp"></span><button class="btn ghost" id="qrCopy">문구 복사</button><button class="btn ghost" id="qrClose">닫기</button><button class="btn primary" id="qrSent">보냈어요 (기록)</button></div>
+</dialog>
+
+<!-- 모바일팩스(SK브로드밴드)로 보내기 -->
+<dialog id="mfDlg" class="dlg mf-dlg">
+  <h3>📠 모바일팩스로 보내기</h3>
+  <p class="mf-st" id="mfSt"></p>
+  <ol class="qr-steps">
+    <li>공유 목록에서 <b>모바일팩스</b>를 고릅니다</li>
+    <li>받는 팩스번호 칸을 길게 눌러 <b id="mfTo"></b> 붙여넣기 <button type="button" class="link" id="mfCopy">다시 복사</button></li>
+    <li>청구서류 <b id="mfPg"></b>장이 들어갔는지 보고 <b>보내기</b></li>
+    <li>이 화면으로 돌아와 <b>[보냈어요]</b> → 청구내역에 전송완료로 기록됩니다</li>
+  </ol>
+  <p class="tip">발신팩스: <b id="mfFrom"></b> (내 모바일팩스)</p>
+  <p class="tip" id="mfHelp">공유 목록에 모바일팩스가 없으면 [사진으로 공유]를 누르거나, [PDF 저장] 후 모바일팩스 앱 → 파일첨부 → <b>다운로드</b> 폴더에서 고르세요. 앱이 없으면 Play스토어·App Store에서 「모바일팩스」(SK브로드밴드)를 설치하세요.</p>
+  <div class="btns end"><span class="sp"></span><button class="btn ghost" id="mfImg">사진으로 공유</button><button class="btn ghost" id="mfSave">PDF 저장</button><button class="btn ghost" id="mfClose">닫기</button><button class="btn primary" id="mfOk">보냈어요 (기록)</button></div>
 </dialog>
 
 <dialog id="prevDlg" class="dlg"><img id="prevImg"><form method="dialog"><button class="btn">닫기</button></form></dialog>

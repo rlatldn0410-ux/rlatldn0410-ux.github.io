@@ -124,6 +124,10 @@ textarea{resize:vertical}
 .kk-h{background:#fee500;font-weight:800;font-size:13px;padding:8px 12px;border-radius:10px 10px 0 0}
 .kk textarea{border:0;border-radius:0 0 10px 10px;font-size:13.5px;line-height:1.6}
 .btns.three .btn{padding:10px 8px}
+.btn.mfax{width:100%;padding:14px 18px;font-size:16px}
+.mf-dlg{max-width:560px}.mf-dlg label{margin:12px 0 8px}
+.mf-st{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#eef3ff;color:var(--p2);font-size:14px;font-weight:700;line-height:1.5}
+.mf-st.shared{background:#e6f6ee;color:#0b7a4f}.mf-st.cancel{background:#fff6e5;color:#8a5a00}
 
 /* cards / tables */
 .card{background:#fff;border:1px solid var(--ln);border-radius:var(--r);padding:20px 22px;margin-bottom:16px}
