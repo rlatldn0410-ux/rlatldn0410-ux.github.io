@@ -345,49 +345,34 @@ function preview(u) { $("#prevImg").src = u; $("#prevDlg").showModal(); }
 
 const pdfName = c => `보험금청구_${c.data.name}_${c.insName}_${ymd()}.pdf`;
 const pdfFile = () => S.pdfP ||= makePdf(S.pages).then(b => new File([b], pdfName(S.claim), { type: "application/pdf" }), e => { S.pdfP = null; throw e; });
-const imgNames = () => S.pages.map((_, i) => `${S.claim.data.name}_${S.claim.insName}_${pad(i + 1)}.jpg`);
-const imgFiles = () => { const n = imgNames(); return S.pages.map((u, i) => new File([dataUrlBytes(u)], n[i], { type: "image/jpeg" })); };
 $$("[data-copy]").forEach(b => b.onclick = e => { e.preventDefault(); copy($("#" + b.dataset.copy).value); });
 ["faxTo", "msgTo", "myFax"].forEach(id => $("#" + id).addEventListener("input", e => { e.target.value = fmtPhone(e.target.value); e.target.classList.remove("miss"); }));
 
-// 모바일팩스(SK브로드밴드) 연동: 이 앱은 휴대폰 공유 목록에 나오지 않으므로
-// 청구서 PDF를 휴대폰에 저장 + 보험사 팩스번호 복사 + 청구내역에 전송 기록 자동 저장 → 모바일팩스 앱에서 파일 첨부로 발송 → [전송 끝] → 카톡 알림
-const isIOS = /iPhone|iPad/i.test(navigator.userAgent);
-// SK브로드밴드 모바일팩스(com.dho.mobilefax, 개발사 에스케이브로드밴드). 안드로이드는 플레이스토어의 '앱 실행' 링크로 설치된 앱을 바로 열고, 없으면 설치 화면
-const MF_PLAY = "https://play.google.com/store/apps/details?id=com.dho.mobilefax";
-const MF_APP = isIOS ? "https://apps.apple.com/kr/app/id1487591338"
-  : `intent://launch?id=com.dho.mobilefax#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=${encodeURIComponent(MF_PLAY)};end`;
+// 모바일팩스(SK브로드밴드) 연동: [모바일팩스로 보내기] → 보험사 팩스번호 복사 + 청구서 PDF를 휴대폰 공유 목록으로 넘김
+// → [모바일팩스] 선택 → 앱에 청구서가 첨부된 채로 열림 → 앱에서 [보내기] → 돌아와 [전송 완료]
 $("#mfaxBtn").onclick = async () => {
-  const to = $("#faxTo").value.trim();
+  const to = $("#faxTo").value.trim(), from = $("#myFax").value.trim();
   const need = (el, msg) => { el.classList.add("miss"); el.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => el.focus(), 350); toast(msg); };
-  if (!$("#myFax").value.trim()) return need($("#myFax"), "내 모바일팩스 번호(발신팩스)를 먼저 입력하세요 — 한 번만 입력하면 기억합니다");
+  if (!from) return need($("#myFax"), "내 모바일팩스 번호(발신팩스)를 먼저 입력하세요 — 한 번만 입력하면 기억합니다");
   if (!to) return need($("#faxTo"), `${S.ins.name} 수신팩스번호를 먼저 입력하세요`);
-  if (insOff(S.claim.insId) && !confirm(`지금은 ${S.ins.name} 팩스 접수 중단 시간입니다.\n${INS_NOTE[S.claim.insId].text}\n\n그래도 지금 보낼까요?`)) return;
   await (S.myFaxP || saveMyFax()); S.myFaxP = null; refreshCover();
   const file = await pdfFile();
   try { await navigator.clipboard.writeText(to); } catch {}
-  download(file, file.name);
-  recordFax(to, $("#myFax").value.trim());
-  $("#mfSt").textContent = isMobile ? `✓ 청구서 PDF 저장 · 받는 번호 ${to} 복사 완료 → 모바일팩스 앱을 엽니다` : `✓ 청구서 PDF 저장 · 받는 번호 ${to} 복사 · 청구내역에 전송 기록 저장. 인터넷팩스·지사 팩스기로 보낸 뒤 [전송 완료]를 누르세요.`;
-  $("#mfTo").textContent = to; $("#mfPg").textContent = S.pages.length; $("#mfName").textContent = file.name;
-  $("#mfFrom").textContent = $("#myFax").value; $("#mfOpen").href = MF_APP;
-  $("#mfSteps").hidden = $("#mfImg").hidden = $("#mfPicTip").hidden = !isMobile;
+  let st = "saved";
+  if (isMobile && navigator.canShare?.({ files: [file] })) {
+    toast(`받는 번호 ${to} 복사됨 → 공유 목록에서 [모바일팩스] 선택`);
+    try { await navigator.share({ files: [file], title: file.name }); st = "shared"; }
+    catch (e) { if (e.name === "AbortError") return toast("취소했습니다"); }
+  }
+  if (st === "saved") download(file, file.name); // PC(또는 공유가 안 되는 휴대폰): PDF 저장 → 인터넷팩스·지사 팩스기로
+  await recordFax(to, from);
+  $("#mfSt").textContent = st === "shared" ? "✓ 청구서를 모바일팩스로 넘겼습니다. 앱에서 [보내기]를 누른 뒤 이 화면으로 돌아와 [전송 완료]를 누르세요."
+    : "✓ 청구서 PDF를 저장했습니다. 인터넷팩스·지사 팩스기로 보낸 뒤 [전송 완료]를 누르세요.";
+  $("#mfTo").textContent = to; $("#mfFrom").textContent = from; $("#mfPg").textContent = S.pages.length;
   if (!$("#mfDlg").open) $("#mfDlg").showModal();
-  if (isMobile) setTimeout(() => location.href = MF_APP, 700); // PDF 저장이 시작된 뒤 모바일팩스 앱 자동 실행
 };
 $("#mfCopy").onclick = () => copy($("#mfTo").textContent);
-$("#mfClose").onclick = () => $("#mfDlg").close();
-// 사진으로 저장: 아이폰은 공유창의 [이미지 저장], 안드로이드는 사진 파일로 내려받기(갤러리 Download 앨범)
-$("#mfImg").onclick = async () => {
-  const files = imgFiles();
-  if (isIOS && navigator.canShare?.({ files })) {
-    toast("공유창에서 [이미지 저장]을 누르세요");
-    try { await navigator.share({ files }); log("사진 저장(모바일팩스용)"); } catch (e) { if (e.name !== "AbortError") toast("저장 실패: " + e.message); }
-    return;
-  }
-  for (const f of files) { download(f, f.name); await new Promise(r => setTimeout(r, 400)); }
-  log("사진 저장(모바일팩스용)"); toast(`사진 ${files.length}장을 저장했습니다 → 모바일팩스 앱에서 사진으로 첨부하세요`);
-};
+$("#mfAgain").onclick = () => $("#mfaxBtn").click();
 $("#mfOk").onclick = async () => {
   $("#mfDlg").close();
   const c = S.claim; if (c.fax) c.fax.at = ymdhms(); // 전송완료시간 = 앱에서 보내고 돌아와 누른 시간

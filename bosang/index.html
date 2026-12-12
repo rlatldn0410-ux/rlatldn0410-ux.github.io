@@ -155,7 +155,7 @@
           <label>내 모바일팩스 번호 <small>(발신팩스 · 한 번만 입력하면 기억)</small><input id="myFax" inputmode="tel" placeholder="모바일팩스 앱에 나오는 내 팩스번호"></label>
           <p class="note-box" id="insNote" hidden></p>
           <button class="btn primary mfax" id="mfaxBtn">📠 모바일팩스로 보내기</button>
-          <p class="tip">누르면 청구서 PDF가 휴대폰에 저장되고 보험사 팩스번호가 복사되며, <b>청구내역에 전송 기록이 자동 저장</b>됩니다. SK브로드밴드 <b>모바일팩스</b> 앱에서 파일 첨부로 보내세요.</p>
+          <p class="tip">누르면 공유 목록이 열립니다 → <b>[모바일팩스]</b> 선택 → 청구서가 첨부된 채로 앱이 열리면 <b>[보내기]</b>. 보험사 팩스번호는 자동 복사되고, <b>전송 기록은 청구내역에 자동 저장</b>됩니다.</p>
         </div>
       </aside>
     </div>
@@ -281,14 +281,8 @@
 <dialog id="mfDlg" class="dlg mf-dlg">
   <h3>📠 모바일팩스로 보내기</h3>
   <p class="mf-st" id="mfSt"></p>
-  <ol class="qr-steps" id="mfSteps">
-    <li>모바일팩스 앱이 <b>자동으로 열립니다</b> → <b>팩스 보내기</b> <small>(안 열리면 <a class="link" id="mfOpen">앱 열기</a>)</small></li>
-    <li>받는 번호 칸을 길게 눌러 <b>붙여넣기</b> → <b id="mfTo"></b> <button type="button" class="link" id="mfCopy">다시 복사</button></li>
-    <li><b>첨부 → 최근 파일(또는 다운로드)</b> 맨 위 <b id="mfName"></b> <small>(<span id="mfPg"></span>장)</small></li>
-    <li><b>보내기</b> → 이 화면으로 돌아와 <b>[전송 완료]</b></li>
-  </ol>
-  <p class="tip">발신팩스: <b id="mfFrom"></b> (내 모바일팩스)<span id="mfPicTip"><br>파일 첨부에 PDF가 안 보이면 [사진으로 저장]을 누른 뒤 앱에서 <b>사진</b>으로 첨부하세요.</span></p>
-  <div class="btns end"><span class="sp"></span><button class="btn ghost" id="mfImg">사진으로 저장</button><button class="btn ghost" id="mfClose">닫기</button><button class="btn primary" id="mfOk">전송 완료</button></div>
+  <p class="tip">받는 번호 <b id="mfTo"></b> <button type="button" class="link" id="mfCopy">다시 복사</button> · 발신팩스 <b id="mfFrom"></b> · <span id="mfPg"></span>장</p>
+  <div class="btns end"><button class="btn ghost" id="mfAgain">다시 보내기</button><button class="btn primary" id="mfOk">전송 완료</button></div>
 </dialog>
 
 <!-- 보험금 청구 확인 (보케어 방식) -->
