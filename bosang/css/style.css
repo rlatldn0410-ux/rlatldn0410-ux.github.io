@@ -249,3 +249,6 @@ details.manual[open] summary{margin-bottom:4px}
 .ib-row .btn{flex:0 0 auto}
 @media (max-width:640px){.ib-row .btn{flex:1 1 auto;padding:12px}}
 body:not(.admin) .admin-only{display:none!important}
+
+.ho-qr{display:flex;justify-content:center;margin:4px 0 12px}.ho-qr svg{display:block;width:260px;height:260px}
+.inbox .mf-st{margin:8px 0}

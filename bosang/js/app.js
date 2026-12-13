@@ -840,8 +840,13 @@ function boot() { renderMe(); renderInsGrid(); syncTg(); renderThumbs(); setTg("
 addEventListener("hashchange", () => { const v = location.hash.slice(1); if (S.login && VIEWS.includes(v) && !$("#v-" + v).classList.contains("on")) showView(v); });
 $("#lockLogin").onclick = () => { try { sessionStorage.setItem("bj_return", "bosang/"); } catch {} };
 (async () => {
+  let hoTok = ""; // PC 화면 QR(#ho=…)로 들어온 경우: 꺼내 두고 주소에서 지움(로그인 화면을 거쳐도 유지)
+  try {
+    if (location.hash.startsWith("#ho=")) { sessionStorage.setItem("bj_ho", location.hash.slice(4)); history.replaceState(null, "", location.pathname + location.search); }
+    hoTok = sessionStorage.getItem("bj_ho") || "";
+  } catch {}
   const u = staffLogin();
   if (!u) { document.body.classList.add("locked"); $("#lock").hidden = false; return; }
-  try { await load(); applyLogin(u); boot(); syncHandoff(true); }
+  try { await load(); applyLogin(u); boot(); syncHandoff(true); if (hoTok) hoOpenLink(hoTok); }
   catch (e) { console.error(e); toast("저장소를 열 수 없습니다: " + e.message); }
 })();

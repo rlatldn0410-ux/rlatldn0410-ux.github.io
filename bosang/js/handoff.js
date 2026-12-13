@@ -103,7 +103,7 @@ async function sendToPhone(to, from) {
   try {
     const now = Date.now();
     const devs = (await hoApi("GET", "?select=body,updated_at&box=eq.dev")).filter(r => now - Date.parse(r.updated_at) < 60 * 864e5).map(r => JSON.parse(r.body));
-    if (!devs.length) return hoShow("nodev");
+    // 등록된 휴대폰이 없거나 휴대폰 암호키가 바뀌어도 QR코드(열쇠 포함)로 열 수 있으므로 그대로 보냄
     const file = await pdfFile(), pages = S.pages.length;
     const { handoff, files, ...rest } = c; // 서명·첨부 원본은 빼고(청구서 PDF에 이미 들어 있음) 알림·기록에 필요한 것만
     const meta = { v: 1, claim: { ...rest, files: [], data: { ...c.data, sign: "" } }, to, from, pages, file: file.name, sentAt: ymdhms() };
@@ -111,7 +111,7 @@ async function sendToPhone(to, from) {
     await hoApi("DELETE", `?box=eq.in&${hoQ("name", c.id)}`);
     for (let i = 0; i < n; i++) await hoPut([{ box: "in", name: c.id, part: i, parts: n, v, body: s.body.slice(i * HO_CHUNK, (i + 1) * HO_CHUNK) }]);
     const ins = S.insurers.find(i => i.id === c.insId); if (ins && !ins.fax) { ins.fax = to; saveIns(); }
-    c.handoff = { at: ymdhms(), to: [...new Set(devs.map(d => d.name))], k: s.k, v: "", faxed: "" };
+    c.handoff = { at: ymdhms(), to: [...new Set(devs.map(d => d.name))], k: s.k, v: "", sv: v, faxed: "" };
     await logC(c, `내 휴대폰으로 보냄 (${to}, ${pages}장)`);
     hoShow("sent"); HO.off = 0;
   } catch (e) { console.warn(e); hoShow(hoNotSetup(e) ? "setup" : e.message === "login" ? "login" : "err", e); }
@@ -120,8 +120,8 @@ function hoShow(st, x) {
   const c = S.claims.find(k => k.id === HO.cur) || S.claim || {}, f = c.fax || {};
   const T = {
     busy: ["", "내 휴대폰으로 보내는 중…", ""],
-    sent: ["", `✓ 내 휴대폰(${(c.handoff?.to || []).join(", ")})으로 보냈습니다.`,
-      "휴대폰에서 <b>보상관리</b>를 열면 맨 위에 이 청구서가 있습니다 → <b>[📠 모바일팩스로 보내기]</b><br>팩스를 보내면 이 PC 청구내역에 자동으로 기록됩니다. 이 창은 닫아도 됩니다."],
+    sent: ["", c.handoff?.to?.length ? `✓ 내 휴대폰(${c.handoff.to.join(", ")})으로 보냈습니다.` : "✓ 청구서를 올렸습니다. 휴대폰 카메라로 아래 QR코드를 찍으세요.",
+      "<b>휴대폰 카메라로 아래 QR코드를 찍으면</b> 청구서가 바로 열립니다 → <b>[📠 모바일팩스로 보내기]</b> → [모바일팩스]<br><small>(휴대폰 보상관리 맨 위 「📥 PC에서 보낸 청구서」에도 뜹니다. 팩스를 보내면 이 PC 청구내역에 자동 기록 · 24시간 뒤 자동 삭제)</small>"],
     done: ["", `✓ 휴대폰에서 팩스를 보냈습니다 (${(f.at || "").slice(11, 16)})`, `수신 ${esc(f.to || "")} · ${f.pages || ""}장 — 청구내역에 기록했습니다.`],
     nodev: ["warn", "아직 연결된 휴대폰이 없습니다.",
       `휴대폰에서 <b>${esc(location.host)}</b> → 이 PC와 <b>같은 계정</b>으로 직원 로그인 → <b>보상관리</b>를 한 번 열어주세요. 자동으로 연결됩니다.<br>그다음 여기서 <b>[다시 보내기]</b>`],
@@ -133,6 +133,9 @@ function hoShow(st, x) {
   }[st];
   $("#hoSt").className = "mf-st" + (T[0] ? " " + T[0] : ""); $("#hoSt").textContent = T[1]; $("#hoTxt").innerHTML = T[2]; $("#hoTxt").hidden = !T[2];
   $("#hoSetup").hidden = st !== "setup" || !isAdmin(); $("#hoRetry").hidden = !["nodev", "setup", "login", "err"].includes(st) || (st === "setup" && !isAdmin()); $("#hoGo").hidden = !["sent", "done"].includes(st);
+  const qrEl = $("#hoQr"), link = st === "sent" && hoLink(c);
+  qrEl.hidden = !link; qrEl.innerHTML = "";
+  if (link) { try { const q = qrcode(0, "M"); q.addData(link); q.make(); qrEl.innerHTML = q.createSvgTag({ cellSize: 4, margin: 4, scalable: true }); } catch (e) { console.warn(e); qrEl.hidden = true; } }
   $("#hoClose").disabled = st === "busy";
   if (!$("#hoDlg").open) $("#hoDlg").showModal();
 }
@@ -141,6 +144,32 @@ $("#hoRetry").onclick = () => { $("#hoDlg").close(); $("#mfaxBtn").click(); };
 $("#hoGo").onclick = () => { $("#hoDlg").close(); if (S.claim?.id === HO.cur) $("#goClaims").click(); else showView("claims"); };
 $("#hoSetup").onclick = async () => { await copy(HO_SQL); open(`${HO_URL}?content=${encodeURIComponent(HO_SQL)}`, "_blank"); };
 $("#hoDlg").addEventListener("cancel", e => { if ($("#hoClose").disabled) e.preventDefault(); });
+
+/* ---------- QR로 열기: PC 화면의 QR = 이 청구서 위치 + 암호를 푸는 열쇠 ----------
+   열쇠는 주소의 # 뒤에만 있어 서버로 가지 않음. 휴대폰 등록 여부·휴대폰 암호키와 상관없이 열림 */
+const hoLink = c => c?.handoff?.k && c.handoff.sv ? `${location.origin}${location.pathname}#ho=${[c.id, c.handoff.sv, c.handoff.k].map(encodeURIComponent).join("~")}` : "";
+async function hoOpenLink(tok) {
+  try { sessionStorage.removeItem("bj_ho"); } catch {}
+  const [name, v, k] = tok.split("~").map(decodeURIComponent); if (!name || !v || !k) return;
+  const tag = `${name}|${v}`;
+  if (HO.items.some(x => x.tag === tag)) return hoFocus();
+  toast("PC에서 보낸 청구서를 여는 중…");
+  try {
+    const ps = await hoApi("GET", `?select=part,parts,body&box=eq.in&${hoQ("name", name)}&${hoQ("v", v)}&order=part.asc`);
+    if (!ps.length || ps.length !== ps[0].parts) return toast("청구서를 찾지 못했습니다 — 24시간이 지났거나 PC와 다른 계정입니다. PC에서 [📱 휴대폰 모바일팩스로 보내기]를 다시 누르세요.");
+    const s = ps.map(p => p.body).join(""), i = s.indexOf("\n"), h = JSON.parse(s.slice(0, i));
+    const ck = await crypto.subtle.importKey("raw", hoUnb64(k), "AES-GCM", false, ["encrypt", "decrypt"]);
+    const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: hoUnb64(h.iv) }, ck, hoUnb64(s.slice(i + 1))));
+    const ml = new DataView(plain.buffer).getUint32(0);
+    HO.skip.delete(tag); HO.done.delete(tag);
+    HO.items.unshift({ tag, name, v, qr: true, meta: JSON.parse(hoDec.decode(plain.subarray(4, 4 + ml))), pdf: plain.slice(4 + ml), ck });
+    hoFocus(); toast("📥 PC에서 보낸 청구서를 열었습니다 → [📠 모바일팩스로 보내기]");
+  } catch (e) {
+    console.warn(e);
+    toast(e.message === "login" ? "이 브라우저에서 직원 로그인이 필요합니다. 로그인 후 QR을 다시 찍으세요." : `청구서를 열지 못했습니다(${e.message}). PC에서 다시 보내고 새 QR을 찍으세요.`);
+  }
+}
+function hoFocus() { renderInbox(); if (!$("#v-claim").classList.contains("on")) showView("claim"); scrollTo({ top: 0, behavior: "smooth" }); }
 
 /* ---------- 휴대폰: 받은 청구서 ---------- */
 async function hoPull(d) {
@@ -160,6 +189,8 @@ async function hoPull(d) {
     }
     keep.push(it);
   }
+  for (const x of HO.items) if (x.qr && !keep.includes(x) && !HO.done.has(x.tag)) keep.push(x); // QR로 연 것은 유지
+  HO.locked = [...g.keys()].filter(t => HO.skip.has(t) && !HO.done.has(t) && !keep.some(x => x.tag === t)).length;
   HO.items = keep; renderInbox();
   if (added.length) {
     if (!$("#v-claim").classList.contains("on")) showView("claim");
@@ -168,9 +199,10 @@ async function hoPull(d) {
   }
 }
 function renderInbox() {
-  const el = $("#inbox"), list = HO.items.filter(x => !HO.done.has(x.tag));
-  el.hidden = !list.length; if (!list.length) { el.innerHTML = ""; return; }
-  el.innerHTML = `<h3>📥 PC에서 보낸 청구서 <small>${list.length}건</small></h3>` + list.map(x => { const m = x.meta, c = m.claim;
+  const el = $("#inbox"), list = HO.items.filter(x => !HO.done.has(x.tag)), lk = HO.locked || 0;
+  el.hidden = !list.length && !lk; if (el.hidden) { el.innerHTML = ""; return; }
+  const lockMsg = lk ? `<p class="mf-st warn">PC에서 보낸 청구서 ${lk}건을 이 휴대폰에서 바로 열 수 없습니다 → <b>PC 화면에 뜬 QR코드를 휴대폰 카메라로 찍으세요.</b></p>` : "";
+  el.innerHTML = `<h3>📥 PC에서 보낸 청구서 <small>${list.length}건</small></h3>` + lockMsg + list.map(x => { const m = x.meta, c = m.claim;
     return `<div class="ib-row"><div class="ib-t"><b>${esc(c.data.name)}</b> · ${esc(c.insName)} · ${m.pages}장<small>받는 팩스 ${esc(m.to)} · ${esc(m.sentAt.slice(5, 16))} 보냄</small></div>
       <button class="btn primary" data-ib="${esc(x.tag)}">📠 모바일팩스로 보내기</button><button type="button" class="link danger" data-ibdel="${esc(x.tag)}">삭제</button></div>`; }).join("");
   $$("#inbox [data-ib]").forEach(b => b.onclick = () => ibSend(HO.items.find(x => x.tag === b.dataset.ib)));
