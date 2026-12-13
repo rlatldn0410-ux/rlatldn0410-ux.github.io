@@ -6462,6 +6462,813 @@
      "align": "center"
     }
    ]
+  },
+  "NH농협손해보험": {
+   "file": "forms/nhfire_claim_V20.pdf",
+   "usePages": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "title": "보험금 청구서 + [필수] 보험금 청구를 위한 상세 동의서 (V20, 2026.03)",
+   "source": "nhfire.co.kr 고객서비스 > 서류양식안내",
+   "fields": [
+    {
+     "key": "pName",
+     "page": 0,
+     "x": 0.255,
+     "y": 0.1765,
+     "size": 13,
+     "w": 0.2
+    },
+    {
+     "key": "cRrn",
+     "page": 0,
+     "x": 0,
+     "y": 0.1765,
+     "size": 14,
+     "cells": [
+      0.6017,
+      0.6274,
+      0.6536,
+      0.6803,
+      0.7064,
+      0.7331,
+      0.7724,
+      0.7986,
+      0.8243,
+      0.851,
+      0.8776,
+      0.9038,
+      0.929
+     ]
+    },
+    {
+     "key": "name",
+     "page": 0,
+     "x": 0.255,
+     "y": 0.2073,
+     "size": 13,
+     "w": 0.2
+    },
+    {
+     "key": "rrn",
+     "page": 0,
+     "x": 0,
+     "y": 0.2073,
+     "size": 14,
+     "cells": [
+      0.6017,
+      0.6274,
+      0.6536,
+      0.6803,
+      0.7064,
+      0.7331,
+      0.7724,
+      0.7986,
+      0.8243,
+      0.851,
+      0.8776,
+      0.9038,
+      0.929
+     ]
+    },
+    {
+     "key": "job",
+     "page": 0,
+     "x": 0.255,
+     "y": 0.2385,
+     "size": 13,
+     "w": 0.6
+    },
+    {
+     "key": "bName",
+     "page": 0,
+     "x": 0.255,
+     "y": 0.3307,
+     "size": 13,
+     "w": 0.2
+    },
+    {
+     "key": "bPhone",
+     "page": 0,
+     "x": 0,
+     "y": 0.3327,
+     "size": 14,
+     "cells": [
+      0.6002,
+      0.6264,
+      0.6526,
+      0.6999,
+      0.7261,
+      0.7523,
+      0.779,
+      0.8263,
+      0.8525,
+      0.8781,
+      0.9048
+     ]
+    },
+    {
+     "key": "chk_disease",
+     "page": 0,
+     "x": 0.2085,
+     "y": 0.5199,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_injury",
+     "page": 0,
+     "x": 0.321,
+     "y": 0.5199,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "accY",
+     "page": 0,
+     "x": 0,
+     "y": 0.5529,
+     "size": 14,
+     "cells": [
+      0.2064,
+      0.2356,
+      0.2644,
+      0.2931
+     ]
+    },
+    {
+     "key": "accM",
+     "page": 0,
+     "x": 0,
+     "y": 0.5529,
+     "size": 14,
+     "cells": [
+      0.3499,
+      0.3792
+     ]
+    },
+    {
+     "key": "accD",
+     "page": 0,
+     "x": 0,
+     "y": 0.5529,
+     "size": 14,
+     "cells": [
+      0.4345,
+      0.4637
+     ]
+    },
+    {
+     "key": "accDesc",
+     "page": 0,
+     "x": 0.17,
+     "y": 0.5838,
+     "size": 12,
+     "w": 0.32,
+     "lines": 1
+    },
+    {
+     "key": "diag",
+     "page": 0,
+     "x": 0.17,
+     "y": 0.617,
+     "size": 13,
+     "w": 0.32
+    },
+    {
+     "key": "hosp",
+     "page": 0,
+     "x": 0.618,
+     "y": 0.6168,
+     "size": 11,
+     "w": 0.1
+    },
+    {
+     "key": "bank",
+     "page": 0,
+     "x": 0.168,
+     "y": 0.7049,
+     "size": 12,
+     "w": 0.09
+    },
+    {
+     "key": "holder",
+     "page": 0,
+     "x": 0.355,
+     "y": 0.7049,
+     "size": 12,
+     "w": 0.09
+    },
+    {
+     "key": "bRrn",
+     "page": 0,
+     "x": 0.592,
+     "y": 0.7049,
+     "size": 12,
+     "w": 0.155
+    },
+    {
+     "key": "bRel",
+     "page": 0,
+     "x": 0.885,
+     "y": 0.7049,
+     "size": 12,
+     "w": 0.06
+    },
+    {
+     "key": "acct",
+     "page": 0,
+     "x": 0,
+     "y": 0.7302,
+     "size": 14,
+     "cells": [
+      0.2054,
+      0.2351,
+      0.2654,
+      0.2946,
+      0.3248,
+      0.3545,
+      0.3832,
+      0.4129,
+      0.4431,
+      0.4723,
+      0.5025,
+      0.5322,
+      0.5614,
+      0.5906,
+      0.6203,
+      0.6506,
+      0.6798
+     ]
+    },
+    {
+     "key": "todayY",
+     "page": 0,
+     "x": 0.19,
+     "y": 0.8432,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "todayM",
+     "page": 0,
+     "x": 0.265,
+     "y": 0.8432,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "todayD",
+     "page": 0,
+     "x": 0.318,
+     "y": 0.8432,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "bRel",
+     "page": 0,
+     "x": 0.556,
+     "y": 0.8432,
+     "size": 12,
+     "w": 0.17,
+     "clr": [
+      0.545,
+      0.835,
+      0.735,
+      0.852
+     ]
+    },
+    {
+     "key": "bName",
+     "page": 0,
+     "x": 0.782,
+     "y": 0.8432,
+     "size": 12,
+     "w": 0.07,
+     "clr": [
+      0.775,
+      0.835,
+      0.85,
+      0.852
+     ]
+    },
+    {
+     "key": "sign",
+     "page": 0,
+     "x": 0.885,
+     "y": 0.8432,
+     "size": 10,
+     "clr": [
+      0.88,
+      0.835,
+      0.935,
+      0.852
+     ]
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.849,
+     "y": 0.5888,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.849,
+     "y": 0.7146,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.849,
+     "y": 0.8668,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 2,
+     "x": 0.832,
+     "y": 0.6193,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 2,
+     "x": 0.832,
+     "y": 0.7356,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 2,
+     "x": 0.832,
+     "y": 0.8638,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 3,
+     "x": 0.858,
+     "y": 0.705,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 3,
+     "x": 0.859,
+     "y": 0.8679,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.855,
+     "y": 0.7461,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "bName",
+     "page": 4,
+     "x": 0.3,
+     "y": 0.8125,
+     "size": 13,
+     "w": 0.3
+    },
+    {
+     "key": "sign",
+     "page": 4,
+     "x": 0.33,
+     "y": 0.847,
+     "size": 13
+    },
+    {
+     "key": "todayY",
+     "page": 4,
+     "x": 0.365,
+     "y": 0.9099,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "todayM",
+     "page": 4,
+     "x": 0.462,
+     "y": 0.9099,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "todayD",
+     "page": 4,
+     "x": 0.552,
+     "y": 0.9099,
+     "size": 13,
+     "align": "center"
+    }
+   ]
+  },
+  "예별손해보험": {
+   "images": [
+    "forms/sg_yebyeol_p1.jpg",
+    "forms/sg_yebyeol_p2.jpg",
+    "forms/sg_yebyeol_p3.jpg",
+    "forms/sg_yebyeol_p4.jpg",
+    "forms/sg_yebyeol_p5.jpg"
+   ],
+   "title": "보험금 청구서(인보험) + 개인(신용)정보 처리 동의서 (2026.10)",
+   "source": "설계사.com 보험금 청구서 (예별손보 양식)",
+   "fields": [
+    {
+     "key": "name",
+     "page": 0,
+     "x": 0.24,
+     "y": 0.113,
+     "size": 13,
+     "w": 0.12
+    },
+    {
+     "key": "rrn",
+     "page": 0,
+     "x": 0.604,
+     "y": 0.113,
+     "size": 13,
+     "align": "center",
+     "clr": [
+      0.45,
+      0.104,
+      0.76,
+      0.122
+     ]
+    },
+    {
+     "key": "phone",
+     "page": 0,
+     "x": 0.397,
+     "y": 0.1372,
+     "size": 13,
+     "align": "center",
+     "clr": [
+      0.24,
+      0.128,
+      0.6,
+      0.146
+     ]
+    },
+    {
+     "key": "job",
+     "page": 0,
+     "x": 0.7,
+     "y": 0.1372,
+     "size": 12,
+     "w": 0.22
+    },
+    {
+     "key": "addr",
+     "page": 0,
+     "x": 0.24,
+     "y": 0.1605,
+     "size": 12,
+     "w": 0.68,
+     "lines": 1
+    },
+    {
+     "key": "pName",
+     "page": 0,
+     "x": 0.24,
+     "y": 0.2027,
+     "size": 13,
+     "w": 0.12
+    },
+    {
+     "key": "cRrn",
+     "page": 0,
+     "x": 0.604,
+     "y": 0.2027,
+     "size": 13,
+     "align": "center",
+     "clr": [
+      0.45,
+      0.194,
+      0.76,
+      0.212
+     ]
+    },
+    {
+     "key": "chk_notify_insured",
+     "page": 0,
+     "x": 0.2475,
+     "y": 0.2277,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "bPhone",
+     "page": 0,
+     "x": 0.24,
+     "y": 0.2497,
+     "size": 13,
+     "w": 0.25
+    },
+    {
+     "key": "email",
+     "page": 0,
+     "x": 0.775,
+     "y": 0.2497,
+     "size": 11,
+     "w": 0.16
+    },
+    {
+     "key": "chk_disease",
+     "page": 0,
+     "x": 0.117,
+     "y": 0.3698,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_injury",
+     "page": 0,
+     "x": 0.5075,
+     "y": 0.3698,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_silson",
+     "page": 0,
+     "x": 0.158,
+     "y": 0.3882,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_death",
+     "page": 0,
+     "x": 0.526,
+     "y": 0.3882,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_surg",
+     "page": 0,
+     "x": 0.158,
+     "y": 0.4067,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_disab",
+     "page": 0,
+     "x": 0.526,
+     "y": 0.4067,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_diag",
+     "page": 0,
+     "x": 0.158,
+     "y": 0.4257,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "accY",
+     "page": 0,
+     "x": 0.288,
+     "y": 0.4492,
+     "size": 13,
+     "align": "right"
+    },
+    {
+     "key": "accM",
+     "page": 0,
+     "x": 0.335,
+     "y": 0.4492,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "accD",
+     "page": 0,
+     "x": 0.396,
+     "y": 0.4492,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "accDesc",
+     "page": 0,
+     "x": 0.23,
+     "y": 0.4985,
+     "size": 12,
+     "w": 0.68,
+     "lines": 1
+    },
+    {
+     "key": "bank",
+     "page": 0,
+     "x": 0.16,
+     "y": 0.7521,
+     "size": 13,
+     "w": 0.17
+    },
+    {
+     "key": "acct",
+     "page": 0,
+     "x": 0.445,
+     "y": 0.7521,
+     "size": 13,
+     "w": 0.27
+    },
+    {
+     "key": "holder",
+     "page": 0,
+     "x": 0.795,
+     "y": 0.7521,
+     "size": 13,
+     "w": 0.13
+    },
+    {
+     "key": "todayYY",
+     "page": 0,
+     "x": 0.248,
+     "y": 0.871,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "todayM",
+     "page": 0,
+     "x": 0.305,
+     "y": 0.871,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "todayD",
+     "page": 0,
+     "x": 0.367,
+     "y": 0.871,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "bName",
+     "page": 0,
+     "x": 0.7,
+     "y": 0.8775,
+     "size": 13,
+     "w": 0.12,
+     "clr": [
+      0.61,
+      0.866,
+      0.84,
+      0.889
+     ]
+    },
+    {
+     "key": "sign",
+     "page": 0,
+     "x": 0.85,
+     "y": 0.8775,
+     "size": 10,
+     "clr": [
+      0.85,
+      0.866,
+      0.935,
+      0.889
+     ]
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.849,
+     "y": 0.5755,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.849,
+     "y": 0.6873,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.849,
+     "y": 0.8317,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 3,
+     "x": 0.849,
+     "y": 0.4108,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 3,
+     "x": 0.849,
+     "y": 0.6159,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 3,
+     "x": 0.849,
+     "y": 0.7259,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.849,
+     "y": 0.3662,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.849,
+     "y": 0.4596,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.849,
+     "y": 0.5862,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "bName",
+     "page": 4,
+     "x": 0.665,
+     "y": 0.8609,
+     "size": 13,
+     "w": 0.15
+    },
+    {
+     "key": "sign",
+     "page": 4,
+     "x": 0.835,
+     "y": 0.8609,
+     "size": 10
+    },
+    {
+     "key": "todayY",
+     "page": 4,
+     "x": 0.31,
+     "y": 0.8966,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "todayM",
+     "page": 4,
+     "x": 0.4,
+     "y": 0.8966,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "todayD",
+     "page": 4,
+     "x": 0.485,
+     "y": 0.8966,
+     "size": 13,
+     "align": "center"
+    }
+   ]
   }
  }
 }
