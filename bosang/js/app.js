@@ -14,11 +14,13 @@ async function load() {
   S.staff = (await DB.get("kv", "staff"))?.list || [{ id: uid(), name: "000", phone: "", fax: "", ok: true }];
   const ov = (await DB.get("kv", "insurers"))?.map || {};
   // 직원이 저장한 값이 우선. 단, 비워 둔 칸은 새로 등록된 공식 번호로 채움
-  S.insurers = INSURERS.map(i => { const o = { ...i }; for (const [k, v] of Object.entries(ov[i.id] || {})) if (v !== "" && v != null) o[k] = v; return o; });
+  S.insurers = INSURERS.map(i => { const o = { ...i }; for (const [k, v] of Object.entries(ov[i.id] || {})) if (v !== "" && v != null && !(STALE_NUM[i.id] || []).includes(v)) o[k] = v; return o; });
   S.forms = new Set((await DB.all("forms")).filter(f => f.pages?.length && !f.id.startsWith("builtin:")).map(f => f.id));
   try { S.builtin = (await (await fetch("forms/forms.json", { cache: "no-cache" })).json()).forms || {}; } catch { S.builtin = {}; }
   S.customers = await DB.all("customers"); S.claims = await DB.all("claims");
 }
+// 예전 기본값이 브라우저에 그대로 저장된 경우(직원이 바꾼 값이 아님) 새 공식 번호로 갱신
+const STALE_NUM = { "삼성화재": ["0505-161-1166"], "메리츠화재": ["0505-021-3500"], "KB라이프생명": ["02-6220-9912"], "신한EZ손해보험": ["1544-9686"] };
 const saveCfg = () => DB.put("kv", S.cfg);
 const saveStaff = () => DB.put("kv", { id: "staff", list: S.staff });
 const saveIns = () => DB.put("kv", { id: "insurers", map: Object.fromEntries(S.insurers.map(i => [i.id, { fax: i.fax, mms: i.mms, call: i.call, callClaim: i.callClaim, group: i.group }])) });
