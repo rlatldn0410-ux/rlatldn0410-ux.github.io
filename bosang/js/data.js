@@ -55,7 +55,7 @@ const KNOWN = {
 // 보험사 로고: 각 보험사 공식 홈페이지에서 받은 로고 파일(logos/). 없는 곳은 글자 배지로 표시
 const LOGO = {
   "삼성화재": "samsungfire.png", "현대해상": "hi.png", "AIG손해보험": "aig.png", "라이나손해보험": "linains.png",
-  "신한라이프": "shinhanlife.png", "AXA손해보험": "axa.png", "한화손해보험": "hanwhagen.png", "NH농협생명": "nhlife.png", "메리츠화재": "meritz.gif", "하나생명": "hanalife.gif", "NH농협손해보험": "nhfire.png", "DB손해보험": "db.png", "KB손해보험": "kb.png", "KB라이프생명": "kb.png", "교보생명": "kyobo.png", "롯데손해보험": "lotte.jpg", "메트라이프생명": "metlife.jpg", "미래에셋생명": "mirae.jpg", "수협공제": "suhyup.png", "신협공제": "shinhyup.png", "흥국화재": "heungkukfire.png", "AIA생명": "aia.svg", "BNP파리바카디프생명": "cardif.png", "라이나생명": "lina.png"
+  "신한라이프": "shinhanlife.png", "AXA손해보험": "axa.png", "한화손해보험": "hanwhagen.png", "NH농협생명": "nhlife.png", "메리츠화재": "meritz.gif", "하나생명": "hanalife.gif", "NH농협손해보험": "nhfire.png", "DB손해보험": "db.png", "KB손해보험": "kb.png", "KB라이프생명": "kb.png", "교보생명": "kyobo.png", "롯데손해보험": "lotte.jpg", "메트라이프생명": "metlife.jpg", "미래에셋생명": "mirae.jpg", "수협공제": "suhyup.png", "신협공제": "shinhyup.png", "흥국화재": "heungkukfire.png", "AIA생명": "aia.svg", "BNP파리바카디프생명": "cardif.png", "라이나생명": "lina.png", "삼성생명": "samsunglife.png", "동양생명": "tongyang.png", "KDB생명": "kdblife.gif", "한화생명": "hanwhalife.png"
 };
 
 const INSURERS = (() => {
