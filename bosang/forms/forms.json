@@ -16113,6 +16113,601 @@
      "w": 0.12
     }
    ]
+  },
+  "푸본현대생명": {
+   "file": "forms/fubon_claim.pdf",
+   "usePages": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "title": "사고보험금 청구서 + [필수] 보험금 청구를 위한 상세 동의서 (CPO 심의필 2026-013)",
+   "source": "fubonhyundai.com 보험금청구안내 > 사고보험금청구서 (회사양식)",
+   "fields": [
+    {
+     "key": "name",
+     "page": 0,
+     "x": 0.172,
+     "y": 0.169,
+     "size": 13,
+     "w": 0.17
+    },
+    {
+     "key": "rrn",
+     "page": 0,
+     "x": 0.472,
+     "y": 0.169,
+     "size": 13,
+     "w": 0.17
+    },
+    {
+     "key": "phone",
+     "page": 0,
+     "x": 0.775,
+     "y": 0.1875,
+     "size": 13,
+     "w": 0.17
+    },
+    {
+     "key": "job",
+     "page": 0,
+     "x": 0.472,
+     "y": 0.1875,
+     "size": 12,
+     "w": 0.17
+    },
+    {
+     "key": "bName",
+     "page": 0,
+     "x": 0.172,
+     "y": 0.229,
+     "size": 13,
+     "w": 0.17
+    },
+    {
+     "key": "bRrn",
+     "page": 0,
+     "x": 0.472,
+     "y": 0.229,
+     "size": 13,
+     "w": 0.17
+    },
+    {
+     "key": "bPhone",
+     "page": 0,
+     "x": 0.172,
+     "y": 0.248,
+     "size": 13,
+     "w": 0.17
+    },
+    {
+     "key": "bJob",
+     "page": 0,
+     "x": 0.472,
+     "y": 0.248,
+     "size": 12,
+     "w": 0.17
+    },
+    {
+     "key": "bSameV",
+     "page": 0,
+     "x": 0.179,
+     "y": 0.2668,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_brel_spouse",
+     "page": 0,
+     "x": 0.248,
+     "y": 0.2668,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_brel_parent",
+     "page": 0,
+     "x": 0.33,
+     "y": 0.2668,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_brel_child",
+     "page": 0,
+     "x": 0.399,
+     "y": 0.2668,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_brel_sibling",
+     "page": 0,
+     "x": 0.468,
+     "y": 0.2668,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_brel_etc",
+     "page": 0,
+     "x": 0.568,
+     "y": 0.2668,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "brelEtc",
+     "page": 0,
+     "x": 0.61,
+     "y": 0.2668,
+     "size": 11,
+     "w": 0.15
+    },
+    {
+     "key": "bAddr",
+     "page": 0,
+     "x": 0.172,
+     "y": 0.286,
+     "size": 12,
+     "w": 0.78
+    },
+    {
+     "key": "bank",
+     "page": 0,
+     "x": 0.222,
+     "y": 0.304,
+     "size": 12,
+     "w": 0.12
+    },
+    {
+     "key": "acct",
+     "page": 0,
+     "x": 0.42,
+     "y": 0.304,
+     "size": 12,
+     "w": 0.22
+    },
+    {
+     "key": "holder",
+     "page": 0,
+     "x": 0.705,
+     "y": 0.304,
+     "size": 12,
+     "w": 0.2
+    },
+    {
+     "key": "chk_all",
+     "page": 0,
+     "x": 0.179,
+     "y": 0.3999,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_disease",
+     "page": 0,
+     "x": 0.179,
+     "y": 0.433,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_injury",
+     "page": 0,
+     "x": 0.248,
+     "y": 0.433,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_traffic",
+     "page": 0,
+     "x": 0.343,
+     "y": 0.433,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_death",
+     "page": 0,
+     "x": 0.179,
+     "y": 0.4664,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_disab",
+     "page": 0,
+     "x": 0.343,
+     "y": 0.4664,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_diag",
+     "page": 0,
+     "x": 0.4,
+     "y": 0.4664,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_hosp",
+     "page": 0,
+     "x": 0.456,
+     "y": 0.4664,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_out",
+     "page": 0,
+     "x": 0.513,
+     "y": 0.4664,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_surg",
+     "page": 0,
+     "x": 0.569,
+     "y": 0.4664,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_silson",
+     "page": 0,
+     "x": 0.682,
+     "y": 0.4664,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "chk_i_etc",
+     "page": 0,
+     "x": 0.833,
+     "y": 0.4664,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "accY",
+     "page": 0,
+     "x": 0.294,
+     "y": 0.5067,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "accM",
+     "page": 0,
+     "x": 0.362,
+     "y": 0.5067,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "accD",
+     "page": 0,
+     "x": 0.422,
+     "y": 0.5067,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "hosp",
+     "page": 0,
+     "x": 0.665,
+     "y": 0.5067,
+     "size": 12,
+     "w": 0.27
+    },
+    {
+     "key": "accDesc",
+     "page": 0,
+     "x": 0.22,
+     "y": 0.525,
+     "size": 12,
+     "w": 0.72
+    },
+    {
+     "key": "diag",
+     "page": 0,
+     "x": 0.21,
+     "y": 0.561,
+     "size": 12,
+     "w": 0.6
+    },
+    {
+     "key": "todayY",
+     "page": 0,
+     "x": 0.225,
+     "y": 0.7396,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "todayM",
+     "page": 0,
+     "x": 0.315,
+     "y": 0.7396,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "todayD",
+     "page": 0,
+     "x": 0.428,
+     "y": 0.7396,
+     "size": 14,
+     "align": "center"
+    },
+    {
+     "key": "name",
+     "page": 0,
+     "x": 0.765,
+     "y": 0.7396,
+     "size": 13,
+     "align": "center",
+     "w": 0.2
+    },
+    {
+     "key": "sign",
+     "page": 0,
+     "x": 0.925,
+     "y": 0.7396,
+     "size": 13,
+     "clr": [
+      0.898,
+      0.73,
+      0.955,
+      0.75
+     ]
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.89,
+     "y": 0.5189,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.89,
+     "y": 0.5443,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.89,
+     "y": 0.6377,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.89,
+     "y": 0.6631,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.89,
+     "y": 0.7734,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.89,
+     "y": 0.7987,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 2,
+     "x": 0.89,
+     "y": 0.6319,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 2,
+     "x": 0.89,
+     "y": 0.6505,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 2,
+     "x": 0.89,
+     "y": 0.7372,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 2,
+     "x": 0.89,
+     "y": 0.7558,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 2,
+     "x": 0.89,
+     "y": 0.8594,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 2,
+     "x": 0.89,
+     "y": 0.878,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 3,
+     "x": 0.89,
+     "y": 0.6354,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 3,
+     "x": 0.89,
+     "y": 0.6608,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 3,
+     "x": 0.89,
+     "y": 0.7426,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 3,
+     "x": 0.89,
+     "y": 0.7679,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.89,
+     "y": 0.3425,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.89,
+     "y": 0.3611,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.89,
+     "y": 0.4136,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.89,
+     "y": 0.4322,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.89,
+     "y": 0.5216,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.89,
+     "y": 0.5402,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "chk_sms",
+     "page": 4,
+     "x": 0.89,
+     "y": 0.6293,
+     "size": 16,
+     "align": "center"
+    },
+    {
+     "key": "todayY",
+     "page": 4,
+     "x": 0.25,
+     "y": 0.7813,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "todayM",
+     "page": 4,
+     "x": 0.345,
+     "y": 0.7813,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "todayD",
+     "page": 4,
+     "x": 0.44,
+     "y": 0.7813,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "name",
+     "page": 4,
+     "x": 0.72,
+     "y": 0.7835,
+     "size": 13,
+     "align": "center",
+     "w": 0.15
+    },
+    {
+     "key": "sign",
+     "page": 4,
+     "x": 0.923,
+     "y": 0.7835,
+     "size": 13,
+     "clr": [
+      0.895,
+      0.772,
+      0.955,
+      0.795
+     ]
+    },
+    {
+     "key": "bName",
+     "page": 4,
+     "x": 0.72,
+     "y": 0.8127,
+     "size": 13,
+     "align": "center",
+     "w": 0.15
+    }
+   ]
   }
  }
 }
