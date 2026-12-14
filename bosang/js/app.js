@@ -20,7 +20,7 @@ async function load() {
   S.customers = await DB.all("customers"); S.claims = await DB.all("claims");
 }
 // 예전 기본값이 브라우저에 그대로 저장된 경우(직원이 바꾼 값이 아님) 새 공식 번호로 갱신
-const STALE_NUM = { "삼성화재": ["0505-161-1166"], "메리츠화재": ["0505-021-3500"], "KB라이프생명": ["02-6220-9912"], "신한EZ손해보험": ["1544-9686"] };
+const STALE_NUM = { "삼성화재": ["0505-161-1166"], "메리츠화재": ["0505-021-3500"], "KB라이프생명": ["02-6220-9912"], "신한EZ손해보험": ["1544-9686"], "하나생명": ["02-3709-8628"] };
 const saveCfg = () => DB.put("kv", S.cfg);
 const saveStaff = () => DB.put("kv", { id: "staff", list: S.staff });
 const saveIns = () => DB.put("kv", { id: "insurers", map: Object.fromEntries(S.insurers.map(i => [i.id, { fax: i.fax, mms: i.mms, call: i.call, callClaim: i.callClaim, group: i.group }])) });
@@ -357,12 +357,28 @@ $$("[data-copy]").forEach(b => b.onclick = e => { e.preventDefault(); copy($("#"
 // 모바일팩스(SK브로드밴드) 연동: [모바일팩스로 보내기] → 보험사 팩스번호 복사 + 청구서 PDF를 휴대폰 공유 목록으로 넘김
 // → [모바일팩스] 선택 → 앱에 청구서가 첨부된 채로 열림 → 앱에서 [보내기] → 돌아와 [전송 완료]
 // 받는 번호·내 모바일팩스 번호 확인 (빠졌으면 그 칸으로 이동)
+// 가상팩스 발급이 필요한 보험사는 전송 전에 한 번 더 확인
+function confirmVirtualFax(to) {
+  const v = VFAX[S.ins.id]; if (!v) return Promise.resolve(true);
+  $("#vfIns").textContent = S.ins.name; $("#vfTel").textContent = v.call; $("#vfCall").href = "tel:" + v.call.replace(/\D/g, "");
+  $("#vfHow").textContent = v.how + (v.ars ? ` (ARS: ${v.ars})` : "");
+  $("#vfTo").textContent = to;
+  $("#vfExtra").textContent = [v.limit && `팩스 접수 한도: ${v.limit}`, v.valid && `번호 유효: ${v.valid}`, "※ 가상팩스번호는 보통 발급받은 당일·1회만 유효하니, 서류를 보내기 직전에 발급받으세요."].filter(Boolean).join(" · ");
+  const chk = $("#vfOkChk"), go = $("#vfGo"), dlg = $("#vfDlg"); chk.checked = false; go.disabled = true;
+  chk.onchange = () => go.disabled = !chk.checked;
+  return new Promise(res => {
+    const done = ok => { dlg.close(); res(ok); };
+    go.onclick = () => done(true); $("#vfCancel").onclick = () => done(false); dlg.oncancel = () => res(false);
+    dlg.showModal();
+  });
+}
 async function faxReady() {
   const to = $("#faxTo").value.trim(), from = $("#myFax").value.trim();
   const need = (el, msg) => { el.classList.add("miss"); el.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => el.focus(), 350); toast(msg); };
   if (!from) return need($("#myFax"), "내 모바일팩스 번호(발신팩스)를 먼저 입력하세요 — 한 번만 입력하면 기억합니다");
-  if (!to) return need($("#faxTo"), `${S.ins.name} 수신팩스번호를 먼저 입력하세요`);
+  if (!to) return need($("#faxTo"), VFAX[S.ins.id] ? `${S.ins.name}은(는) 가상팩스번호를 발급받아(☎ ${VFAX[S.ins.id].call}) 받는 팩스에 입력하세요` : `${S.ins.name} 수신팩스번호를 먼저 입력하세요`);
   await (S.myFaxP || saveMyFax()); S.myFaxP = null; refreshCover();
+  if (!(await confirmVirtualFax(to))) return;
   return { to, from };
 }
 // 휴대폰: 모바일팩스로 공유 / PC: 내 휴대폰으로 보내기(청구서 전달함, handoff.js)

@@ -288,6 +288,18 @@
   <div class="ho-qr" id="hoQr" hidden></div>
   <div class="btns end"><button class="btn ghost" id="hoClose">닫기</button><button class="btn ghost" id="hoSetup" hidden>설정 문장 복사 · Supabase 열기</button><button class="btn primary" id="hoRetry" hidden>다시 보내기</button><button class="btn primary" id="hoGo" hidden>청구내역 보기</button></div>
 </dialog>
+<dialog id="vfDlg" class="dlg vf-dlg">
+  <h3>📞 가상팩스번호 발급 확인</h3>
+  <p class="vf-ins"><b id="vfIns"></b>은(는) 고정 팩스번호가 없어 <b>보험사에서 가상팩스번호를 먼저 발급</b>받아야 청구서가 접수됩니다.</p>
+  <ol class="vf-steps">
+    <li>아래 번호로 전화해 가상팩스번호를 발급받으세요. <a class="btn ghost vf-call" id="vfCall" href="#">📞 <span id="vfTel"></span> 전화걸기</a></li>
+    <li id="vfHow"></li>
+    <li>받은 번호를 이 화면의 <b>[받는 팩스]</b> 칸에 입력하세요. 현재 입력된 번호: <b id="vfTo"></b></li>
+  </ol>
+  <p class="tip" id="vfExtra"></p>
+  <label class="vf-chk"><input type="checkbox" id="vfOkChk"> 보험사에서 가상팩스번호를 발급받아 [받는 팩스]에 입력했습니다</label>
+  <div class="btns end"><button class="btn ghost" id="vfCancel">아직 안 받았어요</button><button class="btn primary" id="vfGo" disabled>확인했습니다 · 청구 진행</button></div>
+</dialog>
 <dialog id="mfDlg" class="dlg mf-dlg">
   <h3>📠 모바일팩스로 보내기</h3>
   <p class="mf-st" id="mfSt"></p>

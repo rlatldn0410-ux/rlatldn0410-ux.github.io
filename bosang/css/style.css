@@ -252,3 +252,8 @@ body:not(.admin) .admin-only{display:none!important}
 
 .ho-qr{display:flex;justify-content:center;margin:4px 0 12px}.ho-qr svg{display:block;width:260px;height:260px}
 .inbox .mf-st{margin:8px 0}
+
+.vf-dlg{max-width:540px}.vf-ins{margin:6px 0 10px;line-height:1.55}.vf-steps{margin:0 0 10px;padding-left:20px;line-height:1.7}
+.vf-steps li{margin-bottom:6px}.vf-call{display:inline-block;margin-left:6px;padding:4px 10px;font-size:13px;text-decoration:none}
+.vf-chk{display:flex;gap:8px;align-items:flex-start;margin:12px 0 8px;font-weight:600;line-height:1.45}.vf-chk input{margin-top:3px}
+.vf-dlg .btns.end>*{flex:1}.vf-dlg #vfGo:disabled{opacity:.45}
