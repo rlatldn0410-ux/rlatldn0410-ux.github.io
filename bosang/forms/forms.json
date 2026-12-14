@@ -7664,14 +7664,17 @@
    ]
   },
   "AIG손해보험": {
-   "images": [
-    "forms/sg_aig_p1.jpg",
-    "forms/sg_aig_p2.jpg",
-    "forms/sg_aig_p3.jpg",
-    "forms/sg_aig_p4.jpg"
+   "file": "forms/aig_claim.pdf",
+   "usePages": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
    ],
-   "title": "보험금 신청서 + 보험금 청구를 위한 필수 동의서",
-   "source": "설계사.com 보험금 청구서 (AIG손보 양식)",
+   "title": "보험금 신청서 + [필수] 보험금 청구를 위한 상세 동의서 + 국외 제3자 제공 동의서",
+   "source": "aig.co.kr 보상서비스 > 보험금청구 서류 (5002.PDF, 회사양식)",
    "fields": [
     {
      "key": "name",
@@ -7976,32 +7979,120 @@
      "size": 12
     },
     {
-     "key": "todayY",
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.868,
+     "y": 0.585,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.868,
+     "y": 0.711,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 1,
+     "x": 0.868,
+     "y": 0.882,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
      "page": 3,
+     "x": 0.868,
+     "y": 0.138,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 3,
+     "x": 0.868,
+     "y": 0.273,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 3,
+     "x": 0.868,
+     "y": 0.455,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.868,
+     "y": 0.138,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.868,
+     "y": 0.243,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 4,
+     "x": 0.868,
+     "y": 0.379,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 5,
+     "x": 0.868,
+     "y": 0.664,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "chk_agree",
+     "page": 5,
+     "x": 0.868,
+     "y": 0.786,
+     "size": 15,
+     "align": "center"
+    },
+    {
+     "key": "todayY",
+     "page": 4,
      "x": 0.46,
-     "y": 0.56,
+     "y": 0.5598,
      "size": 13,
      "align": "center"
     },
     {
      "key": "todayM",
-     "page": 3,
+     "page": 4,
      "x": 0.545,
-     "y": 0.56,
+     "y": 0.5598,
      "size": 13,
      "align": "center"
     },
     {
      "key": "todayD",
-     "page": 3,
+     "page": 4,
      "x": 0.615,
-     "y": 0.56,
+     "y": 0.5598,
      "size": 13,
      "align": "center"
     },
     {
      "key": "name",
-     "page": 3,
+     "page": 4,
      "x": 0.2,
      "y": 0.6118,
      "size": 13,
@@ -8009,14 +8100,14 @@
     },
     {
      "key": "sign",
-     "page": 3,
+     "page": 4,
      "x": 0.43,
      "y": 0.6118,
      "size": 13
     },
     {
      "key": "bName",
-     "page": 3,
+     "page": 4,
      "x": 0.2,
      "y": 0.6522,
      "size": 13,
@@ -8024,10 +8115,57 @@
     },
     {
      "key": "sign",
-     "page": 3,
+     "page": 4,
      "x": 0.43,
      "y": 0.6522,
      "size": 13
+    },
+    {
+     "key": "todayY",
+     "page": 5,
+     "x": 0.46,
+     "y": 0.847,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "todayM",
+     "page": 5,
+     "x": 0.545,
+     "y": 0.847,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "todayD",
+     "page": 5,
+     "x": 0.615,
+     "y": 0.847,
+     "size": 13,
+     "align": "center"
+    },
+    {
+     "key": "name",
+     "page": 5,
+     "x": 0.2,
+     "y": 0.887,
+     "size": 13,
+     "w": 0.15
+    },
+    {
+     "key": "sign",
+     "page": 5,
+     "x": 0.43,
+     "y": 0.887,
+     "size": 13
+    },
+    {
+     "key": "chk_agree",
+     "page": 0,
+     "x": 0.8555,
+     "y": 0.9235,
+     "size": 13,
+     "align": "center"
     }
    ]
   },
