@@ -55,7 +55,7 @@ const KNOWN = {
 // 보험사 로고: 각 보험사 공식 홈페이지에서 받은 로고 파일(logos/). 없는 곳은 글자 배지로 표시
 const LOGO = {
   "삼성화재": "samsungfire.png", "현대해상": "hi.png", "AIG손해보험": "aig.png", "라이나손해보험": "linains.png",
-  "신한라이프": "shinhanlife.png", "AIA생명": "aia.svg", "BNP파리바카디프생명": "cardif.png", "라이나생명": "lina.png"
+  "신한라이프": "shinhanlife.png", "AIA생명": "aia.svg", "BNP파리바카디프생명": "cardif.png", "라이나생명": "lina.png", "교보생명": "kyobo.png"
 };
 
 const INSURERS = (() => {
