@@ -161,8 +161,10 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const params = new URLSearchParams(location.search);
 const initialQuestion = params.get("q")?.trim().slice(0, 300) || "";
 const scope = params.get("category");
-const claims = scope === "claims";
-const legal = scope === "legal";
+// 누구나 보는 공개 화면: 판례·조정례만 보여 줍니다. 청구사례 공유·영업자료실은 직원 업무툴에서만 봅니다.
+if (scope === "claims") location.replace("cases.html");
+const claims = false;
+const legal = true;
 const category = claims ? "청구사례 공유" : legal ? "판례·조정례" : "전체 자료";
 const exampleQuestion = claims ? "실손" : "사망";
 const form = document.querySelector("#case-form");
@@ -406,108 +408,9 @@ async function deleteShared(record, button) {
   }
 }
 
-const claimForm = document.querySelector("#claim-draft");
-const claimLogin = document.querySelector("#claim-login");
-const claimError = document.querySelector("#claim-error");
-const claimSend = document.querySelector("#claim-send");
-const claimFiles = document.querySelector("#claim-files");
-
-function showClaimForm() {
-  const user = Staff.signedIn() ? Staff.me() : null;
-  claimForm.hidden = !user;
-  claimLogin.hidden = !!user;
-  if (user) document.querySelector("#claim-who").textContent = `${user.name || user.email || "직원"} 님으로 등록합니다.`;
-}
-
-document.querySelector("#claim-login-link").addEventListener("click", () => {
-  try { sessionStorage.setItem("bj_return", "cases.html?category=claims#claim-submit"); } catch {}
-});
-
-function checkFiles(list) {
-  if (list.length > MAX_FILES) return `첨부파일은 최대 ${MAX_FILES}개까지 올릴 수 있습니다.`;
-  for (const file of list) {
-    if (!/\.(pdf|txt)$/i.test(file.name)) return `${file.name}: PDF 또는 TXT 파일만 올릴 수 있습니다.`;
-    if (file.size > MAX_FILE_BYTES) return `${file.name}: 파일당 20MB 이하만 올릴 수 있습니다.`;
-  }
-  return "";
-}
-
-claimForm.addEventListener("submit", async event => {
-  event.preventDefault();
-  claimError.textContent = "";
-  const title = document.querySelector("#claim-title").value.trim();
-  const keywords = document.querySelector("#claim-keywords").value.trim();
-  const summary = document.querySelector("#claim-summary").value.trim();
-  const files = [...claimFiles.files];
-  if (!title || !summary) {
-    document.querySelector(title ? "#claim-summary" : "#claim-title").focus();
-    return;
-  }
-  const problem = checkFiles(files);
-  if (problem) {
-    claimError.textContent = problem;
-    claimFiles.focus();
-    return;
-  }
-  const user = Staff.me();
-  if (!user) return showClaimForm();
-  claimSend.disabled = true;
-  const uploaded = [];
-  try {
-    for (const [i, file] of files.entries()) {
-      claimSend.textContent = `파일 올리는 중 (${i + 1}/${files.length})`;
-      const ext = file.name.split(".").pop().toLowerCase();
-      const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      await Staff.call(`/storage/v1/object/${FILE_BUCKET}/${path}`, {
-        method: "POST",
-        headers: { "Content-Type": ext === "pdf" ? "application/pdf" : "text/plain; charset=utf-8", "x-upsert": "false" },
-        body: file
-      });
-      uploaded.push({ name: file.name, path });
-    }
-    claimSend.textContent = "등록하는 중…";
-    const rows = await Staff.call("/rest/v1/claim_cases?select=*", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-      body: JSON.stringify({ title, keywords, summary, files: uploaded })
-    });
-    claimForm.reset();
-    addShared(rows || []);
-    claimError.textContent = "";
-    status.textContent = "사례가 등록되었습니다.";
-    results.scrollIntoView({ block: "start", behavior: "smooth" });
-  } catch (error) {
-    if (uploaded.length) {
-      Staff.call(`/storage/v1/object/${FILE_BUCKET}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prefixes: uploaded.map(file => file.path) })
-      }).catch(() => {});
-    }
-    claimError.textContent = error.message === "login"
-      ? "로그인이 만료되었습니다. 직원 로그인을 다시 한 뒤 등록해 주세요."
-      : error.status === 401 || error.status === 403
-        ? "승인된 직원 계정만 등록할 수 있습니다. 지사 관리자에게 문의하세요."
-        : "등록하지 못했습니다. 잠시 후 다시 시도해 주세요.";
-    if (error.message === "login") showClaimForm();
-  } finally {
-    claimSend.disabled = false;
-    claimSend.textContent = "등록하기";
-  }
-});
-
 document.title = `약관본부 AI | ${category} 검색`;
 input.value = submitted;
-document.querySelector(claims ? "#case-claims" : legal ? "#case-legal" : "#case-all").setAttribute("aria-current", "page");
-document.querySelector("#case-filters").hidden = claims;
-document.querySelector("#claim-jump").hidden = !claims;
-document.querySelector("#claim-submit").hidden = !claims;
-document.querySelector("#case-submit").hidden = claims;
-input.placeholder = claims ? "예: 실손, 진단비" : "예: 사망, 시효, 사실혼";
+input.placeholder = "예: 사망, 시효, 실손, 고지의무";
 example.textContent = exampleQuestion;
 rebuildIndex();
 renderResults();
-showClaimForm();
-window.addEventListener("storage", showClaimForm);
-syncStatus.textContent = "공유 사례를 불러오는 중입니다…";
-loadSharedCases();
