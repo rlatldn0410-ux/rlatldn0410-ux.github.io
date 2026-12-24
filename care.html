@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="cheonan.css">
-<link rel="stylesheet" href="care.css?v=2">
+<link rel="stylesheet" href="care.css?v=3">
 </head>
 <body>
 
@@ -122,10 +122,25 @@
     </fieldset>
 
     <fieldset>
+      <legend>이체확인증</legend>
+      <p class="hint">간병료를 이체한 확인증을 올려 주세요. JPG·PDF, 모두 합쳐 10장까지 올릴 수 있습니다.</p>
+      <label class="cta file"><span>파일 선택</span><input type="file" id="files" multiple accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"></label>
+      <p class="err" id="files-e" role="status" hidden></p>
+      <ul id="fileList" class="files"></ul>
+    </fieldset>
+
+    <fieldset>
+      <legend>담당자</legend>
+      <p class="hint" id="staffHint">담당자를 선택하면 신청 내용이 담당자에게 전달됩니다.</p>
+      <div id="staff" class="staff" role="radiogroup" aria-label="담당자"></div>
+      <p class="err" id="staff-e" hidden></p>
+    </fieldset>
+
+    <fieldset>
       <legend>동의서</legend>
       <section class="consent" aria-labelledby="agUse-t">
         <h3 id="agUse-t">개인정보 수집·이용 동의 (필수)</h3>
-        <dl><div><dt>수집하는 곳</dt><dd>프라임에셋 약관본부 천안지사</dd></div><div><dt>간병인 항목</dt><dd>성명, 생년월일, 연락처, 재직기간, 환자와의 관계, 간병료</dd></div><div><dt>환자 항목</dt><dd>성명, 생년월일, 성별</dd></div><div><dt>목적</dt><dd>재직증명서·간병확인서·간병일지 작성, 보험금 청구 지원</dd></div><div><dt>보관 기간</dt><dd>신청일부터 3년(보험금청구권 소멸시효) 후 파기</dd></div><div><dt>거부할 권리</dt><dd>동의하지 않을 수 있습니다. 다만 서류 작성에 필요한 정보라, 동의하지 않으면 신청할 수 없습니다.</dd></div></dl>
+        <dl><div><dt>수집하는 곳</dt><dd>프라임에셋 약관본부 천안지사</dd></div><div><dt>간병인 항목</dt><dd>성명, 생년월일, 연락처, 재직기간, 환자와의 관계, 간병료, 이체확인증(예금주·계좌번호·이체 내역)</dd></div><div><dt>환자 항목</dt><dd>성명, 생년월일, 성별</dd></div><div><dt>목적</dt><dd>재직증명서·간병확인서·간병일지 작성, 담당자 연락, 보험금 청구 지원</dd></div><div><dt>보관 기간</dt><dd>신청일부터 3년(보험금청구권 소멸시효) 후 파기</dd></div><div><dt>거부할 권리</dt><dd>동의하지 않을 수 있습니다. 다만 서류 작성에 필요한 정보라, 동의하지 않으면 신청할 수 없습니다.</dd></div></dl>
         <label><input type="checkbox" id="agUse" name="agUse"><span>개인정보 수집·이용에 동의합니다.</span></label><p class="err" id="agUse-e" hidden></p>
       </section>
       <section class="consent" aria-labelledby="agHealth-t">
@@ -143,7 +158,7 @@
         <label><input type="checkbox" id="agPatient" name="agPatient"><span>환자 본인에게 위 내용을 알리고 동의를 받았습니다. 환자가 만 14세 미만이면 부모 등 법정대리인의 동의를 받았습니다.</span></label><p class="err" id="agPatient-e" hidden></p>
         <label><input type="checkbox" id="okFact" name="okFact"><span>입력한 내용은 실제 재직·간병 사실과 같습니다. 사실과 다른 서류로 보험금을 청구하면 보험사기방지 특별법에 따라 처벌받을 수 있음을 확인했습니다.</span></label><p class="err" id="okFact-e" hidden></p>
       </section>
-      <p class="hint">동의를 철회하거나 정보의 열람·정정·삭제를 원하시면 천안지사(010-5776-1106, insu.law.sw0410@gmail.com)로 연락해 주세요. 입력한 정보는 Supabase(회원·신청 정보 보관)와 Google(메일 발송·보관)의 시스템에서 처리되며, 해외 서버가 이용될 수 있습니다.</p>
+      <p class="hint">동의를 철회하거나 정보의 열람·정정·삭제를 원하시면 천안지사(010-5776-1106, insu.law.sw0410@gmail.com)로 연락해 주세요. 입력한 정보는 Supabase(회원·신청 정보 보관)와 Google(메일 발송·보관), 솔라피(담당자 문자 알림)의 시스템에서 처리되며, 해외 서버가 이용될 수 있습니다.</p>
     </fieldset>
 
     <button class="cta big go" id="go" type="submit">신청하기</button>
@@ -161,7 +176,7 @@
 
 <script src="site.js"></script>
 <script src="bosang/js/lib.js"></script>
-<script src="care-api.js?v=2"></script>
-<script src="care.js?v=2"></script>
+<script src="care-api.js?v=3"></script>
+<script src="care.js?v=3"></script>
 </body>
 </html>

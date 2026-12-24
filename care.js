@@ -51,7 +51,7 @@
         return view("wait");
       }
       $("#meName").textContent = me.name; $("#meInfo").textContent = `${me.birth} · ${me.phone}`;
-      view("member"); history();
+      view("member"); history(); staffList();
     } catch (e) {
       if (e.login) { view("auth"); return say("inMsg", "다시 로그인해 주세요."); }
       view("auth"); say("inMsg", e.msg);
@@ -63,6 +63,58 @@
     $("#hist").hidden = !rows.length;
     $("#histList").innerHTML = rows.map(r => `<li><span><b>${esc(r.ptName)}</b> ${esc(r.from)} ~ ${esc(r.to)}</span><em class="${esc(r.status)}">${LABEL[r.status]}</em>${r.reason ? `<p>${esc(r.reason)}</p>` : ""}</li>`).join("");
   }
+
+  async function staffList() {
+    try {
+      const rows = await api.rpc("care_staff"), old = form.elements.staff?.value;
+      $("#staff").innerHTML = rows.map(s => `<label><input type="radio" name="staff" value="${esc(s.id)}" ${s.id === old ? "checked" : ""}><span>${esc(s.name)}</span></label>`).join("");
+      if (!rows.length) fail("staff", "선택할 수 있는 담당자가 없습니다. 천안지사로 문의해 주세요.");
+    } catch { fail("staff", "담당자 목록을 불러오지 못했습니다. 새로고침해 주세요."); }
+  }
+
+  /* ---------- 이체확인증: 기기 안에서 장마다 JPEG로 바꿔 보냅니다 ---------- */
+  const MAX_PAGES = 10, MAX_CHARS = 8e6;
+  let files = []; // [{ name, pages: [dataURL] }]
+  const pageCount = () => files.reduce((n, f) => n + f.pages.length, 0);
+  function drawFiles() {
+    $("#fileList").innerHTML = files.map((f, i) => `<li><img src="${f.pages[0]}" alt=""><span>${esc(f.name)}<small>${f.pages.length}장</small></span><button type="button" class="link" data-rm="${i}" aria-label="${esc(f.name)} 삭제">삭제</button></li>`).join("");
+  }
+  const loadPdfJs = () => window.pdfjsLib ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement("script"); s.src = "bosang/vendor/pdf.min.js"; s.onload = res; s.onerror = rej; document.head.append(s); });
+  async function toPages(f) {
+    if (f.size > 20 * 1024 * 1024) throw { msg: "20MB보다 큰 파일입니다." };
+    const opt = { max: 1600, q: .8 };
+    if (!(f.type === "application/pdf" || /\.pdf$/i.test(f.name))) {
+      const u = URL.createObjectURL(f); try { return [await toJpeg(u, opt)]; } catch { throw { msg: "JPG 또는 PDF 파일을 올려 주세요." }; } finally { URL.revokeObjectURL(u); }
+    }
+    await loadPdfJs(); pdfjsLib.GlobalWorkerOptions.workerSrc = "bosang/vendor/pdf.worker.min.js";
+    let doc;
+    try { doc = await pdfjsLib.getDocument({ data: await f.arrayBuffer(), cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/", cMapPacked: true }).promise; }
+    catch (e) { throw { msg: e?.name === "PasswordException" ? "암호가 걸린 PDF입니다. 암호를 풀거나 화면을 캡처해 올려 주세요." : "PDF를 읽지 못했습니다." }; }
+    try {
+      if (doc.numPages + pageCount() > MAX_PAGES) throw { msg: `모두 합쳐 ${MAX_PAGES}장까지 올릴 수 있습니다.` };
+      const out = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 1600 / Math.max(v1.width, v1.height) }), c = document.createElement("canvas");
+        c.width = vp.width; c.height = vp.height; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+        await pg.render({ canvasContext: g, viewport: vp }).promise; out.push(c.toDataURL("image/jpeg", .8));
+      }
+      return out;
+    } finally { doc.destroy(); }
+  }
+  $("#files").addEventListener("change", async e => {
+    e.stopPropagation(); const el = e.target, list = [...el.files]; el.value = ""; el.disabled = true; $("#go").disabled = true;
+    const bad = [];
+    for (const f of list) {
+      try {
+        const pages = await toPages(f);
+        if (pageCount() + pages.length > MAX_PAGES) throw { msg: `모두 합쳐 ${MAX_PAGES}장까지 올릴 수 있습니다.` };
+        if ([...files, { pages }].reduce((n, x) => n + x.pages.join("").length, 0) > MAX_CHARS) throw { msg: "첨부 용량이 너무 큽니다." };
+        files.push({ name: f.name, pages });
+      } catch (err) { bad.push(`${f.name}: ${err.msg || "파일을 읽지 못했습니다."}`); }
+    }
+    el.disabled = false; $("#go").disabled = false; drawFiles(); fail("files", bad.join("\n"));
+  });
+  $("#fileList").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { files.splice(+b.dataset.rm, 1); drawFiles(); fail("files", ""); } });
 
   async function busy(btn, msgId, fn) {
     if (btn.disabled) return; btn.disabled = true; say(msgId, "");
@@ -155,12 +207,13 @@
     });
     need("log", !v.ds.length || v.worked.length, "간병한 날이 하루 이상 있어야 합니다.");
     need("okFact", form.elements.okFact.checked, "내용을 확인하고 체크해 주세요.");
+    need("staff", form.elements.staff?.value, "담당자를 선택해 주세요.");
     ["agUse", "agHealth", "agGive"].forEach(k => need(k, form.elements[k].checked, "동의해야 신청할 수 있습니다."));
     need("agPatient", form.elements.agPatient.checked, "환자의 동의를 받은 뒤 체크해 주세요.");
     $$(".err", form).forEach(e => fail(e.id.slice(0, -2), bad[e.id.slice(0, -2)] || ""));
     const first = $$(".err", form).find(e => !e.hidden);
     if (first) {
-      const id = first.id.slice(0, -2), el = id === "sex" ? $("[name=sex]") : id === "log" ? $("#log [aria-invalid=true]") || first : $("#" + id);
+      const id = first.id.slice(0, -2), el = id === "sex" || id === "staff" ? $(`[name=${id}]`) || first : id === "log" ? $("#log [aria-invalid=true]") || first : $("#" + id);
       el.focus({ preventScroll: true }); (id === "log" ? el : first).scrollIntoView({ block: "center" });
     }
     return !first;
@@ -170,7 +223,7 @@
     form.reset(); Object.keys(log).forEach(k => delete log[k]);
     form.elements.fee.value = won(FEE); form.elements.jobTo.disabled = false;
     ["from", "to", "jobFrom", "jobTo"].forEach(id => { form.elements[id].max = ymd(); });
-    drawLog(); total();
+    files = []; drawFiles(); drawLog(); total();
   }
   form.addEventListener("submit", async e => {
     e.preventDefault();
@@ -178,9 +231,9 @@
     go.disabled = true; go.textContent = "보내는 중…";
     try {
       const { ds, worked, jobNow, today, ...p } = v;
-      await api.rpc("care_submit", { p: { ...p, agree: AGREE_V, days: worked.map(r => ({ d: r.d, h: r.h, t: TASKS.filter(k => r.t[k]) })) } });
+      await api.rpc("care_submit", { p: { ...p, agree: AGREE_V, days: worked.map(r => ({ d: r.d, h: r.h, t: TASKS.filter(k => r.t[k]) })) }, p_staff: form.elements.staff.value, p_files: files.flatMap(f => f.pages.map(u => u.split(",")[1])) });
       reset(); history();
-      out.className = "result"; out.innerHTML = "<b>신청이 접수됐습니다</b><p>내용을 확인한 뒤 서류를 준비합니다. 진행 상황은 위쪽 신청 내역에서 볼 수 있습니다.</p>";
+      out.className = "result"; out.innerHTML = "<b>신청이 접수됐습니다</b><p>담당자에게 알려 드립니다. 내용을 확인한 뒤 서류를 준비합니다. 진행 상황은 위쪽 신청 내역에서 볼 수 있습니다.</p>";
     } catch (err) {
       out.className = "result bad"; out.innerHTML = `<b>신청이 전송되지 않았습니다</b><p>${esc(err.msg)} 입력한 내용은 그대로 있습니다.</p>`;
     } finally {

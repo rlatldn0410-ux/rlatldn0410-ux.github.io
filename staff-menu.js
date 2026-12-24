@@ -69,9 +69,9 @@
     var bY = document.createElement("button"); bY.type = "button"; bY.dataset.link = "yakgwan"; bY.textContent = "약관 비교";
     bY.addEventListener("click", openYakgwan);
     bB.after(bY);
-    // ── 간병인 신청관리 (관리자만)
+    // ── 간병인 신청관리 (담당 직원은 자기에게 온 신청만 보입니다)
     var who = null; try { who = JSON.parse(localStorage.getItem("bj_me") || "null").me; } catch (e) {}
-    if (who && who.role === "admin") {
+    if (who && who.status === "approved") {
       var bC = document.createElement("button"); bC.type = "button"; bC.dataset.link = "care"; bC.textContent = "간병인 신청관리";
       bC.addEventListener("click", function () { location.href = "care-admin.html"; });
       bY.after(bC);
