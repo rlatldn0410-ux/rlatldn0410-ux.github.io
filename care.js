@@ -2,7 +2,7 @@
    PDF 만들기·저장 등 공통 기능은 bosang/js/lib.js를 함께 씁니다. */
 
 // care-mail/README.md 순서대로 배포한 뒤 나온 웹 앱 주소(https://script.google.com/macros/s/…/exec)를 넣으세요.
-const MAIL_ENDPOINT = "";
+const MAIL_ENDPOINT = "https://script.google.com/macros/s/AKfycbz9fTOWm2VIjicrhAqYiGHNmecr4tI83b8-28pyrFEcWmu3dLBz7TDNAKrQSiHleD1j1g/exec";
 const MAIL_TO = "insu.law.sw0410@gmail.com";
 
 (() => {
