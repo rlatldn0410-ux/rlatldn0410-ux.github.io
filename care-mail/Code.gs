@@ -1,46 +1,50 @@
-/* 간병인 청구양식(care.html) → PDF 첨부 메일 발송 (Google Apps Script)
-   받는 주소는 여기 고정되어 있어, 이 주소를 아는 사람도 다른 곳으로 메일을 보낼 수 없습니다. */
-const TO = 'insu.law.sw0410@gmail.com';
-const MAX_BASE64 = 14 * 1024 * 1024; // PDF 약 10MB
-const LIMIT = 20;                    // 10분 동안 받을 최대 건수
+/* 간병인 청구 → 메일 발송 (Google Apps Script)
+   5분마다 새 가입 신청·청구 신청·날인된 PDF를 가져와 메일로 보냅니다. 웹 앱 배포는 필요 없습니다. */
+const TOKEN = ''; // supabase/care.sql을 실행하면 나오는 「메일 연결번호」를 따옴표 안에 넣으세요
 
-function doPost(e) {
-  try {
-    const d = JSON.parse(e.postData.contents);
-    if (d.website) return reply({ ok: true }); // 자동 프로그램이 숨은 칸을 채운 경우
-    if (typeof d.pdf !== 'string' || d.pdf.length > MAX_BASE64 || d.pdf.indexOf('JVBERi0') !== 0) return reply({ ok: false, error: 'pdf' });
-    if (!allow()) return reply({ ok: false, error: 'busy' });
-    const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, n);
-    const info = d.info || {};
-    const keys = ['간병인', '연락처', '환자', '관계', '병원', '간병기간', '간병료'];
-    const name = clean(d.name, 100).replace(/[\\/:*?"<>|]/g, '') || '간병인청구.pdf';
-    MailApp.sendEmail({
-      to: TO,
-      subject: '[간병인 청구 신청] ' + clean(info['간병인'], 20) + ' / 환자 ' + clean(info['환자'], 20),
-      body: keys.map(k => k + ': ' + clean(info[k], 100)).join('\n') +
-        '\n\n첨부 서류는 신청자가 직접 작성한 것으로 아직 도장이 없습니다.\n인트로컴퍼니 대표자가 재직·간병 사실을 확인한 뒤 날인해 주세요.',
-      name: '간병인 청구양식',
-      attachments: [Utilities.newBlob(Utilities.base64Decode(d.pdf), 'application/pdf', name)],
-    });
-    return reply({ ok: true });
-  } catch (err) {
-    console.error(err);
-    return reply({ ok: false, error: 'server' });
-  }
+const TO = 'insu.law.sw0410@gmail.com';
+const ADMIN = 'https://insulawcheonan.com/care-admin.html';
+const SB = 'https://xcwcblnndpwzidnvlgev.supabase.co/rest/v1/rpc/';
+const KEY = 'sb_publishable_bEbrgGLqGaLP3pSwN4aARA_dSYEvjqE';
+
+// 처음 한 번 이 함수를 골라 실행하세요. 연결을 확인하고 5분마다 자동 실행을 겁니다.
+function setup() {
+  if (!TOKEN) throw new Error('맨 위 TOKEN에 메일 연결번호를 넣어 주세요.');
+  call('care_mail_next', { p_token: TOKEN.trim() });
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'run').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('run').timeBased().everyMinutes(5).create();
+  MailApp.sendEmail(TO, '[간병인 청구] 메일 연결 완료', '간병인 가입·청구 신청이 들어오면 5분 안에 이 주소로 메일이 옵니다.\n\n신청 관리: ' + ADMIN);
 }
 
-function allow() {
+function run() {
   const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  if (!lock.tryLock(1000)) return;
   try {
-    const cache = CacheService.getScriptCache(), key = 'n' + Math.floor(Date.now() / 600000), n = Number(cache.get(key) || 0);
-    if (n >= LIMIT) return false;
-    cache.put(key, String(n + 1), 900);
-    return true;
+    for (let i = 0; i < 20 && MailApp.getRemainingDailyQuota() > 0; i++) {
+      const m = call('care_mail_next', { p_token: TOKEN.trim() });
+      if (!m) return;
+      MailApp.sendEmail(compose(m));
+      call('care_mail_sent', { p_token: TOKEN.trim(), p_kind: m.kind, p_id: m.id });
+    }
   } finally { lock.releaseLock(); }
 }
 
-function reply(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function compose(m) {
+  const d = m.data;
+  if (m.kind === 'join') return { to: TO, name: '간병인 청구', subject: '[간병인 가입 신청] ' + d.name,
+    body: '성명: ' + d.name + '\n생년월일: ' + d.birth + '\n연락처: ' + d.phone + '\n이메일: ' + d.email + '\n\n인트로컴퍼니 소속이 맞는지 확인한 뒤 승인해 주세요.\n' + ADMIN };
+  const info = '간병인: ' + d.cgName + ' (' + d.cgTel + ')\n환자: ' + d.ptName + '\n관계: ' + d.relation + '\n병원: ' + d.hospital +
+    '\n간병기간: ' + d.from + ' ~ ' + d.to + ' (' + m.count + '일)\n간병료: ' + Number(d.fee * m.count).toLocaleString('ko-KR') + '원';
+  if (m.kind === 'new') return { to: TO, name: '간병인 청구', subject: '[간병인 청구 신청] ' + d.cgName + ' / 환자 ' + d.ptName,
+    body: info + '\n\n내용을 확인하고 날인하면 PDF가 메일로 옵니다.\n' + ADMIN };
+  const file = ('간병인청구_' + d.cgName + '_' + d.ptName + '_' + d.from.replace(/-/g, '') + '.pdf').replace(/[\\/:*?"<>|\s]/g, '');
+  return { to: TO, name: '간병인 청구', subject: '[간병인 청구 서류] ' + d.cgName + ' / 환자 ' + d.ptName, body: info + '\n\n날인된 서류를 첨부합니다.',
+    attachments: [Utilities.newBlob(Utilities.base64Decode(m.pdf), 'application/pdf', file)] };
+}
 
-// 편집기에서 한 번 실행해 메일 권한을 허용하고, 시험 메일이 오는지 확인하세요.
-function test() { MailApp.sendEmail(TO, '간병인 청구양식 시험 메일', '메일 발송 권한이 정상입니다.'); }
+function call(fn, body) {
+  const r = UrlFetchApp.fetch(SB + fn, { method: 'post', contentType: 'application/json', headers: { apikey: KEY }, payload: JSON.stringify(body), muteHttpExceptions: true });
+  if (r.getResponseCode() >= 300) throw new Error('서버 연결 실패 (' + r.getResponseCode() + '): ' + r.getContentText().slice(0, 200));
+  const t = r.getContentText();
+  return t ? JSON.parse(t) : null;
+}

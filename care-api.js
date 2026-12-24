@@ -1,0 +1,57 @@
+/* 간병인 청구: 서버(Supabase) 연결. care.html(회원)과 care-admin.html(관리자)이 함께 씁니다.
+   store: { get, set } — 로그인 정보({ rt, uid, email })를 두는 곳 */
+const CareApi = store => {
+  const URL_ = "https://xcwcblnndpwzidnvlgev.supabase.co", KEY = "sb_publishable_bEbrgGLqGaLP3pSwN4aARA_dSYEvjqE";
+  let at = "", exp = 0, renewing = null;
+  const NOTICE = [
+    [/PGRST202|Could not find the function/i, "가입·신청 기능을 준비하고 있습니다. 잠시 후 다시 이용해 주세요."],
+    [/already registered|already exists/i, "이미 가입된 이메일입니다. 로그인해 주세요."],
+    [/Invalid login/i, "이메일 또는 비밀번호가 맞지 않습니다."],
+    [/not confirmed/i, "가입할 때 받은 확인 메일의 링크를 먼저 눌러 주세요."],
+    [/rate limit|too many requests/i, "요청이 많습니다. 잠시 후 다시 시도해 주세요."],
+    [/password/i, "더 안전한 비밀번호로 정해 주세요. (8자 이상)"],
+    [/invalid.*email|email.*invalid/i, "사용할 수 없는 이메일입니다."],
+    [/not_member/, "승인된 회원만 신청할 수 있습니다."], [/not_admin/, "관리자만 볼 수 있습니다."],
+    [/too_many/, "하루에 신청할 수 있는 횟수를 넘었습니다."], [/bad_data/, "입력한 내용을 다시 확인해 주세요."],
+    [/already/, "이미 처리된 신청입니다. 새로고침해 주세요."], [/bad_seal/, "인감 이미지를 확인해 주세요."],
+  ];
+  async function send(path, body, token) {
+    let r, j = null;
+    try {
+      r = await fetch(URL_ + path, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body || {}), signal: AbortSignal.timeout(60000) });
+      const t = await r.text(); j = t ? JSON.parse(t) : null;
+    } catch { throw { msg: "서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요." }; }
+    if (r.ok) return j;
+    const raw = [j?.code, j?.error_code, j?.message, j?.msg, j?.error_description].filter(Boolean).join(" ");
+    throw { status: r.status, msg: NOTICE.find(([re]) => re.test(raw))?.[1] || `처리하지 못했습니다. (${r.status})` };
+  }
+  function keep(j) {
+    if (!j?.access_token) return false;
+    at = j.access_token; exp = Date.now() + (j.expires_in || 3600) * 1000;
+    store.set({ rt: j.refresh_token, uid: j.user?.id, email: j.user?.email }); return true;
+  }
+  async function token() {
+    if (at && Date.now() < exp - 60000) return at;
+    const s = store.get(); if (!s?.rt) throw { login: true, msg: "로그인해 주세요." };
+    // 갱신은 한 번만: 동시에 두 번 쓰면 로그인이 풀립니다
+    renewing ||= send("/auth/v1/token?grant_type=refresh_token", { refresh_token: s.rt })
+      .catch(e => { if (e.status) { store.set(null); throw { login: true, msg: "다시 로그인해 주세요." }; } throw e; })
+      .then(keep).finally(() => { renewing = null; });
+    await renewing; return at;
+  }
+  return {
+    signedIn: () => !!store.get()?.rt,
+    rpc: async (fn, body) => send(`/rest/v1/rpc/${fn}`, body, await token()),
+    login: async (email, password) => keep(await send("/auth/v1/token?grant_type=password", { email, password })),
+    async signup(email, password, data) {
+      await send("/rest/v1/rpc/care_ready"); // 서버 준비 전에는 계정을 만들지 않습니다
+      const j = await send("/auth/v1/signup", { email, password, data }), u = j?.user || j;
+      if (!j?.access_token && Array.isArray(u?.identities) && !u.identities.length) throw { msg: "이미 가입된 이메일입니다. 로그인해 주세요." };
+      return keep(j);
+    },
+    async logout() {
+      try { if (at) await fetch(URL_ + "/auth/v1/logout?scope=local", { method: "POST", headers: { apikey: KEY, Authorization: `Bearer ${at}` }, signal: AbortSignal.timeout(5000) }); } catch {}
+      at = ""; store.set(null);
+    },
+  };
+};

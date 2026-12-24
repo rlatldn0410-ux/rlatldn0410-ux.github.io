@@ -3,5 +3,6 @@ Allow: /
 Disallow: /app.html
 Disallow: /bosang/
 Disallow: /yakgwan/
+Disallow: /care-admin.html
 
 Sitemap: https://insulawcheonan.com/sitemap.xml
