@@ -38,7 +38,7 @@
     $("#fIn").hidden = up; $("#fUp").hidden = !up;
   }
   $("#tabIn").onclick = () => tab(false); $("#tabUp").onclick = () => tab(true);
-  $$("[data-out]").forEach(b => { b.onclick = async () => { await api.logout(); location.reload(); }; });
+  $$("[data-out]").forEach(b => { b.onclick = async () => { if (preview) { await staffApi.logout(); localStorage.removeItem("bj_me"); } else await api.logout(); location.reload(); }; });
 
   // 직원·관리자는 업무툴(app.html)과 같은 계정·같은 로그인을 씁니다. 가입 없이 양식을 봅니다 (신청은 서버가 회원만 받음)
   const box = () => localStorage.getItem("bj_keep") !== "0" ? localStorage : sessionStorage;
@@ -61,7 +61,7 @@
     const me = staffUser() || (staffApi.signedIn() ? await staffCheck().catch(() => null) : null);
     if (!me) return false;
     preview = true; $("#meName").textContent = me.name || "직원"; $("#meInfo").textContent = me.role === "admin" ? "관리자 로그인" : "직원 로그인";
-    $("#v-member [data-out]").hidden = true; $("#toAdmin").hidden = false; $("#go").disabled = true; $("#go").textContent = "신청은 간병인 회원만 할 수 있습니다";
+    $("#toAdmin").hidden = false; $("#go").disabled = true; $("#go").textContent = "신청은 간병인 회원만 할 수 있습니다";
     view("member"); return true;
   }
   // 로그인 칸은 하나: 간병인 회원이 아닌데 업무툴 직원이면 직원으로 엽니다. 직원도 아니면 까닭을 돌려줍니다
