@@ -1,9 +1,11 @@
 /* 업무툴 카테고리 정리 (app.html 전용)
    - 숨김: 청구 도우미 · 안내 문구함 · 업무 도구
-   - 추가: 보상관리(보험금 청구 / 청구내역) · 영업자료실
+   - 추가: 보상관리(보험금 청구 / 청구내역) · 영업자료실 · 약관 비교(외부 프로그램, 새 창)
    업무툴 본체(app.js)는 건드리지 않고, 화면이 그려진 뒤 메뉴만 바꿉니다. */
 (function () {
   var HIDE = ["claim", "msg", "tools"];
+  var YAKGWAN = "https://yakgwan.insulawcheonan.com";
+  function openYakgwan() { window.open(YAKGWAN, "_blank", "noopener"); }
   try { if (HIDE.indexOf(sessionStorage.getItem("bj_page")) >= 0) sessionStorage.setItem("bj_page", "home"); } catch (e) {}
 
   var css = document.createElement("style");
@@ -64,6 +66,10 @@
     // 메뉴 위치: 보험 계산기 다음에 보상관리, 관리자 앞에 영업자료실
     var calc = nav.querySelector("[data-go=calc]");
     if (calc) calc.after(bB); else nav.append(bB);
+    // ── 약관 비교 (화면 전환 없이 새 창으로 열기 — data-ext를 쓰지 않아 지금 보던 화면이 유지됨)
+    var bY = document.createElement("button"); bY.type = "button"; bY.dataset.link = "yakgwan"; bY.textContent = "약관 비교";
+    bY.addEventListener("click", openYakgwan);
+    bB.after(bY);
     var admin = nav.querySelector("[data-go=admin]");
     if (admin) admin.before(bS); else nav.append(bS);
 
@@ -106,6 +112,11 @@
         var c2 = document.createElement("button"); c2.type = "button"; c2.className = "s-card"; c2.dataset.ext = "sales";
         c2.innerHTML = '<div class="ic">📚</div><b>영업자료실</b><span>상담 상황별 화법·확인 질문·다음 단계 제안</span>';
         c2.addEventListener("click", showSales); gTools.append(c2);
+      }
+      if (!document.querySelector(".pg[data-pg=home] .s-card[data-link=yakgwan]")) {
+        var c3 = document.createElement("button"); c3.type = "button"; c3.className = "s-card"; c3.dataset.link = "yakgwan";
+        c3.innerHTML = '<div class="ic">📑</div><b>약관 비교</b><span>직원용 약관 비교 프로그램을 새 창으로 엽니다</span>';
+        c3.addEventListener("click", openYakgwan); gTools.append(c3);
       }
     }
     var home = document.querySelector(".pg[data-pg=home]");
