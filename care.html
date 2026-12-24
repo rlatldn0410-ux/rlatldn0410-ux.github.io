@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko" data-type="service">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>간병인 청구양식 | 프라임에셋 약관본부 천안지사</title>
+<meta name="description" content="재직증명서·간병확인서·간병일지를 한 번에 작성해 신청합니다.">
+<link rel="icon" href="mark-yakgwan.png" type="image/png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="cheonan.css">
+<link rel="stylesheet" href="care.css">
+</head>
+<body>
+
+<nav class="top">
+  <div class="rail">
+    <a class="brand brand-logo" href="index.html" aria-label="프라임에셋 약관본부 천안지사 홈"><span class="brand-mark" aria-hidden="true"><img src="mark-yakgwan.png" width="87" height="99" alt=""></span><span class="brand-text"><span class="bt-co">프라임에셋</span> <span class="bt-br">약관본부 천안지사</span></span></a>
+    <div class="navlinks">
+      <a href="index.html">홈</a>
+      <a href="services.html">서비스</a>
+      <a href="about.html">소개</a>
+      <a href="contact.html">문의</a>
+      <a href="careers.html">입사문의</a>
+      <a href="care.html" aria-current="page">간병인 청구양식</a>
+      <a href="cases.html">약관본부 AI</a>
+      <a href="members.html">직원 전용</a>
+    </div>
+    <a class="cta" href="contact.html">상담 신청</a>
+    <button class="menu-btn" aria-label="메뉴 열기">☰</button>
+  </div>
+</nav>
+
+<header class="hero short">
+  <div class="rail">
+    <h1>간병인 청구양식</h1>
+    <p class="sub">한 번만 입력하면 재직증명서·간병확인서·간병일지 세 가지 서류가 함께 작성됩니다.</p>
+  </div>
+</header>
+
+<main class="rail care">
+  <form id="care" novalidate autocomplete="off">
+    <dl class="firm">
+      <div><dt>회사명</dt><dd>인트로컴퍼니</dd></div>
+      <div><dt>대표자</dt><dd>김용기</dd></div>
+      <div><dt>용도</dt><dd>보험사 제출용</dd></div>
+    </dl>
+    <p class="hint">업체 정보는 모든 서류에 자동으로 들어갑니다. 도장은 신청 내용을 대표자가 확인한 뒤 찍습니다.</p>
+
+    <fieldset>
+      <legend>간병인</legend>
+      <div class="grid">
+        <div class="f "><label for="cgName">간병인 성명</label><input id="cgName" name="cgName" placeholder="" maxlength="20"><p class="err" id="cgName-e" hidden></p></div>
+        <div class="f "><label for="cgBirth">간병인 생년월일</label><input id="cgBirth" name="cgBirth" placeholder="숫자 8자리" inputmode="numeric" maxlength="10"><p class="err" id="cgBirth-e" hidden></p></div>
+        <div class="f "><label for="cgTel">간병인 연락처</label><input id="cgTel" name="cgTel" placeholder="" type="tel" inputmode="tel" maxlength="13"><p class="err" id="cgTel-e" hidden></p></div>
+        <div class="f"><label for="relation">환자와의 관계</label><select id="relation" name="relation"><option value="">선택</option><option>간병인(가족 아님)</option><option>배우자</option><option>부모</option><option>자녀</option><option>형제자매</option><option>기타 친족</option><option>지인</option></select><p class="err" id="relation-e" hidden></p></div>
+        <div class="f "><label for="jobFrom">재직 시작일</label><input id="jobFrom" name="jobFrom" placeholder="" type="date"><p class="err" id="jobFrom-e" hidden></p></div>
+        <div class="f"><label for="jobTo">재직 종료일</label><input id="jobTo" name="jobTo" type="date"><label class="inline"><input type="checkbox" id="jobNow" name="jobNow"> 현재 재직 중</label><p class="err" id="jobTo-e" hidden></p></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>환자</legend>
+      <div class="grid">
+        <div class="f "><label for="ptName">환자명</label><input id="ptName" name="ptName" placeholder="" maxlength="20"><p class="err" id="ptName-e" hidden></p></div>
+        <div class="f "><label for="ptBirth">환자 생년월일</label><input id="ptBirth" name="ptBirth" placeholder="숫자 8자리" inputmode="numeric" maxlength="10"><p class="err" id="ptBirth-e" hidden></p></div>
+        <div class="f"><span class="lab" id="sexL">성별</span><div class="seg" role="radiogroup" aria-labelledby="sexL"><label><input type="radio" name="sex" value="남"><span>남</span></label><label><input type="radio" name="sex" value="여"><span>여</span></label></div><p class="err" id="sex-e" hidden></p></div>
+        <div class="f "><label for="hospital">병원</label><input id="hospital" name="hospital" placeholder="" maxlength="40"><p class="err" id="hospital-e" hidden></p></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>간병기간과 간병료</legend>
+      <div class="grid">
+        <div class="f "><label for="from">간병 시작일</label><input id="from" name="from" placeholder="" type="date"><p class="err" id="from-e" hidden></p></div>
+        <div class="f "><label for="to">간병 종료일</label><input id="to" name="to" placeholder="" type="date"><p class="err" id="to-e" hidden></p></div>
+        <div class="f "><label for="fee">1일 간병료 (원)</label><input id="fee" name="fee" placeholder="" inputmode="numeric" maxlength="11"><p class="err" id="fee-e" hidden></p></div>
+        <div class="f"><span class="lab">간병료 합계</span><output id="total" class="total">–</output></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>간병일지</legend>
+      <p class="hint" id="logHint">간병기간을 입력하면 날짜별 작성란이 나타납니다.</p>
+      <p class="err" id="log-e" tabindex="-1" hidden></p>
+      <div id="log"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>서류 미리보기</legend>
+      <div id="preview" class="preview"></div>
+    </fieldset>
+
+    <div class="agree">
+      <label><input type="checkbox" id="okFact" name="okFact"><span>입력한 내용은 실제 재직·간병 사실과 같습니다. 사실과 다른 서류로 보험금을 청구하면 보험사기방지 특별법에 따라 처벌받을 수 있음을 확인했습니다.</span></label>
+      <p class="err" id="okFact-e" hidden></p>
+      <label><input type="checkbox" id="okInfo" name="okInfo"><span>개인정보 수집·이용에 동의합니다. 환자 정보는 환자(또는 보호자)의 동의를 받아 입력했습니다.</span></label>
+      <p class="err" id="okInfo-e" hidden></p>
+      <details><summary>개인정보 수집·이용 안내</summary><div class="a">
+        <p>수집 항목: 간병인 성명·생년월일·연락처·재직기간, 환자 성명·생년월일·성별·병원·간병 내용</p>
+        <p>이용 목적: 간병 관련 서류 작성과 확인, 보험금 청구 지원</p>
+        <p>받는 곳: 프라임에셋 약관본부 천안지사(이메일), 서류 확인을 위한 인트로컴퍼니</p>
+        <p>보관 기간: 청구 업무가 끝날 때까지 보관하며, 요청하시면 바로 파기합니다.</p>
+        <p>동의하지 않을 수 있으며, 이 경우 온라인 신청은 할 수 없습니다.</p>
+      </div></details>
+      <input type="text" name="website" class="hp" tabindex="-1" aria-hidden="true">
+    </div>
+
+    <button class="cta big go" id="go" type="submit">신청하기</button>
+    <div id="result" class="result" role="status" tabindex="-1" hidden></div>
+  </form>
+</main>
+
+<footer>
+  <div class="rail">
+    <div>© 2026 프라임에셋 약관본부 천안지사</div>
+    <div>약관 그대로, 판례에 비추어.</div>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+<script src="bosang/js/lib.js"></script>
+<script src="care.js"></script>
+</body>
+</html>
