@@ -17,6 +17,7 @@
     $("#sealBtn").textContent = seal ? "인감 이미지 바꾸기" : "인감 이미지 등록";
     const waitR = S.requests.filter(r => r.status === "new").length, waitM = S.members.filter(m => m.status === "pending").length;
     $("#nReq").textContent = waitR ? `확인 필요 ${waitR}` : ""; $("#nMem").textContent = waitM ? `승인 대기 ${waitM}` : "";
+    $("#contacts").innerHTML = (S.contacts || []).map(c => `<li><b>${esc(c.name)}</b> <em class="${c.sms ? "approved" : "pending"}">${c.sms ? "연결됨" : c.reg ? "휴대폰 번호 확인 필요" : "업무툴 미등록"}</em></li>`).join("");
     const first = k => (a, b) => (b.status === k) - (a.status === k);
     $("#reqs").innerHTML = S.requests.sort(first("new")).map(r => `<div class="item"><div><b>${esc(r.data.cgName)}</b> · 환자 ${esc(r.data.ptName)}
       <small>${esc(r.data.hospital)} · ${esc(r.data.from)} ~ ${esc(r.data.to)} (${r.data.days.length}일)</small><small>담당 ${esc(r.staff || "-")} · 신청 ${day(r.at)}${r.files ? ` · 이체확인증 ${r.files}장` : ""}${r.reason ? ` · ${esc(r.reason)}` : ""}</small></div>

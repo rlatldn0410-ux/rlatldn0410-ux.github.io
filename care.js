@@ -67,7 +67,7 @@
   async function staffList() {
     try {
       const rows = await api.rpc("care_staff"), old = form.elements.staff?.value;
-      $("#staff").innerHTML = rows.map(s => `<label><input type="radio" name="staff" value="${esc(s.id)}" ${s.id === old ? "checked" : ""}><span>${esc(s.name)}</span></label>`).join("");
+      $("#staff").innerHTML = rows.map(n => `<label><input type="radio" name="staff" value="${esc(n)}" ${n === old ? "checked" : ""}><span>${esc(n)} 담당자</span></label>`).join("");
       if (!rows.length) fail("staff", "선택할 수 있는 담당자가 없습니다. 천안지사로 문의해 주세요.");
     } catch { fail("staff", "담당자 목록을 불러오지 못했습니다. 새로고침해 주세요."); }
   }

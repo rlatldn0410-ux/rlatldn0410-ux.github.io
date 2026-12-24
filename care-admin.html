@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="cheonan.css">
-<link rel="stylesheet" href="care.css?v=3">
+<link rel="stylesheet" href="care.css?v=4">
 </head>
 <body>
 <nav class="top"><div class="rail"><a class="brand" href="app.html">← 업무툴</a><span id="meBox" class="hint"></span></div></nav>
@@ -20,6 +20,10 @@
     <section><h2>청구 신청 <span id="nReq"></span></h2><div id="reqs"></div></section>
     <div id="boss">
     <section><h2>회원 <span id="nMem"></span></h2><div id="mems"></div></section>
+    <section><h2>담당자 문자 연결</h2>
+      <p class="hint">업무툴에 같은 이름과 휴대폰 번호로 등록되고 승인된 직원에게 문자가 갑니다. 연결되지 않은 담당자의 신청은 지사 메일로 옵니다.</p>
+      <ul id="contacts" class="contacts"></ul>
+    </section>
     <section><h2>인감</h2>
       <p class="hint">등록한 인감은 관리자만 볼 수 있는 서버에 보관되고, 「확인 후 날인」을 누를 때만 서류에 찍힙니다.</p>
       <div class="sealrow"><img id="sealImg" alt="등록된 인감" hidden><label class="cta file"><span id="sealBtn">인감 이미지 등록</span><input type="file" id="sealFile" accept="image/png,image/jpeg"></label></div>
@@ -38,8 +42,8 @@
   </footer>
 </dialog>
 <script src="bosang/js/lib.js"></script>
-<script src="care-api.js?v=3"></script>
-<script src="care-docs.js?v=3"></script>
-<script src="care-admin.js?v=3"></script>
+<script src="care-api.js?v=4"></script>
+<script src="care-docs.js?v=4"></script>
+<script src="care-admin.js?v=4"></script>
 </body>
 </html>

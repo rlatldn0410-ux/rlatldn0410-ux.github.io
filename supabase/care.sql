@@ -62,13 +62,27 @@ create or replace function public.care_role() returns text language sql stable s
 $$;
 
 /* ---------- 회원 ---------- */
--- 담당자 선택 목록: 승인된 회원에게 이름만 보여 주고, 휴대폰 번호는 내보내지 않습니다
+-- 담당자 목록 (화면에 이 순서로 나옵니다). 사람이 바뀌면 이름을 고쳐 다시 실행하세요
+create or replace function public.care_contacts() returns text[] language sql immutable set search_path = '' as $$
+  select array['김용기', '김시우', '박도진', '정성호', '박지용', '김용강', '이지영', '권지영', '박동혁', '박건영', '신천용', '박대홍', '박종명', '장응일', '김경은', '정지원']
+$$;
+-- 업무툴에 같은 이름으로 등록된 승인 직원. 없거나 동명이인이 둘 이상이면 null (엉뚱한 사람에게 가지 않게)
+create or replace function public.care_staff_id(p_name text) returns text language sql stable security definer set search_path = '' as $$
+  select case when count(*) = 1 then min(s.id::text) end from public.staff s where s.status = 'approved' and regexp_replace(s.name, '\s', '', 'g') = p_name
+$$;
+create or replace function public.care_phone(p_id text) returns text language sql stable security definer set search_path = '' as $$
+  select t from (select regexp_replace(coalesce(s.phone, ''), '\D', '', 'g') t from public.staff s where s.id::text = p_id and s.status = 'approved') q where t ~ '^01\d{8,9}$'
+$$;
+-- 승인된 회원에게 이름만 보여 주고, 휴대폰 번호는 내보내지 않습니다
 create or replace function public.care_staff() returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
   if not exists (select 1 from public.care_members where id = auth.uid() and status = 'approved') then raise exception 'not_member' using errcode = '42501'; end if;
-  return (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by s.name), '[]') from public.staff s
-    where s.status = 'approved' and coalesce(s.name, '') <> '' and regexp_replace(coalesce(s.phone, ''), '\D', '', 'g') ~ '^01\d{8,9}$');
+  return to_jsonb(public.care_contacts());
 end $$;
+-- 그 신청이 내 담당인지. 신청 뒤에 업무툴에 등록된 담당자도 볼 수 있게 이름으로 한 번 더 찾습니다
+create or replace function public.care_mine(p_staff_id text, p_staff_name text) returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce(coalesce(p_staff_id, public.care_staff_id(p_staff_name)) = auth.uid()::text, false)
+$$;
 
 create or replace function public.care_me() returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('name', name, 'birth', birth, 'phone', phone, 'status', status) from public.care_members where id = auth.uid()
@@ -96,12 +110,12 @@ begin
       or jsonb_typeof(d -> 't') is distinct from 'array' or jsonb_array_length(d -> 't') < 1 then raise exception 'bad_data'; end if;
     prev := cur;
   end loop;
-  select name into who from public.staff where id::text = p_staff and status = 'approved';
-  if who is null then raise exception 'bad_staff'; end if;
+  who := p_staff;
+  if who is null or who <> all (public.care_contacts()) then raise exception 'bad_staff'; end if;
   if jsonb_typeof(p_files) is distinct from 'array' or jsonb_array_length(p_files) > 10 or length(p_files::text) > 8500000
     or exists (select 1 from jsonb_array_elements(p_files) x where coalesce(x #>> '{}', '') !~ '^/9j/') then raise exception 'bad_files'; end if;
   -- 간병인 인적사항은 화면 입력이 아니라 승인된 회원정보를 씁니다
-  insert into public.care_requests (member_id, staff_id, staff_name, files, data) values (m.id, p_staff, who, p_files, p || jsonb_build_object('cgName', m.name, 'cgBirth', m.birth, 'cgTel', m.phone)) returning id into r;
+  insert into public.care_requests (member_id, staff_id, staff_name, files, data) values (m.id, public.care_staff_id(who), who, p_files, p || jsonb_build_object('cgName', m.name, 'cgBirth', m.birth, 'cgTel', m.phone)) returning id into r;
   return r;
 end $$;
 
@@ -119,19 +133,21 @@ begin
   return jsonb_build_object('admin', boss,
     'members', case when boss then (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'email', email, 'name', name, 'birth', birth, 'phone', phone, 'status', status, 'at', created_at) order by created_at desc), '[]') from public.care_members) else '[]' end,
     'requests', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'data', data, 'status', status, 'reason', reason, 'at', created_at, 'staff', staff_name, 'files', jsonb_array_length(files), 'pdf', pdf is not null) order by created_at desc), '[]')
-      from (select * from public.care_requests where boss or staff_id = auth.uid()::text order by created_at desc limit 300) q),
+      from (select * from public.care_requests where boss or public.care_mine(staff_id, staff_name) order by created_at desc limit 300) q),
+    'contacts', case when boss then (select jsonb_agg(jsonb_build_object('name', c.n, 'reg', public.care_staff_id(c.n) is not null, 'sms', public.care_phone(public.care_staff_id(c.n)) is not null) order by c.o)
+      from unnest(public.care_contacts()) with ordinality c(n, o)) end,
     'seal', case when boss then (select v from public.care_config where k = 'seal') end);
 end $$;
 
 create or replace function public.care_files(p_id uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
   if public.care_role() is null then raise exception 'not_staff' using errcode = '42501'; end if;
-  return (select files from public.care_requests where id = p_id and (public.care_role() = 'admin' or staff_id = auth.uid()::text));
+  return (select files from public.care_requests where id = p_id and (public.care_role() = 'admin' or public.care_mine(staff_id, staff_name)));
 end $$;
 create or replace function public.care_pdf(p_id uuid) returns text language plpgsql stable security definer set search_path = '' as $$
 begin
   if public.care_role() is null then raise exception 'not_staff' using errcode = '42501'; end if;
-  return (select pdf from public.care_requests where id = p_id and (public.care_role() = 'admin' or staff_id = auth.uid()::text));
+  return (select pdf from public.care_requests where id = p_id and (public.care_role() = 'admin' or public.care_mine(staff_id, staff_name)));
 end $$;
 
 create or replace function public.care_admin_member(p_id uuid, p_status text) returns void language plpgsql security definer set search_path = '' as $$
@@ -182,10 +198,10 @@ create or replace function public.care_mail_next(p_token text) returns jsonb lan
 declare r jsonb;
 begin
   perform public.care_mail_check(p_token);
-  select jsonb_build_object('kind', 'done', 'id', q.id, 'data', q.data - 'days', 'count', jsonb_array_length(q.data -> 'days'), 'pdf', q.pdf, 'staff', q.staff_name, 'phone', (select regexp_replace(s.phone, '\D', '', 'g') from public.staff s where s.id::text = q.staff_id and s.status = 'approved')) into r
+  select jsonb_build_object('kind', 'done', 'id', q.id, 'data', q.data - 'days', 'count', jsonb_array_length(q.data -> 'days'), 'pdf', q.pdf, 'staff', q.staff_name, 'phone', public.care_phone(coalesce(q.staff_id, public.care_staff_id(q.staff_name)))) into r
     from public.care_requests q where q.status = 'done' and q.pdf is not null and q.mailed_pdf_at is null order by q.decided_at limit 1;
   if r is not null then return r; end if;
-  select jsonb_build_object('kind', 'new', 'id', q.id, 'data', q.data - 'days', 'count', jsonb_array_length(q.data -> 'days'), 'files', jsonb_array_length(q.files), 'staff', q.staff_name, 'phone', (select regexp_replace(s.phone, '\D', '', 'g') from public.staff s where s.id::text = q.staff_id and s.status = 'approved')) into r
+  select jsonb_build_object('kind', 'new', 'id', q.id, 'data', q.data - 'days', 'count', jsonb_array_length(q.data -> 'days'), 'files', jsonb_array_length(q.files), 'staff', q.staff_name, 'phone', public.care_phone(coalesce(q.staff_id, public.care_staff_id(q.staff_name)))) into r
     from public.care_requests q where q.status = 'new' and q.mailed_new_at is null order by q.created_at limit 1;
   if r is not null then return r; end if;
   select jsonb_build_object('kind', 'join', 'id', m.id, 'data', jsonb_build_object('name', m.name, 'birth', m.birth, 'phone', m.phone, 'email', m.email)) into r
@@ -206,7 +222,7 @@ begin
 end $$;
 
 /* ---------- 실행 권한 ---------- */
-revoke execute on function public.care_on_signup(), public.care_need_admin(), public.care_mail_check(text), public.care_role(), public.care_staff(), public.care_files(uuid), public.care_pdf(uuid),
+revoke execute on function public.care_on_signup(), public.care_need_admin(), public.care_mail_check(text), public.care_role(), public.care_contacts(), public.care_staff_id(text), public.care_phone(text), public.care_mine(text, text), public.care_staff(), public.care_files(uuid), public.care_pdf(uuid),
   public.care_me(), public.care_submit(jsonb, text, jsonb), public.care_my_requests(), public.care_admin_list(), public.care_admin_member(uuid, text), public.care_admin_seal(text), public.care_admin_finish(uuid, text), public.care_admin_reject(uuid, text), public.care_admin_delete(uuid),
   public.care_mail_next(text), public.care_mail_sent(text, text, uuid), public.care_ready() from public, anon, authenticated;
 grant execute on function public.care_ready(), public.care_mail_next(text), public.care_mail_sent(text, text, uuid) to anon, authenticated;
