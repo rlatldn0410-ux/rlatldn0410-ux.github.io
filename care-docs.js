@@ -1,4 +1,4 @@
-/* 간병인 청구 서류 그리기: 재직증명서·간병확인서·간병일지 (care-admin.html 전용) */
+/* 간병인 청구 서류 그리기: 재직증명서·간병확인서·간병일지 (care-admin.html과 직원으로 연 care.html) */
 const CareDocs = (() => {
   const FIRM = "인트로컴퍼니", CEO = "김용기", ROWS = 10, TASKS = ["식사", "활동", "배변", "위생", "기타"];
   const FONT = '"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
@@ -148,5 +148,8 @@ const CareDocs = (() => {
     const o = document.createElement("canvas"); o.width = w; o.height = Math.round(w * H / W);
     const x = o.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(c, 0, 0, o.width, o.height); return o;
   }
-  return { prepare, sheet, render, shrink, won };
+  const fileName = (p, ext = "pdf") => `간병인청구_${p.cgName}_${p.ptName}_${p.from.replace(/-/g, "")}.${ext}`.replace(/[\\/:*?"<>|\s]/g, "");
+  // 서류 + 이체확인증(JPEG dataURL)을 한 PDF로. seal이 없으면 (인) 자리만
+  async function pdf(v, slips, seal) { return makePdf([...(await render(v, seal)).map(c => c.toDataURL("image/jpeg", .88)), ...slips]); }
+  return { prepare, sheet, render, shrink, won, fileName, pdf };
 })();

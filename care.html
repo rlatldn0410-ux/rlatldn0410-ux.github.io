@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="cheonan.css">
-<link rel="stylesheet" href="care.css?v=11">
+<link rel="stylesheet" href="care.css?v=12">
 </head>
 <body>
 
@@ -85,6 +85,15 @@
   <div class="who"><p><b id="meName"></b> <span id="meInfo"></span></p><button type="button" class="link" data-out>로그아웃</button><a id="toAdmin" class="cta" href="care-admin.html" hidden>간병인 청구자</a></div>
   <div id="hist" class="hist" hidden><h2>신청 내역</h2><ul id="histList"></ul></div>
   <form id="care" novalidate autocomplete="off">
+    <fieldset id="cgSet" hidden>
+      <legend>간병인</legend>
+      <div class="grid">
+        <div class="f"><label for="cgName">간병인 성명</label><input id="cgName" name="cgName" maxlength="20"><p class="err" id="cgName-e" hidden></p></div>
+        <div class="f"><label for="cgBirth">간병인 생년월일</label><input id="cgBirth" name="cgBirth" placeholder="숫자 8자리" inputmode="numeric" maxlength="10"><p class="err" id="cgBirth-e" hidden></p></div>
+        <div class="f"><label for="cgTel">간병인 연락처</label><input id="cgTel" name="cgTel" type="tel" inputmode="numeric" maxlength="13"><p class="err" id="cgTel-e" hidden></p></div>
+      </div>
+    </fieldset>
+
     <fieldset>
       <legend>간병인 재직</legend>
       <div class="grid">
@@ -155,7 +164,7 @@
       </section>
       <section class="consent">
         <h3>확인</h3>
-        <label><input type="checkbox" id="agPatient" name="agPatient"><span>환자 본인에게 위 내용을 알리고 동의를 받았습니다. 환자가 만 14세 미만이면 부모 등 법정대리인의 동의를 받았습니다.</span></label><p class="err" id="agPatient-e" hidden></p>
+        <label><input type="checkbox" id="agPatient" name="agPatient"><span><span id="agWho">환자</span> 본인에게 위 내용을 알리고 동의를 받았습니다. 환자가 만 14세 미만이면 부모 등 법정대리인의 동의를 받았습니다.</span></label><p class="err" id="agPatient-e" hidden></p>
         <label><input type="checkbox" id="okFact" name="okFact"><span>입력한 내용은 실제 재직·간병 사실과 같습니다. 사실과 다른 서류로 보험금을 청구하면 보험사기방지 특별법에 따라 처벌받을 수 있음을 확인했습니다.</span></label><p class="err" id="okFact-e" hidden></p>
       </section>
       <p class="hint">동의를 철회하거나 정보의 열람·정정·삭제를 원하시면 천안지사(010-5776-1106, insu.law.sw0410@gmail.com)로 연락해 주세요. 입력한 정보는 Supabase(회원·신청 정보 보관)와 Google(메일 발송·보관)의 시스템에서 처리되며, 해외 서버가 이용될 수 있습니다.</p>
@@ -176,7 +185,7 @@
 
 <script src="site.js"></script>
 <script src="bosang/js/lib.js"></script>
-<script src="care-api.js?v=11"></script>
-<script src="care.js?v=11"></script>
+<script src="care-api.js?v=12"></script>
+<script src="care.js?v=12"></script>
 </body>
 </html>

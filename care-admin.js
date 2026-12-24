@@ -27,7 +27,6 @@
       <em class="${m.status}">${LABEL[m.status]}</em><div class="acts">${m.status === "approved" ? `<button type="button" class="link" data-mem="${m.id}" data-to="blocked">차단</button>` : `<button type="button" class="cta" data-mem="${m.id}" data-to="approved">차단 해제</button>`}</div></div>`).join("") || '<p class="hint">아직 가입한 회원이 없습니다.</p>';
   }
 
-  const fileName = (p, ext = "pdf") => `간병인청구_${p.cgName}_${p.ptName}_${p.from.replace(/-/g, "")}.${ext}`.replace(/[\\/:*?"<>|\s]/g, "");
   let slips = []; // 이체확인증 (JPEG dataURL)
   async function open(r) {
     cur = r; slips = [];
@@ -49,9 +48,9 @@
     if (!$("#okFirm").checked) return say("dlgMsg", "재직과 간병 사실을 확인한 뒤 체크해 주세요.");
     btn.disabled = true;
     try {
-      const cs = await CareDocs.render(CareDocs.prepare(r.data, ymd()), seal), pdf = await makePdf([...cs.map(c => c.toDataURL("image/jpeg", .88)), ...slips]);
+      const pdf = await CareDocs.pdf(CareDocs.prepare(r.data, ymd()), slips, seal);
       await api.rpc("care_admin_finish", { p_id: r.id, p_pdf: await b64(pdf) });
-      download(pdf, fileName(r.data));
+      download(pdf, CareDocs.fileName(r.data));
       $("#dlg").close(); await load();
     } catch (e) { say("dlgMsg", e.msg || "처리하지 못했습니다. 다시 시도해 주세요."); } finally { btn.disabled = false; }
   }
@@ -73,11 +72,8 @@
         const r = S.requests.find(r => r.id === (o.pdf || o.hwp)), v = CareDocs.prepare(r.data, ymd(r.done ? new Date(r.done) : new Date())); let out;
         if (o.hwp) out = CareHwpx.build(v);
         else if (r.status === "done") out = new Blob([dataUrlBytes("," + await api.rpc("care_pdf", { p_id: r.id }))], { type: "application/pdf" });
-        else {
-          const [cs, got] = await Promise.all([CareDocs.render(v), r.files ? api.rpc("care_files", { p_id: r.id }) : []]);
-          out = await makePdf([...cs.map(c => c.toDataURL("image/jpeg", .88)), ...got.map(x => "data:image/jpeg;base64," + x)]);
-        }
-        b.disabled = false; return download(out, fileName(r.data, o.hwp ? "hwpx" : "pdf"));
+        else out = await CareDocs.pdf(v, (r.files ? await api.rpc("care_files", { p_id: r.id }) : []).map(x => "data:image/jpeg;base64," + x));
+        b.disabled = false; return download(out, CareDocs.fileName(r.data, o.hwp ? "hwpx" : "pdf"));
       }
       o.del ? await api.rpc("care_admin_delete", { p_id: o.del }) : await api.rpc("care_admin_member", { p_id: o.mem, p_status: o.to }); await load(); }
     catch (err) { alert(err.msg || "파일을 만들지 못했습니다. 다시 시도해 주세요."); b.disabled = false; }

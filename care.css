@@ -41,7 +41,7 @@
 .result.bad b { color:#b3261e; }
 .result a.cta { display:block; margin-top:16px; text-align:center; font-size:17px; color:#fff; padding:14px; }
 .care a.cta { color:#fff; }
-.result button { margin-top:14px; font-family:inherit; min-height:44px; }
+.result button { margin:14px 6px 0 0; font-family:inherit; min-height:44px; }
 /* 로그인·가입·신청 내역 */
 .care [hidden] { display:none !important; }
 .care section { padding:0; }

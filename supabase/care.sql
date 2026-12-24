@@ -24,6 +24,9 @@ update public.care_members set status = 'approved' where status = 'pending';
 alter table public.care_requests add column if not exists staff_id text;
 alter table public.care_requests add column if not exists staff_name text;
 alter table public.care_requests add column if not exists files jsonb not null default '[]';
+-- 직원이 대신 신청하면 member_id는 비우고 입력한 직원을 남깁니다
+alter table public.care_requests alter column member_id drop not null;
+alter table public.care_requests add column if not exists entered_by uuid;
 create index if not exists care_requests_member on public.care_requests (member_id, created_at desc);
 create table if not exists public.care_config (k text primary key, v text not null);
 alter table public.care_members enable row level security;
@@ -87,10 +90,11 @@ $$;
 drop function if exists public.care_submit(jsonb);
 drop function if exists public.care_submit(jsonb, text, jsonb);
 create or replace function public.care_submit(p jsonb, p_staff text, p_files jsonb) returns text language plpgsql security definer set search_path = '' as $$
-declare m public.care_members; d jsonb; n int; today date := (now() at time zone 'Asia/Seoul')::date; prev date; cur date; f date; t date; who text;
+declare m public.care_members; d jsonb; n int; today date := (now() at time zone 'Asia/Seoul')::date; prev date; cur date; f date; t date; who text; agent boolean;
 begin
   select * into m from public.care_members where id = auth.uid() for update;
-  if m.id is null or m.status <> 'approved' then raise exception 'not_member' using errcode = '42501'; end if;
+  agent := m.id is null and public.care_role() is not null; -- 업무툴 승인 직원이 대신 신청
+  if not agent and (m.id is null or m.status <> 'approved') then raise exception 'not_member' using errcode = '42501'; end if;
   if (select count(*) from public.care_requests where member_id = m.id and created_at > now() - interval '1 day') >= 10 then raise exception 'too_many'; end if;
   if jsonb_typeof(p -> 'days') is distinct from 'array' or length(p::text) > 30000 then raise exception 'bad_data'; end if;
   n := jsonb_array_length(p -> 'days'); f := (p ->> 'from')::date; t := (p ->> 'to')::date;
@@ -111,8 +115,11 @@ begin
   if coalesce(length(who), 0) not between 2 and 20 then raise exception 'bad_staff'; end if;
   if jsonb_typeof(p_files) is distinct from 'array' or jsonb_array_length(p_files) > 10 or length(p_files::text) > 8500000
     or exists (select 1 from jsonb_array_elements(p_files) x where coalesce(x #>> '{}', '') !~ '^/9j/') then raise exception 'bad_files'; end if;
-  -- 간병인 인적사항은 화면 입력이 아니라 가입한 회원정보를 씁니다
-  insert into public.care_requests (member_id, staff_id, staff_name, files, data) values (m.id, public.care_staff_id(who), who, p_files, p || jsonb_build_object('cgName', m.name, 'cgBirth', m.birth, 'cgTel', m.phone));
+  -- 간병인 인적사항: 회원은 화면 입력이 아니라 가입한 회원정보를 쓰고, 직원이 대신 신청할 때만 입력값을 씁니다
+  if agent then
+    if coalesce(length(p ->> 'cgName'), 0) not between 1 and 20 or coalesce(p ->> 'cgBirth', '') !~ '^\d{8}$' or coalesce(p ->> 'cgTel', '') !~ '^[0-9-]{9,13}$' then raise exception 'bad_data'; end if;
+  else p := p || jsonb_build_object('cgName', m.name, 'cgBirth', m.birth, 'cgTel', m.phone); end if;
+  insert into public.care_requests (member_id, entered_by, staff_id, staff_name, files, data) values (m.id, auth.uid(), public.care_staff_id(who), who, p_files, p);
   return public.care_phone(public.care_staff_id(who));
 end $$;
 
@@ -122,7 +129,7 @@ create or replace function public.care_my_requests() returns jsonb language sql 
 $$;
 
 /* ---------- 관리자 ---------- */
--- 관리자는 전체, 담당 직원은 자기에게 온 신청만 봅니다 (회원 명단·인감은 관리자만)
+-- 관리자는 전체, 직원은 자기가 담당이거나 직접 넣은 신청만 봅니다 (회원 명단·인감은 관리자만)
 create or replace function public.care_admin_list() returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare r text := public.care_role(); boss boolean := r = 'admin';
 begin
@@ -130,19 +137,19 @@ begin
   return jsonb_build_object('admin', boss,
     'members', case when boss then (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'email', email, 'name', name, 'birth', birth, 'phone', phone, 'status', status, 'at', created_at) order by created_at desc), '[]') from public.care_members) else '[]' end,
     'requests', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'data', data, 'status', status, 'reason', reason, 'at', created_at, 'done', decided_at, 'staff', staff_name, 'files', jsonb_array_length(files), 'pdf', pdf is not null) order by created_at desc), '[]')
-      from (select * from public.care_requests where boss or public.care_mine(staff_id, staff_name) order by created_at desc limit 300) q),
+      from (select * from public.care_requests where boss or entered_by = auth.uid() or public.care_mine(staff_id, staff_name) order by created_at desc limit 300) q),
     'seal', case when boss then (select v from public.care_config where k = 'seal') end);
 end $$;
 
 create or replace function public.care_files(p_id uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
   if public.care_role() is null then raise exception 'not_staff' using errcode = '42501'; end if;
-  return (select files from public.care_requests where id = p_id and (public.care_role() = 'admin' or public.care_mine(staff_id, staff_name)));
+  return (select files from public.care_requests where id = p_id and (public.care_role() = 'admin' or entered_by = auth.uid() or public.care_mine(staff_id, staff_name)));
 end $$;
 create or replace function public.care_pdf(p_id uuid) returns text language plpgsql stable security definer set search_path = '' as $$
 begin
   if public.care_role() is null then raise exception 'not_staff' using errcode = '42501'; end if;
-  return (select pdf from public.care_requests where id = p_id and (public.care_role() = 'admin' or public.care_mine(staff_id, staff_name)));
+  return (select pdf from public.care_requests where id = p_id and (public.care_role() = 'admin' or entered_by = auth.uid() or public.care_mine(staff_id, staff_name)));
 end $$;
 
 create or replace function public.care_admin_contacts(p_names jsonb) returns jsonb language plpgsql stable security definer set search_path = '' as $$
