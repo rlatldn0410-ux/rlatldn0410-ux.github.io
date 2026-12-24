@@ -4,24 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>간병인 신청관리 | 약관본부 천안지사</title>
+<title>간병인 청구자 | 약관본부 천안지사</title>
 <link rel="icon" href="mark-yakgwan.png" type="image/png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="cheonan.css">
-<link rel="stylesheet" href="care.css?v=4">
+<link rel="stylesheet" href="care.css?v=6">
 </head>
 <body>
 <nav class="top"><div class="rail"><a class="brand" href="app.html">← 업무툴</a><span id="meBox" class="hint"></span></div></nav>
 <main class="rail care admin">
-  <h1>간병인 신청관리</h1>
+  <h1>간병인 청구자</h1>
   <p id="gate" class="hint" role="status">불러오는 중…</p>
   <div id="main" hidden>
     <section><h2>청구 신청 <span id="nReq"></span></h2><div id="reqs"></div></section>
     <div id="boss">
     <section><h2>회원 <span id="nMem"></span></h2><div id="mems"></div></section>
     <section><h2>담당자 문자 연결</h2>
-      <p class="hint">업무툴에 같은 이름과 휴대폰 번호로 등록되고 승인된 직원에게 문자가 갑니다. 연결되지 않은 담당자의 신청은 지사 메일로 옵니다.</p>
+      <p class="hint">업무툴에 같은 이름과 휴대폰 번호로 등록되고 승인된 직원만 연결됩니다. 연결된 담당자는 신청자가 신청할 때 문자 앱에 번호가 자동으로 들어갑니다.</p>
       <ul id="contacts" class="contacts"></ul>
     </section>
     <section><h2>인감</h2>
@@ -42,8 +42,9 @@
   </footer>
 </dialog>
 <script src="bosang/js/lib.js"></script>
-<script src="care-api.js?v=4"></script>
-<script src="care-docs.js?v=4"></script>
-<script src="care-admin.js?v=4"></script>
+<script src="care-api.js?v=6"></script>
+<script src="care-docs.js?v=6"></script>
+<script src="care-hwpx.js?v=6"></script>
+<script src="care-admin.js?v=6"></script>
 </body>
 </html>

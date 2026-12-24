@@ -1,4 +1,4 @@
-/* 간병인 청구양식 (회원용): 가입 신청 → 관리자 승인 → 청구 신청
+/* 간병인 청구 (회원용): 가입 신청 → 관리자 승인 → 청구 신청
    서류는 관리자 화면(care-admin.html)에서 내용을 확인한 뒤 만들어집니다. */
 (() => {
   const AGREE_V = "2026-12-24"; // 동의서 문구를 고치면 날짜를 바꿔 주세요 (어떤 동의서에 동의했는지 함께 저장)
@@ -40,7 +40,21 @@
   $("#tabIn").onclick = () => tab(false); $("#tabUp").onclick = () => tab(true);
   $$("[data-out]").forEach(b => { b.onclick = async () => { await api.logout(); location.reload(); }; });
 
+  // 업무툴(app.html)에 로그인한 직원·관리자는 가입 없이 양식을 봅니다 (신청은 서버가 회원만 받음)
+  function staffUser() {
+    try {
+      const s = JSON.parse((localStorage.getItem("bj_keep") !== "0" ? localStorage : sessionStorage).getItem("bj_sess")), c = JSON.parse(localStorage.getItem("bj_me"));
+      return s?.rt && c?.me && c.uid === s.uid && c.me.status === "approved" ? c.me : null;
+    } catch { return null; }
+  }
+  let preview = false;
   async function start() {
+    const boss = staffUser();
+    if (!api.signedIn() && boss) {
+      preview = true; $("#meName").textContent = boss.name || "직원"; $("#meInfo").textContent = "업무툴 로그인으로 보는 중";
+      $("#v-member [data-out]").hidden = true; $("#toAdmin").hidden = false; $("#go").disabled = true; $("#go").textContent = "신청은 간병인 회원만 할 수 있습니다";
+      return view("member");
+    }
     if (!api.signedIn()) return view("auth");
     try {
       const me = await api.rpc("care_me");
@@ -51,7 +65,7 @@
         return view("wait");
       }
       $("#meName").textContent = me.name; $("#meInfo").textContent = `${me.birth} · ${me.phone}`;
-      view("member"); history(); staffList();
+      view("member"); history();
     } catch (e) {
       if (e.login) { view("auth"); return say("inMsg", "다시 로그인해 주세요."); }
       view("auth"); say("inMsg", e.msg);
@@ -64,13 +78,7 @@
     $("#histList").innerHTML = rows.map(r => `<li><span><b>${esc(r.ptName)}</b> ${esc(r.from)} ~ ${esc(r.to)}</span><em class="${esc(r.status)}">${LABEL[r.status]}</em>${r.reason ? `<p>${esc(r.reason)}</p>` : ""}</li>`).join("");
   }
 
-  async function staffList() {
-    try {
-      const rows = await api.rpc("care_staff"), old = form.elements.staff?.value;
-      $("#staff").innerHTML = rows.map(n => `<label><input type="radio" name="staff" value="${esc(n)}" ${n === old ? "checked" : ""}><span>${esc(n)} 담당자</span></label>`).join("");
-      if (!rows.length) fail("staff", "선택할 수 있는 담당자가 없습니다. 천안지사로 문의해 주세요.");
-    } catch { fail("staff", "담당자 목록을 불러오지 못했습니다. 새로고침해 주세요."); }
-  }
+  $("#staff").innerHTML = CARE_STAFF.map(n => `<label><input type="radio" name="staff" value="${esc(n)}"><span>${esc(n)} 담당자</span></label>`).join("");
 
   /* ---------- 이체확인증: 기기 안에서 장마다 JPEG로 바꿔 보냅니다 ---------- */
   const MAX_PAGES = 10, MAX_CHARS = 8e6;
@@ -112,7 +120,7 @@
         files.push({ name: f.name, pages });
       } catch (err) { bad.push(`${f.name}: ${err.msg || "파일을 읽지 못했습니다."}`); }
     }
-    el.disabled = false; $("#go").disabled = false; drawFiles(); fail("files", bad.join("\n"));
+    el.disabled = false; $("#go").disabled = preview; drawFiles(); fail("files", bad.join("\n"));
   });
   $("#fileList").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { files.splice(+b.dataset.rm, 1); drawFiles(); fail("files", ""); } });
 
@@ -213,7 +221,7 @@
     $$(".err", form).forEach(e => fail(e.id.slice(0, -2), bad[e.id.slice(0, -2)] || ""));
     const first = $$(".err", form).find(e => !e.hidden);
     if (first) {
-      const id = first.id.slice(0, -2), el = id === "sex" || id === "staff" ? $(`[name=${id}]`) || first : id === "log" ? $("#log [aria-invalid=true]") || first : $("#" + id);
+      const id = first.id.slice(0, -2), el = id === "sex" || id === "staff" ? $(`[name=${id}]`) : id === "log" ? $("#log [aria-invalid=true]") || first : $("#" + id);
       el.focus({ preventScroll: true }); (id === "log" ? el : first).scrollIntoView({ block: "center" });
     }
     return !first;
@@ -225,15 +233,24 @@
     ["from", "to", "jobFrom", "jobTo"].forEach(id => { form.elements[id].max = ymd(); });
     files = []; drawFiles(); drawLog(); total();
   }
+  // 신청자 휴대폰의 문자 앱을 담당자 번호·문구를 채워 엽니다. 전송은 신청자가 누릅니다
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), MOBILE = IOS || /Android/.test(navigator.userAgent);
+  const smsLink = (to, body) => `sms:${to}${IOS ? "&" : "?"}body=${encodeURIComponent(body)}`;
   form.addEventListener("submit", async e => {
     e.preventDefault();
     const v = collect(), go = $("#go"), out = $("#result"); if (go.disabled || !validate(v)) return;
+    let textStaff = "";
     go.disabled = true; go.textContent = "보내는 중…";
     try {
       const { ds, worked, jobNow, today, ...p } = v;
-      await api.rpc("care_submit", { p: { ...p, agree: AGREE_V, days: worked.map(r => ({ d: r.d, h: r.h, t: TASKS.filter(k => r.t[k]) })) }, p_staff: form.elements.staff.value, p_files: files.flatMap(f => f.pages.map(u => u.split(",")[1])) });
-      reset(); history();
-      out.className = "result"; out.innerHTML = "<b>신청이 접수됐습니다</b><p>담당자에게 알려 드립니다. 내용을 확인한 뒤 서류를 준비합니다. 진행 상황은 위쪽 신청 내역에서 볼 수 있습니다.</p>";
+      const who = form.elements.staff.value;
+      const phone = await api.rpc("care_submit", { p: { ...p, agree: AGREE_V, days: worked.map(r => ({ d: r.d, h: r.h, t: TASKS.filter(k => r.t[k]) })) }, p_staff: form.elements.staff.value, p_files: files.flatMap(f => f.pages.map(u => u.split(",")[1])) });
+      reset(); history(); textStaff = phone && smsLink(phone, `간병인 신청 완료했습니다. (${$("#meName").textContent})`);
+      out.className = "result";
+      out.innerHTML = `<b>신청이 접수됐습니다</b>` + (!phone ? `<p>${esc(who)} 담당자의 휴대폰 번호가 등록되지 않아 문자는 열리지 않습니다. 신청 내용은 천안지사로 전달됐습니다.</p>`
+        : MOBILE ? `<p>문자 앱이 열리면 <strong>전송</strong>을 눌러 ${esc(who)} 담당자에게 알려 주세요. 열리지 않으면 아래 버튼을 눌러 주세요.</p><a class="cta" href="${esc(textStaff)}">담당자에게 문자 보내기</a>`
+        : `<p>휴대폰으로 ${esc(who)} 담당자(${esc(fmtPhone(phone))})에게 「간병인 신청 완료했습니다」라고 문자를 보내 주세요.</p>`);
+      if (phone && MOBILE) location.href = textStaff;
     } catch (err) {
       out.className = "result bad"; out.innerHTML = `<b>신청이 전송되지 않았습니다</b><p>${esc(err.msg)} 입력한 내용은 그대로 있습니다.</p>`;
     } finally {

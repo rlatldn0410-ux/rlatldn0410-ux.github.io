@@ -50,7 +50,7 @@ const CareDocs = (() => {
     x.globalCompositeOperation = "multiply"; x.drawImage(seal, cx - w / 2, cy - h / 2, w, h); x.globalCompositeOperation = "source-over";
   }
   // 재직증명서·간병확인서 공통 틀. 원본 양식과 같은 위치·비율입니다.
-  function certificate(title, titleW, rows, statement, date, seal) {
+  function certificate({ title, titleW, rows, statement, date, ceo }, seal) {
     const { c, x } = page(724);
     x.lineWidth = 1; x.strokeRect(L, Y[0], R - L, Y[8] - Y[0]);
     spread(x, title, 362, 171, 30, titleW);
@@ -68,62 +68,69 @@ const CareDocs = (() => {
       } else text(x, r.a, 411, m, 14.5, { w: 468, weight: r.red ? 700 : 400, color: r.red ? "#e00000" : "#000" });
     });
     text(x, statement, 366, 593, 14.5); text(x, date, 366, 663, 14.5);
-    text(x, `대표자 성명 :  ${[...CEO].join(" ")}`, 472, 825, 14.5, { align: "right" });
+    text(x, `대표자 성명 :  ${[...ceo].join(" ")}`, 472, 825, 14.5, { align: "right" });
     stamp(x, seal, 516, 806, 75, 825);
     return c;
   }
 
-  const employment = (v, seal) => certificate("재직증명서", 266, [
-    { label: "회사명", a: FIRM, pair: "대표자", b: CEO },
-    { label: "소속", a: "간병인", pair: "직위", b: "간병인" },
-    { label: "성명", a: v.cgName, pair: "생년월일", b: v.cgBirth },
-    { label: "담당업무", a: "간호, 간병, 환자 수발" },
-    { label: "재직기간", a: v.jobFrom ? kDate(v.jobFrom) + "부터" : "", b: v.jobNow ? "현재까지" : v.jobTo ? kDate(v.jobTo) + "까지" : "" },
-    { label: "용도", a: "보험사 제출용", red: true },
-  ], "위와 같이 재직을 증명합니다.", kDate(v.today), seal);
+  // 서류에 들어가는 글. PDF(여기)와 한글파일(care-hwpx.js)이 같이 씁니다
+  function sheet(v) {
+    const date = kDate(v.today), dot = s => s.replace(/-/g, "."), out = [
+      { title: "재직증명서", titleW: 266, statement: "위와 같이 재직을 증명합니다.", date, ceo: CEO, rows: [
+        { label: "회사명", a: FIRM, pair: "대표자", b: CEO },
+        { label: "소속", a: "간병인", pair: "직위", b: "간병인" },
+        { label: "성명", a: v.cgName, pair: "생년월일", b: v.cgBirth },
+        { label: "담당업무", a: "간호, 간병, 환자 수발" },
+        { label: "재직기간", a: v.jobFrom ? kDate(v.jobFrom) + "부터" : "", b: v.jobNow ? "현재까지" : v.jobTo ? kDate(v.jobTo) + "까지" : "" },
+        { label: "용도", a: "보험사 제출용", red: true },
+      ] },
+      { title: "간병확인서", titleW: 204, statement: "상기 사실을 확인합니다.", date, ceo: CEO, rows: [
+        { label: "회사명", a: FIRM, pair: "대표자", b: CEO },
+        { label: "병원", a: v.hospital, pair: "환자", b: v.ptName },
+        { label: "간병인", a: v.cgName, pair: "생년월일", b: v.cgBirth },
+        { label: "간병기간", a: v.ds.length ? `${kDate(v.from)} ~ ${kDate(v.to)}${v.worked.length ? ` (${v.worked.length}일간)` : ""}` : "" },
+        { label: "간병료", a: v.total ? `일금 ${hangul(v.total)}원정` : "", b: v.total ? `￦ ${won(v.total)}원` : "" },
+        { a: v.worked.length && v.fee ? (v.same ? `( 1일X${v.worked[0].h}시간, 간병료 ${won(v.fee)}원 )` : `( 총 ${v.sum}시간, 1일 간병료 ${won(v.fee)}원 )`) : "" },
+      ] }];
+    for (let i = 0; i < Math.max(1, v.worked.length); i += ROWS) out.push({
+      ptName: v.ptName, sex: v.sex, ptBirth: v.ptBirth, date, ceo: CEO,
+      info: [["간병일자", v.ds.length ? `${dot(v.from)} ~ ${dot(v.to)}` : "", "간병기간", v.worked.length ? `${v.worked.length}일간` : ""],
+        ["간병인 성명", v.cgName, "환자와의 관계", v.relation], ["간병인 연락처", v.cgTel, "소속업체", FIRM]],
+      days: Array.from({ length: ROWS }, (_, k) => v.worked[i + k]).map(w => ({ date: w ? w.d.slice(5).replace("-", "/") : "", h: w ? String(w.h) : "", tasks: TASKS.map(k => [k === "기타" ? k : k + "보조", !!w?.t[k]]) })),
+    });
+    return out;
+  }
 
-  const confirmation = (v, seal) => certificate("간병확인서", 204, [
-    { label: "회사명", a: FIRM, pair: "대표자", b: CEO },
-    { label: "병원", a: v.hospital, pair: "환자", b: v.ptName },
-    { label: "간병인", a: v.cgName, pair: "생년월일", b: v.cgBirth },
-    { label: "간병기간", a: v.ds.length ? `${kDate(v.from)} ~ ${kDate(v.to)}${v.worked.length ? ` (${v.worked.length}일간)` : ""}` : "" },
-    { label: "간병료", a: v.total ? `일금 ${hangul(v.total)}원정` : "", b: v.total ? `￦ ${won(v.total)}원` : "" },
-    { a: v.worked.length && v.fee ? (v.same ? `( 1일X${v.worked[0].h}시간, 간병료 ${won(v.fee)}원 )` : `( 총 ${v.sum}시간, 1일 간병료 ${won(v.fee)}원 )`) : "" },
-  ], "상기 사실을 확인합니다.", kDate(v.today), seal);
-
-  function diary(v, part, seal) {
+  function diary(f, seal) {
     const { c, x } = page(1248), blue = "#a9c3df", l = 90, r = 1160;
     const box = (a, t, b, m, fill) => { if (fill) { x.fillStyle = fill; x.fillRect(a, t, b - a, m - t); x.fillStyle = "#000"; } x.lineWidth = 2; x.strokeRect(a, t, b - a, m - t); };
     const th = (a, t, b, m, s) => { box(a, t, b, m, blue); text(x, s, (a + b) / 2, (t + m) / 2, 22, { weight: 700, w: b - a - 12 }); };
     const td = (a, t, b, m, s) => { box(a, t, b, m); text(x, s, (a + b) / 2, (t + m) / 2, 22, { w: b - a - 16 }); };
     text(x, "(간병인/간병업체 작성용)", l, 178, 26, { align: "left" });
     box(l, 234, r, 304); text(x, "간병 일지", 625, 270, 40, { weight: 700 });
-    th(l, 346, 263, 389, "환자명"); td(263, 346, 411, 389, v.ptName); th(411, 346, 482, 389, "성별");
+    th(l, 346, 263, 389, "환자명"); td(263, 346, 411, 389, f.ptName); th(411, 346, 482, 389, "성별");
     box(482, 346, 660, 389); [["(", 512], ["남", 541], ["/", 571], ["여", 601], [")", 630]].forEach(([s, cx]) => text(x, s, cx, 368, 22));
-    if (v.sex) { x.lineWidth = 2.5; x.beginPath(); x.arc(v.sex === "남" ? 541 : 601, 367, 17, 0, 7); x.stroke(); }
-    th(660, 346, 803, 389, "생년월일"); td(803, 346, r, 389, v.ptBirth);
-    const dot = s => s.replace(/-/g, ".");
-    [["간병일자", v.ds.length ? `${dot(v.from)} ~ ${dot(v.to)}` : "", "간병기간", v.worked.length ? `${v.worked.length}일간` : ""],
-     ["간병인 성명", v.cgName, "환자와의 관계", v.relation], ["간병인 연락처", v.cgTel, "소속업체", FIRM]].forEach((q, i) => {
+    if (f.sex) { x.lineWidth = 2.5; x.beginPath(); x.arc(f.sex === "남" ? 541 : 601, 367, 17, 0, 7); x.stroke(); }
+    th(660, 346, 803, 389, "생년월일"); td(803, 346, r, 389, f.ptBirth);
+    f.info.forEach((q, i) => {
       const t = 389 + i * 43.5, b = t + 43.5;
       th(l, t, 263, b, q[0]); td(263, t, 554, b, q[1]); th(554, t, 722, b, q[2]); td(722, t, r, b, q[3]);
     });
     const top = 598, head = 78, rh = 87;
     th(l, top, 247, top + head, "간병일자"); th(247, top, 390, top + head, "간병시간"); th(390, top, r, top + head, "간병 업무");
     for (let i = 0; i < ROWS; i++) {
-      const t = top + head + i * rh, m = t + rh / 2, w = part[i];
-      td(l, t, 247, t + rh, w ? w.d.slice(5).replace("-", "/") : ""); box(247, t, 390, t + rh); box(390, t, r, t + rh);
-      line(x, 270, m + 13, 334, m + 13); if (w) text(x, String(w.h), 302, m, 22, { w: 60 }); text(x, "시간", 358, m, 22);
-      TASKS.forEach((k, j) => {
-        const cx = [442, 588, 735, 883, 1031][j], s = k === "기타" ? k : k + "보조", bx = cx + (k === "기타" ? 56 : 99);
+      const t = top + head + i * rh, m = t + rh / 2, w = f.days[i];
+      td(l, t, 247, t + rh, w.date); box(247, t, 390, t + rh); box(390, t, r, t + rh);
+      line(x, 270, m + 13, 334, m + 13); if (w.h) text(x, w.h, 302, m, 22, { w: 60 }); text(x, "시간", 358, m, 22);
+      w.tasks.forEach(([s, on], j) => {
+        const cx = [442, 588, 735, 883, 1031][j], bx = cx + (s === "기타" ? 56 : 99);
         text(x, s, cx, m, 21, { align: "left", w: 88 }); x.lineWidth = 2; x.strokeRect(bx, m - 8, 17, 17);
-        if (w?.t[k]) { x.lineWidth = 3.5; x.beginPath(); x.moveTo(bx + 2, m); x.lineTo(bx + 8, m + 7); x.lineTo(bx + 19, m - 12); x.stroke(); }
+        if (on) { x.lineWidth = 3.5; x.beginPath(); x.moveTo(bx + 2, m); x.lineTo(bx + 8, m + 7); x.lineTo(bx + 19, m - 12); x.stroke(); }
         if (j < 4) text(x, "/", bx + 31, m, 21);
       });
     }
-    const [yy, mm, dd] = v.today.split("-");
-    text(x, "작성일시 :", 667, 1603, 24, { align: "left" }); text(x, `${yy}년   ${mm}월   ${dd}일`, 1132, 1603, 24, { align: "right" });
-    text(x, "작 성 자 :", 667, 1650, 24, { align: "left" }); text(x, [...CEO].join(" "), 960, 1654, 34);
+    text(x, "작성일시 :", 667, 1603, 24, { align: "left" }); text(x, f.date.replace(/ /g, "   "), 1132, 1603, 24, { align: "right" });
+    text(x, "작 성 자 :", 667, 1650, 24, { align: "left" }); text(x, [...f.ceo].join(" "), 960, 1654, 34);
     stamp(x, seal, 1096, 1660, 78);
     return c;
   }
@@ -132,9 +139,7 @@ const CareDocs = (() => {
   async function render(v, seal) {
     const chars = `재직증명서간병확인서일지회사명대표자소속위성생년월담당업무호환수발기간용도보험제출부터까현와같이을합니다상실원료금정총관계연락처체시남여식활동배변생기타조/~()[]:.,X￦${FIRM}${CEO}${hangul(v.total)}${v.cgName}${v.ptName}${v.hospital}${v.relation}0123456789`;
     if (document.fonts) await Promise.race([Promise.all([400, 700].map(w => document.fonts.load(`${w} 20px "Pretendard Variable"`, chars))).catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
-    const out = [employment(v, seal), confirmation(v, seal)];
-    for (let i = 0; i < Math.max(1, v.worked.length); i += ROWS) out.push(diary(v, v.worked.slice(i, i + ROWS), seal));
-    return out;
+    return sheet(v).map(f => f.days ? diary(f, seal) : certificate(f, seal));
   }
 
   // 큰 서류를 화면 크기로 부드럽게 줄입니다 (그대로 줄이면 가는 선이 끊겨 보임)
@@ -143,5 +148,5 @@ const CareDocs = (() => {
     const o = document.createElement("canvas"); o.width = w; o.height = Math.round(w * H / W);
     const x = o.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(c, 0, 0, o.width, o.height); return o;
   }
-  return { prepare, render, shrink, won };
+  return { prepare, sheet, render, shrink, won };
 })();

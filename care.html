@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>간병인 청구양식 | 프라임에셋 약관본부 천안지사</title>
+<title>간병인 청구 | 프라임에셋 약관본부 천안지사</title>
 <meta name="description" content="간병인 회원 전용 청구 신청 화면입니다.">
 <link rel="icon" href="mark-yakgwan.png" type="image/png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="cheonan.css">
-<link rel="stylesheet" href="care.css?v=4">
+<link rel="stylesheet" href="care.css?v=6">
 </head>
 <body>
 
@@ -23,7 +23,7 @@
       <a href="about.html">소개</a>
       <a href="contact.html">문의</a>
       <a href="careers.html">입사문의</a>
-      <a href="care.html" aria-current="page">간병인 청구양식</a>
+      <a href="care.html" aria-current="page">간병인 청구</a>
       <a href="cases.html">약관본부 AI</a>
       <a href="members.html">직원 전용</a>
     </div>
@@ -34,7 +34,7 @@
 
 <header class="hero short">
   <div class="rail">
-    <h1>간병인 청구양식</h1>
+    <h1>간병인 청구</h1>
     <p class="sub">가입이 승인된 간병인 회원만 작성할 수 있습니다.</p>
   </div>
 </header>
@@ -82,7 +82,7 @@
   </section>
 
   <div id="v-member" hidden>
-  <div class="who"><p><b id="meName"></b> <span id="meInfo"></span></p><button type="button" class="link" data-out>로그아웃</button></div>
+  <div class="who"><p><b id="meName"></b> <span id="meInfo"></span></p><button type="button" class="link" data-out>로그아웃</button><a id="toAdmin" class="cta" href="care-admin.html" hidden>간병인 청구자</a></div>
   <div id="hist" class="hist" hidden><h2>신청 내역</h2><ul id="histList"></ul></div>
   <form id="care" novalidate autocomplete="off">
     <fieldset>
@@ -131,7 +131,7 @@
 
     <fieldset>
       <legend>담당자</legend>
-      <p class="hint" id="staffHint">담당자를 선택하면 신청 내용이 담당자에게 전달됩니다.</p>
+      <p class="hint" id="staffHint">담당자를 한 명 선택해 주세요. 신청하면 담당자에게 보낼 문자가 열립니다.</p>
       <div id="staff" class="staff" role="radiogroup" aria-label="담당자"></div>
       <p class="err" id="staff-e" hidden></p>
     </fieldset>
@@ -158,7 +158,7 @@
         <label><input type="checkbox" id="agPatient" name="agPatient"><span>환자 본인에게 위 내용을 알리고 동의를 받았습니다. 환자가 만 14세 미만이면 부모 등 법정대리인의 동의를 받았습니다.</span></label><p class="err" id="agPatient-e" hidden></p>
         <label><input type="checkbox" id="okFact" name="okFact"><span>입력한 내용은 실제 재직·간병 사실과 같습니다. 사실과 다른 서류로 보험금을 청구하면 보험사기방지 특별법에 따라 처벌받을 수 있음을 확인했습니다.</span></label><p class="err" id="okFact-e" hidden></p>
       </section>
-      <p class="hint">동의를 철회하거나 정보의 열람·정정·삭제를 원하시면 천안지사(010-5776-1106, insu.law.sw0410@gmail.com)로 연락해 주세요. 입력한 정보는 Supabase(회원·신청 정보 보관)와 Google(메일 발송·보관), 솔라피(담당자 문자 알림)의 시스템에서 처리되며, 해외 서버가 이용될 수 있습니다.</p>
+      <p class="hint">동의를 철회하거나 정보의 열람·정정·삭제를 원하시면 천안지사(010-5776-1106, insu.law.sw0410@gmail.com)로 연락해 주세요. 입력한 정보는 Supabase(회원·신청 정보 보관)와 Google(메일 발송·보관)의 시스템에서 처리되며, 해외 서버가 이용될 수 있습니다.</p>
     </fieldset>
 
     <button class="cta big go" id="go" type="submit">신청하기</button>
@@ -176,7 +176,7 @@
 
 <script src="site.js"></script>
 <script src="bosang/js/lib.js"></script>
-<script src="care-api.js?v=4"></script>
-<script src="care.js?v=4"></script>
+<script src="care-api.js?v=6"></script>
+<script src="care.js?v=6"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* 업무툴 카테고리 정리 (app.html 전용)
    - 숨김: 청구 도우미 · 안내 문구함 · 업무 도구
-   - 추가: 보상관리(보험금 청구 / 청구내역) · 영업자료실 · 약관 비교(/yakgwan/)
+   - 추가: 보상관리(보험금 청구 / 청구내역) · 영업자료실 · 약관 비교(/yakgwan/) · 간병인 청구자(care-admin.html)
    업무툴 본체(app.js)는 건드리지 않고, 화면이 그려진 뒤 메뉴만 바꿉니다. */
 (function () {
   var HIDE = ["claim", "msg", "tools"];
@@ -69,11 +69,13 @@
     var bY = document.createElement("button"); bY.type = "button"; bY.dataset.link = "yakgwan"; bY.textContent = "약관 비교";
     bY.addEventListener("click", openYakgwan);
     bB.after(bY);
-    // ── 간병인 신청관리 (담당 직원은 자기에게 온 신청만 보입니다)
+    // ── 간병인 청구자 (담당 직원은 자기에게 온 신청만 보입니다)
     var who = null; try { who = JSON.parse(localStorage.getItem("bj_me") || "null").me; } catch (e) {}
-    if (who && who.status === "approved") {
-      var bC = document.createElement("button"); bC.type = "button"; bC.dataset.link = "care"; bC.textContent = "간병인 신청관리";
-      bC.addEventListener("click", function () { location.href = "care-admin.html"; });
+    var isStaff = !!(who && who.status === "approved");
+    function openCare() { location.href = "care-admin.html"; }
+    if (isStaff) {
+      var bC = document.createElement("button"); bC.type = "button"; bC.dataset.link = "care"; bC.textContent = "간병인 청구자";
+      bC.addEventListener("click", openCare);
       bY.after(bC);
     }
     var admin = nav.querySelector("[data-go=admin]");
@@ -123,6 +125,11 @@
         var c3 = document.createElement("button"); c3.type = "button"; c3.className = "s-card"; c3.dataset.link = "yakgwan";
         c3.innerHTML = '<div class="ic">📑</div><b>약관 비교</b><span>약관 PDF 두 개를 올리면 바뀐 조항과 문구를 찾아 표시</span>';
         c3.addEventListener("click", openYakgwan); gTools.append(c3);
+      }
+      if (isStaff && !document.querySelector(".pg[data-pg=home] .s-card[data-link=care]")) {
+        var c4 = document.createElement("button"); c4.type = "button"; c4.className = "s-card"; c4.dataset.link = "care";
+        c4.innerHTML = '<div class="ic">🏥</div><b>간병인 청구자</b><span>간병인이 신청한 서류를 PDF나 한글파일로 열기</span>';
+        c4.addEventListener("click", openCare); gClaim.append(c4);
       }
     }
     var home = document.querySelector(".pg[data-pg=home]");

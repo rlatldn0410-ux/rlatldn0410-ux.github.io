@@ -1,4 +1,4 @@
-/* 간병인 신청관리 (업무툴 직원용): 담당 직원은 자기에게 온 신청 확인·PDF 저장, 관리자는 회원 승인·날인까지
+/* 간병인 청구자 (업무툴 직원용): 담당 직원은 자기에게 온 신청 확인·PDF 저장, 관리자는 회원 승인·날인까지
    권한은 서버(supabase/care.sql)가 확인합니다. 로그인은 업무툴(app.html)과 같은 세션을 씁니다. */
 (() => {
   const box = () => localStorage.getItem("bj_keep") !== "0" ? localStorage : sessionStorage;
@@ -11,6 +11,7 @@
 
   async function load() {
     S = await api.rpc("care_admin_list");
+    if (S.admin) S.contacts = await api.rpc("care_admin_contacts", { p_names: CARE_STAFF });
     seal = S.seal ? await loadImg(S.seal) : null;
     $("#boss").hidden = !S.admin;
     $("#sealImg").hidden = !seal; if (seal) $("#sealImg").src = S.seal;
@@ -21,12 +22,12 @@
     const first = k => (a, b) => (b.status === k) - (a.status === k);
     $("#reqs").innerHTML = S.requests.sort(first("new")).map(r => `<div class="item"><div><b>${esc(r.data.cgName)}</b> · 환자 ${esc(r.data.ptName)}
       <small>${esc(r.data.hospital)} · ${esc(r.data.from)} ~ ${esc(r.data.to)} (${r.data.days.length}일)</small><small>담당 ${esc(r.staff || "-")} · 신청 ${day(r.at)}${r.files ? ` · 이체확인증 ${r.files}장` : ""}${r.reason ? ` · ${esc(r.reason)}` : ""}</small></div>
-      <em class="${r.status}">${LABEL[r.status]}</em><div class="acts">${r.status !== "done" ? `<button type="button" class="cta" data-open="${r.id}">${r.status === "new" ? "서류 확인" : "서류 보기"}</button>` : r.pdf ? `<button type="button" class="cta" data-pdf="${r.id}">PDF 저장</button>` : "<small>PDF는 메일에서 확인</small>"}${S.admin ? `<button type="button" class="link" data-del="${r.id}">삭제</button>` : ""}</div></div>`).join("") || '<p class="hint">아직 신청이 없습니다.</p>';
+      <em class="${r.status}">${LABEL[r.status]}</em><div class="acts">${r.status !== "done" ? `<button type="button" class="cta" data-open="${r.id}">${r.status === "new" ? "서류 확인" : "서류 보기"}</button>` : ""}${r.status === "rejected" ? "" : `${r.status === "done" && !r.pdf ? "<small>날인 PDF 보관기간(90일) 지남</small>" : `<button type="button" class="cta" data-pdf="${r.id}">PDF${r.status === "new" ? "(날인 전)" : ""}</button>`}<button type="button" class="cta" data-hwp="${r.id}">한글파일</button>`}${S.admin ? `<button type="button" class="link" data-del="${r.id}">삭제</button>` : ""}</div></div>`).join("") || '<p class="hint">아직 신청이 없습니다.</p>';
     $("#mems").innerHTML = S.members.sort(first("pending")).map(m => `<div class="item"><div><b>${esc(m.name)}</b> · ${esc(m.birth)}<small>${esc(m.phone)} · ${esc(m.email)}</small><small>가입 신청 ${day(m.at)}</small></div>
       <em class="${m.status}">${LABEL[m.status]}</em><div class="acts">${m.status === "approved" ? `<button type="button" class="link" data-mem="${m.id}" data-to="blocked">차단</button>` : `<button type="button" class="cta" data-mem="${m.id}" data-to="approved">승인</button>${m.status === "pending" ? `<button type="button" class="link" data-mem="${m.id}" data-to="blocked">거절</button>` : ""}`}</div></div>`).join("") || '<p class="hint">아직 가입 신청이 없습니다.</p>';
   }
 
-  const fileName = p => `간병인청구_${p.cgName}_${p.ptName}_${p.from.replace(/-/g, "")}.pdf`.replace(/[\\/:*?"<>|\s]/g, "");
+  const fileName = (p, ext = "pdf") => `간병인청구_${p.cgName}_${p.ptName}_${p.from.replace(/-/g, "")}.${ext}`.replace(/[\\/:*?"<>|\s]/g, "");
   let slips = []; // 이체확인증 (JPEG dataURL)
   async function open(r) {
     cur = r; slips = [];
@@ -65,15 +66,21 @@
     const o = b.dataset;
     if (o.open) return open(S.requests.find(r => r.id === o.open));
     if (o.del && !confirm("이 신청을 서버에서 삭제할까요? 되돌릴 수 없습니다.")) return;
-    if (!o.del && !o.mem && !o.pdf) return;
+    if (!o.del && !o.mem && !o.pdf && !o.hwp) return;
     b.disabled = true;
     try {
-      if (o.pdf) {
-        const s = await api.rpc("care_pdf", { p_id: o.pdf }); b.disabled = false;
-        return download(new Blob([dataUrlBytes("," + s)], { type: "application/pdf" }), fileName(S.requests.find(r => r.id === o.pdf).data));
+      if (o.pdf || o.hwp) {
+        const r = S.requests.find(r => r.id === (o.pdf || o.hwp)), v = CareDocs.prepare(r.data, ymd(r.done ? new Date(r.done) : new Date())); let out;
+        if (o.hwp) out = CareHwpx.build(v);
+        else if (r.status === "done") out = new Blob([dataUrlBytes("," + await api.rpc("care_pdf", { p_id: r.id }))], { type: "application/pdf" });
+        else {
+          const [cs, got] = await Promise.all([CareDocs.render(v), r.files ? api.rpc("care_files", { p_id: r.id }) : []]);
+          out = await makePdf([...cs.map(c => c.toDataURL("image/jpeg", .88)), ...got.map(x => "data:image/jpeg;base64," + x)]);
+        }
+        b.disabled = false; return download(out, fileName(r.data, o.hwp ? "hwpx" : "pdf"));
       }
       o.del ? await api.rpc("care_admin_delete", { p_id: o.del }) : await api.rpc("care_admin_member", { p_id: o.mem, p_status: o.to }); await load(); }
-    catch (err) { alert(err.msg); b.disabled = false; }
+    catch (err) { alert(err.msg || "파일을 만들지 못했습니다. 다시 시도해 주세요."); b.disabled = false; }
   });
   $("#sealFile").onchange = async e => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;

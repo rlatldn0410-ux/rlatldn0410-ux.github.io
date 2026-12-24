@@ -1,4 +1,4 @@
-/* 간병인 청구양식 */
+/* 간병인 청구 */
 .care { max-width:860px; padding:40px 0 88px; }
 .care fieldset { border:0; border-top:1px solid var(--line); margin-top:36px; padding-top:28px; min-width:0; }
 .care legend { float:left; width:100%; margin-bottom:18px; font-size:22px; font-weight:800; color:var(--navy); letter-spacing:-.02em; }
@@ -39,6 +39,8 @@
 .result.bad { border-color:#b3261e; }
 .result b { display:block; font-size:18px; color:var(--navy); }
 .result.bad b { color:#b3261e; }
+.result a.cta { display:block; margin-top:16px; text-align:center; font-size:17px; color:#fff; padding:14px; }
+.care a.cta { color:#fff; }
 .result button { margin-top:14px; font-family:inherit; min-height:44px; }
 /* 로그인·가입·신청 내역 */
 .care [hidden] { display:none !important; }

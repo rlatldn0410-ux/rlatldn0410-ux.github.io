@@ -1,5 +1,8 @@
 /* 간병인 청구: 서버(Supabase) 연결. care.html(회원)과 care-admin.html(관리자)이 함께 씁니다.
    store: { get, set } — 로그인 정보({ rt, uid, email })를 두는 곳 */
+// 담당자 (화면에 이 순서로 나옵니다). 문자 번호는 업무툴에 같은 이름으로 등록된 직원의 휴대폰을 씁니다
+const CARE_STAFF = ["김용기", "김시우", "박도진", "정성호", "박지용", "김용강", "이지영", "권지영", "박동혁", "박건영", "신천용", "박대홍", "박종명", "장응일", "김경은", "정지원"];
+
 const CareApi = store => {
   const URL_ = "https://xcwcblnndpwzidnvlgev.supabase.co", KEY = "sb_publishable_bEbrgGLqGaLP3pSwN4aARA_dSYEvjqE";
   let at = "", exp = 0, renewing = null;
