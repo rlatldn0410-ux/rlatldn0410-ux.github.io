@@ -14,7 +14,7 @@ const CareApi = store => {
     [/rate limit|too many requests/i, "요청이 많습니다. 잠시 후 다시 시도해 주세요."],
     [/password/i, "더 안전한 비밀번호로 정해 주세요. (8자 이상)"],
     [/invalid.*email|email.*invalid/i, "사용할 수 없는 이메일입니다."],
-    [/not_member/, "승인된 회원만 신청할 수 있습니다."], [/not_admin/, "관리자만 할 수 있습니다."], [/not_staff/, "승인된 직원만 볼 수 있습니다."],
+    [/not_member/, "간병인 회원만 신청할 수 있습니다."], [/not_admin/, "관리자만 할 수 있습니다."], [/not_staff/, "승인된 직원만 볼 수 있습니다."],
     [/bad_staff/, "담당자를 다시 선택해 주세요."], [/bad_files/, "첨부한 파일을 확인해 주세요."],
     [/too_many/, "하루에 신청할 수 있는 횟수를 넘었습니다."], [/bad_data/, "입력한 내용을 다시 확인해 주세요."],
     [/already/, "이미 처리된 신청입니다. 새로고침해 주세요."], [/bad_seal/, "인감 이미지를 확인해 주세요."],

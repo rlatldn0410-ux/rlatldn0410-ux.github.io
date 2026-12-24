@@ -1,10 +1,10 @@
-/* 간병인 청구자 (업무툴 직원용): 담당 직원은 자기에게 온 신청 확인·PDF 저장, 관리자는 회원 승인·날인까지
+/* 간병인 청구자 (업무툴 직원용): 담당 직원은 자기에게 온 신청 확인·PDF 저장, 관리자는 회원 관리·날인까지
    권한은 서버(supabase/care.sql)가 확인합니다. 로그인은 업무툴(app.html)과 같은 세션을 씁니다. */
 (() => {
   const box = () => localStorage.getItem("bj_keep") !== "0" ? localStorage : sessionStorage;
   const api = CareApi({ get: () => { try { return JSON.parse(box().getItem("bj_sess")); } catch { return null; } },
     set: v => { if (v) box().setItem("bj_sess", JSON.stringify(v)); else box().removeItem("bj_sess"); } });
-  const LABEL = { new: "확인 필요", done: "날인 완료", rejected: "반려", pending: "승인 대기", approved: "승인", blocked: "차단" };
+  const LABEL = { new: "확인 필요", done: "날인 완료", rejected: "반려", approved: "이용 중", blocked: "차단" };
   let S = null, seal = null, cur = null;
   const day = s => { const d = new Date(s); return `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const say = (id, msg, ok) => { const e = $("#" + id); e.textContent = msg; e.hidden = !msg; e.classList.toggle("ok", !!ok); };
@@ -16,15 +16,15 @@
     $("#boss").hidden = !S.admin;
     $("#sealImg").hidden = !seal; if (seal) $("#sealImg").src = S.seal;
     $("#sealBtn").textContent = seal ? "인감 이미지 바꾸기" : "인감 이미지 등록";
-    const waitR = S.requests.filter(r => r.status === "new").length, waitM = S.members.filter(m => m.status === "pending").length;
-    $("#nReq").textContent = waitR ? `확인 필요 ${waitR}` : ""; $("#nMem").textContent = waitM ? `승인 대기 ${waitM}` : "";
+    const waitR = S.requests.filter(r => r.status === "new").length;
+    $("#nReq").textContent = waitR ? `확인 필요 ${waitR}` : ""; $("#nMem").textContent = S.members.length ? `${S.members.length}명` : "";
     $("#contacts").innerHTML = (S.contacts || []).map(c => `<li><b>${esc(c.name)}</b> <em class="${c.sms ? "approved" : "pending"}">${c.sms ? "연결됨" : c.reg ? "휴대폰 번호 확인 필요" : "업무툴 미등록"}</em></li>`).join("");
     const first = k => (a, b) => (b.status === k) - (a.status === k);
     $("#reqs").innerHTML = S.requests.sort(first("new")).map(r => `<div class="item"><div><b>${esc(r.data.cgName)}</b> · 환자 ${esc(r.data.ptName)}
       <small>${esc(r.data.hospital)} · ${esc(r.data.from)} ~ ${esc(r.data.to)} (${r.data.days.length}일)</small><small>담당 ${esc(r.staff || "-")} · 신청 ${day(r.at)}${r.files ? ` · 이체확인증 ${r.files}장` : ""}${r.reason ? ` · ${esc(r.reason)}` : ""}</small></div>
       <em class="${r.status}">${LABEL[r.status]}</em><div class="acts">${r.status !== "done" ? `<button type="button" class="cta" data-open="${r.id}">${r.status === "new" ? "서류 확인" : "서류 보기"}</button>` : ""}${r.status === "rejected" ? "" : `${r.status === "done" && !r.pdf ? "<small>날인 PDF 보관기간(90일) 지남</small>" : `<button type="button" class="cta" data-pdf="${r.id}">PDF${r.status === "new" ? "(날인 전)" : ""}</button>`}<button type="button" class="cta" data-hwp="${r.id}">한글파일</button>`}${S.admin ? `<button type="button" class="link" data-del="${r.id}">삭제</button>` : ""}</div></div>`).join("") || '<p class="hint">아직 신청이 없습니다.</p>';
-    $("#mems").innerHTML = S.members.sort(first("pending")).map(m => `<div class="item"><div><b>${esc(m.name)}</b> · ${esc(m.birth)}<small>${esc(m.phone)} · ${esc(m.email)}</small><small>가입 신청 ${day(m.at)}</small></div>
-      <em class="${m.status}">${LABEL[m.status]}</em><div class="acts">${m.status === "approved" ? `<button type="button" class="link" data-mem="${m.id}" data-to="blocked">차단</button>` : `<button type="button" class="cta" data-mem="${m.id}" data-to="approved">승인</button>${m.status === "pending" ? `<button type="button" class="link" data-mem="${m.id}" data-to="blocked">거절</button>` : ""}`}</div></div>`).join("") || '<p class="hint">아직 가입 신청이 없습니다.</p>';
+    $("#mems").innerHTML = S.members.map(m => `<div class="item"><div><b>${esc(m.name)}</b> · ${esc(m.birth)}<small>${esc(m.phone)} · ${esc(m.email)}</small><small>가입 ${day(m.at)}</small></div>
+      <em class="${m.status}">${LABEL[m.status]}</em><div class="acts">${m.status === "approved" ? `<button type="button" class="link" data-mem="${m.id}" data-to="blocked">차단</button>` : `<button type="button" class="cta" data-mem="${m.id}" data-to="approved">차단 해제</button>`}</div></div>`).join("") || '<p class="hint">아직 가입한 회원이 없습니다.</p>';
   }
 
   const fileName = (p, ext = "pdf") => `간병인청구_${p.cgName}_${p.ptName}_${p.from.replace(/-/g, "")}.${ext}`.replace(/[\\/:*?"<>|\s]/g, "");

@@ -5,7 +5,7 @@ create table if not exists public.care_members (
   id uuid primary key references auth.users on delete cascade,
   email text not null, name text not null, birth text not null, phone text not null,
   agree text not null, -- 동의한 동의서 날짜
-  status text not null default 'pending' check (status in ('pending', 'approved', 'blocked')),
+  status text not null default 'approved' check (status in ('pending', 'approved', 'blocked')), -- 가입하면 바로 이용, 관리자가 차단 가능
   created_at timestamptz not null default now(), decided_at timestamptz, decided_by uuid, mailed_at timestamptz
 );
 create table if not exists public.care_requests (
@@ -17,6 +17,9 @@ create table if not exists public.care_requests (
   created_at timestamptz not null default now(), decided_at timestamptz, decided_by uuid,
   mailed_new_at timestamptz, mailed_pdf_at timestamptz
 );
+-- 승인제였던 때 가입한 회원도 바로 이용
+alter table public.care_members alter column status set default 'approved';
+update public.care_members set status = 'approved' where status = 'pending';
 -- 담당 직원과 이체확인증(장마다 JPEG)
 alter table public.care_requests add column if not exists staff_id text;
 alter table public.care_requests add column if not exists staff_name text;
@@ -108,7 +111,7 @@ begin
   if coalesce(length(who), 0) not between 2 and 20 then raise exception 'bad_staff'; end if;
   if jsonb_typeof(p_files) is distinct from 'array' or jsonb_array_length(p_files) > 10 or length(p_files::text) > 8500000
     or exists (select 1 from jsonb_array_elements(p_files) x where coalesce(x #>> '{}', '') !~ '^/9j/') then raise exception 'bad_files'; end if;
-  -- 간병인 인적사항은 화면 입력이 아니라 승인된 회원정보를 씁니다
+  -- 간병인 인적사항은 화면 입력이 아니라 가입한 회원정보를 씁니다
   insert into public.care_requests (member_id, staff_id, staff_name, files, data) values (m.id, public.care_staff_id(who), who, p_files, p || jsonb_build_object('cgName', m.name, 'cgBirth', m.birth, 'cgTel', m.phone));
   return public.care_phone(public.care_staff_id(who));
 end $$;
@@ -203,7 +206,7 @@ begin
     from public.care_requests q where q.status = 'new' and q.mailed_new_at is null order by q.created_at limit 1;
   if r is not null then return r; end if;
   select jsonb_build_object('kind', 'join', 'id', m.id, 'data', jsonb_build_object('name', m.name, 'birth', m.birth, 'phone', m.phone, 'email', m.email)) into r
-    from public.care_members m where m.status = 'pending' and m.mailed_at is null order by m.created_at limit 1;
+    from public.care_members m where m.status = 'approved' and m.mailed_at is null order by m.created_at limit 1;
   return r;
 end $$;
 

@@ -1,4 +1,4 @@
-/* 간병인 청구 (회원용): 가입 신청 → 관리자 승인 → 청구 신청
+/* 간병인 청구 (회원용): 회원가입 → 바로 청구 신청
    서류는 관리자 화면(care-admin.html)에서 내용을 확인한 뒤 만들어집니다. */
 (() => {
   const AGREE_V = "2026-12-24"; // 동의서 문구를 고치면 날짜를 바꿔 주세요 (어떤 동의서에 동의했는지 함께 저장)
@@ -58,10 +58,10 @@
     if (!api.signedIn()) return view("auth");
     try {
       const me = await api.rpc("care_me");
-      if (!me) { await api.logout(); view("auth"); return say("inMsg", "간병인 회원으로 가입된 계정이 아닙니다. 가입 신청을 먼저 해 주세요."); }
+      if (!me) { await api.logout(); view("auth"); return say("inMsg", "간병인 회원으로 가입된 계정이 아닙니다. 회원가입을 먼저 해 주세요."); }
       if (me.status !== "approved") {
-        $("#waitTitle").textContent = me.status === "pending" ? "가입 신청을 확인하고 있습니다" : "이용할 수 없는 계정입니다";
-        $("#waitText").textContent = me.status === "pending" ? `${me.name}님의 가입 신청이 접수됐습니다. 승인되면 청구양식을 작성할 수 있습니다.` : "자세한 내용은 천안지사로 문의해 주세요.";
+        $("#waitTitle").textContent = "이용할 수 없는 계정입니다";
+        $("#waitText").textContent = "자세한 내용은 천안지사로 문의해 주세요.";
         return view("wait");
       }
       $("#meName").textContent = me.name; $("#meInfo").textContent = `${me.birth} · ${me.phone}`;
@@ -149,7 +149,7 @@
       e.target.reset();
       if (inn) return start();
       tab(false); $("#fIn").elements.email.value = email;
-      say("inMsg", "가입 신청이 접수됐습니다. 확인 메일이 왔다면 메일 속 링크를 누른 뒤 로그인해 주세요.", true);
+      say("inMsg", "가입됐습니다. 확인 메일이 왔다면 메일 속 링크를 누른 뒤 로그인해 주세요.", true);
     }); });
   $("#fUp").elements.phone.addEventListener("input", e => { e.target.value = fmtPhone(e.target.value); });
 
@@ -235,22 +235,22 @@
   }
   // 신청자 휴대폰의 문자 앱을 담당자 번호·문구를 채워 엽니다. 전송은 신청자가 누릅니다
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), MOBILE = IOS || /Android/.test(navigator.userAgent);
-  const smsLink = (to, body) => `sms:${to}${IOS ? "&" : "?"}body=${encodeURIComponent(body)}`;
+  // 번호가 없으면(업무툴 미승인 담당자) 받는 사람을 비워 둡니다
+  const smsLink = (to, body) => `sms:${to || ""}${IOS ? "&" : "?"}body=${encodeURIComponent(body)}`;
   form.addEventListener("submit", async e => {
     e.preventDefault();
     const v = collect(), go = $("#go"), out = $("#result"); if (go.disabled || !validate(v)) return;
-    let textStaff = "";
     go.disabled = true; go.textContent = "보내는 중…";
     try {
       const { ds, worked, jobNow, today, ...p } = v;
       const who = form.elements.staff.value;
       const phone = await api.rpc("care_submit", { p: { ...p, agree: AGREE_V, days: worked.map(r => ({ d: r.d, h: r.h, t: TASKS.filter(k => r.t[k]) })) }, p_staff: form.elements.staff.value, p_files: files.flatMap(f => f.pages.map(u => u.split(",")[1])) });
-      reset(); history(); textStaff = phone && smsLink(phone, `간병인 신청 완료했습니다. (${$("#meName").textContent})`);
+      reset(); history(); const textStaff = smsLink(phone, `간병인 신청 완료했습니다. (${$("#meName").textContent})`);
       out.className = "result";
-      out.innerHTML = `<b>신청이 접수됐습니다</b>` + (!phone ? `<p>${esc(who)} 담당자의 휴대폰 번호가 등록되지 않아 문자는 열리지 않습니다. 신청 내용은 천안지사로 전달됐습니다.</p>`
-        : MOBILE ? `<p>문자 앱이 열리면 <strong>전송</strong>을 눌러 ${esc(who)} 담당자에게 알려 주세요. 열리지 않으면 아래 버튼을 눌러 주세요.</p><a class="cta" href="${esc(textStaff)}">담당자에게 문자 보내기</a>`
-        : `<p>휴대폰으로 ${esc(who)} 담당자(${esc(fmtPhone(phone))})에게 「간병인 신청 완료했습니다」라고 문자를 보내 주세요.</p>`);
-      if (phone && MOBILE) location.href = textStaff;
+      const ask = phone ? `<strong>전송</strong>을 눌러 ${esc(who)} 담당자에게 알려 주세요.` : `받는 사람에 ${esc(who)} 담당자의 휴대폰 번호를 넣고 <strong>전송</strong>을 눌러 주세요.`;
+      out.innerHTML = `<b>신청이 접수됐습니다</b>` + (MOBILE ? `<p>문자 앱이 열리면 ${ask} 열리지 않으면 아래 버튼을 눌러 주세요.</p><a class="cta" href="${esc(textStaff)}">담당자에게 문자 보내기</a>`
+        : `<p>휴대폰으로 ${esc(who)} 담당자${phone ? `(${esc(fmtPhone(phone))})` : ""}에게 「간병인 신청 완료했습니다」라고 문자를 보내 주세요.</p>`);
+      if (MOBILE) location.href = textStaff;
     } catch (err) {
       out.className = "result bad"; out.innerHTML = `<b>신청이 전송되지 않았습니다</b><p>${esc(err.msg)} 입력한 내용은 그대로 있습니다.</p>`;
     } finally {

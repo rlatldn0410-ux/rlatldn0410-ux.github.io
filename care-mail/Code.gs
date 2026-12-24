@@ -31,8 +31,8 @@ function run() {
 
 function compose(m) {
   const d = m.data;
-  if (m.kind === 'join') return { to: TO, name: '간병인 청구', subject: '[간병인 가입 신청] ' + d.name,
-    body: '성명: ' + d.name + '\n생년월일: ' + d.birth + '\n연락처: ' + d.phone + '\n이메일: ' + d.email + '\n\n인트로컴퍼니 소속이 맞는지 확인한 뒤 승인해 주세요.\n' + ADMIN };
+  if (m.kind === 'join') return { to: TO, name: '간병인 청구', subject: '[간병인 가입] ' + d.name,
+    body: '성명: ' + d.name + '\n생년월일: ' + d.birth + '\n연락처: ' + d.phone + '\n이메일: ' + d.email + '\n\n가입과 동시에 청구를 신청할 수 있습니다. 인트로컴퍼니 소속이 아니면 회원 목록에서 차단해 주세요.\n' + ADMIN };
   const info = '담당자: ' + (m.staff || '-') + '\n간병인: ' + d.cgName + ' (' + d.cgTel + ')\n환자: ' + d.ptName + '\n관계: ' + d.relation + '\n병원: ' + d.hospital +
     '\n간병기간: ' + d.from + ' ~ ' + d.to + ' (' + m.count + '일)\n간병료: ' + Number(d.fee * m.count).toLocaleString('ko-KR') + '원';
   if (m.kind === 'new') return { to: TO, name: '간병인 청구', subject: '[간병인 청구 신청] ' + d.cgName + ' / 환자 ' + d.ptName,
