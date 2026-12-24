@@ -33,33 +33,40 @@
   /* ---------- 화면 전환 ---------- */
   function view(name) { ["load", "auth", "wait", "member"].forEach(k => { $("#v-" + k).hidden = k !== name; }); }
   const say = (id, msg, ok) => { const e = $("#" + id); e.textContent = msg; e.hidden = !msg; e.classList.toggle("ok", !!ok); };
-  function tab(up) {
-    $("#tabIn").setAttribute("aria-selected", !up); $("#tabUp").setAttribute("aria-selected", up);
-    $("#fIn").hidden = up; $("#fUp").hidden = !up;
-  }
-  $("#tabIn").onclick = () => tab(false); $("#tabUp").onclick = () => tab(true);
+  const TABS = [["#tabIn", "#fIn"], ["#tabUp", "#fUp"], ["#tabStaff", "#fStaff"]];
+  function tab(n) { TABS.forEach(([t, f], i) => { $(t).setAttribute("aria-selected", i === n); $(f).hidden = i !== n; }); }
+  TABS.forEach(([t], i) => { $(t).onclick = () => tab(i); });
   $$("[data-out]").forEach(b => { b.onclick = async () => { await api.logout(); location.reload(); }; });
 
-  // 업무툴(app.html)에 로그인한 직원·관리자는 가입 없이 양식을 봅니다 (신청은 서버가 회원만 받음)
+  // 직원·관리자는 업무툴(app.html)과 같은 계정·같은 로그인을 씁니다. 가입 없이 양식을 봅니다 (신청은 서버가 회원만 받음)
+  const box = () => localStorage.getItem("bj_keep") !== "0" ? localStorage : sessionStorage;
+  const read = (b, k) => { try { return JSON.parse(b.getItem(k)); } catch { return null; } };
+  const staffApi = CareApi({ get: () => read(box(), "bj_sess"), set: v => { if (v) box().setItem("bj_sess", JSON.stringify(v)); else box().removeItem("bj_sess"); } });
   function staffUser() {
-    try {
-      const s = JSON.parse((localStorage.getItem("bj_keep") !== "0" ? localStorage : sessionStorage).getItem("bj_sess")), c = JSON.parse(localStorage.getItem("bj_me"));
-      return s?.rt && c?.me && c.uid === s.uid && c.me.status === "approved" ? c.me : null;
-    } catch { return null; }
+    const s = read(box(), "bj_sess"), c = read(localStorage, "bj_me");
+    return s?.rt && c?.me && c.uid === s.uid && c.me.status === "approved" ? c.me : null;
   }
-  $("#staffIn").onclick = () => { try { sessionStorage.setItem("bj_return", "care.html"); } catch {} }; // 로그인하면 이 화면으로 돌아옴
+  // 업무툴이 로그인 직후 하는 것과 같은 확인: 직원 명단에서 내 정보를 받아 저장
+  async function staffCheck() {
+    const j = await staffApi.rpc("touch", { v: "L3.0" }), z = Array.isArray(j) ? j[0] : j, s = read(box(), "bj_sess");
+    if (!z?.status) throw { msg: "직원 명단에 없는 계정입니다. 간병인이라면 「간병인 로그인」을 이용해 주세요." };
+    localStorage.setItem("bj_me", JSON.stringify({ t: Date.now(), uid: s.uid, me: { id: s.uid, email: s.email, name: z.name || "", org: z.org || "", phone: z.phone || "", role: z.role, status: z.status } }));
+    if (z.status !== "approved") throw { msg: z.status === "pending" ? "아직 가입 승인 전인 직원 계정입니다. 관리자에게 승인을 요청해 주세요." : "이용할 수 없는 직원 계정입니다." };
+    return staffUser();
+  }
   let preview = false;
+  async function openStaff() {
+    const me = staffUser() || (staffApi.signedIn() ? await staffCheck().catch(() => null) : null);
+    if (!me) return false;
+    preview = true; $("#meName").textContent = me.name || "직원"; $("#meInfo").textContent = me.role === "admin" ? "관리자 로그인" : "직원 로그인";
+    $("#v-member [data-out]").hidden = true; $("#toAdmin").hidden = false; $("#go").disabled = true; $("#go").textContent = "신청은 간병인 회원만 할 수 있습니다";
+    view("member"); return true;
+  }
   async function start() {
-    const boss = staffUser();
-    if (!api.signedIn() && boss) {
-      preview = true; $("#meName").textContent = boss.name || "직원"; $("#meInfo").textContent = "업무툴 로그인으로 보는 중";
-      $("#v-member [data-out]").hidden = true; $("#toAdmin").hidden = false; $("#go").disabled = true; $("#go").textContent = "신청은 간병인 회원만 할 수 있습니다";
-      return view("member");
-    }
-    if (!api.signedIn()) return view("auth");
+    if (!api.signedIn()) return (await openStaff()) || view("auth");
     try {
       const me = await api.rpc("care_me");
-      if (!me) { await api.logout(); view("auth"); return say("inMsg", "간병인 회원으로 가입된 계정이 아닙니다. 대표자·직원은 위쪽 「대표자·직원 로그인」을, 간병인은 회원가입을 눌러 주세요."); }
+      if (!me) { await api.logout(); if (await openStaff()) return; view("auth"); return say("inMsg", "간병인 회원으로 가입된 계정이 아닙니다. 직원은 「직원 로그인」을, 간병인은 「회원가입」을 눌러 주세요."); }
       if (me.status !== "approved") {
         $("#waitTitle").textContent = "이용할 수 없는 계정입니다";
         $("#waitText").textContent = "자세한 내용은 천안지사로 문의해 주세요.";
@@ -68,6 +75,7 @@
       $("#meName").textContent = me.name; $("#meInfo").textContent = `${me.birth} · ${me.phone}`;
       view("member"); history();
     } catch (e) {
+      if (await openStaff()) return;
       if (e.login) { view("auth"); return say("inMsg", "다시 로그인해 주세요."); }
       view("auth"); say("inMsg", e.msg);
     }
@@ -149,8 +157,15 @@
       const inn = await api.signup(email, f.pw.value, { kind: "care", name, birth, phone, agree: AGREE_V });
       e.target.reset();
       if (inn) return start();
-      tab(false); $("#fIn").elements.email.value = email;
+      tab(0); $("#fIn").elements.email.value = email;
       say("inMsg", "가입됐습니다. 확인 메일이 왔다면 메일 속 링크를 누른 뒤 로그인해 주세요.", true);
+    }); });
+  $("#fStaff").addEventListener("submit", e => { e.preventDefault(); const f = e.target.elements;
+    busy($("#stBtn"), "stMsg", async () => {
+      if (!f.email.value.trim() || !f.pw.value) throw { msg: "이메일과 비밀번호를 입력해 주세요." };
+      await staffApi.login(f.email.value.trim(), f.pw.value); f.pw.value = "";
+      try { await staffCheck(); } catch (err) { await staffApi.logout(); throw err; }
+      await api.logout(); await start(); // 간병인 칸에 로그인한 기록이 있으면 지우고 직원으로 엽니다
     }); });
   $("#fUp").elements.phone.addEventListener("input", e => { e.target.value = fmtPhone(e.target.value); });
 
