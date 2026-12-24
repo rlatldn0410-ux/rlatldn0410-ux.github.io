@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="../mark-yakgwan.png">
+<title>약관 비교 | 프라임에셋 약관본부 천안지사</title>
+<link rel="stylesheet" href="../bosang/css/style.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../app.html" title="업무툴로"><img class="logo-img" src="../mark-yakgwan.png" alt=""><span><b>약관 비교</b><small>프라임에셋 약관본부 천안지사</small></span></a>
+  <div class="me" id="meBox"></div>
+</header>
+
+<div class="lock" id="lock" hidden>
+  <div class="lock-card">
+    <img src="../mark-yakgwan.png" alt="" width="56">
+    <h2>직원 전용 · 약관 비교</h2>
+    <p>가입 승인된 직원만 이용할 수 있습니다.<br>직원 로그인 후 자동으로 이 화면으로 돌아옵니다.</p>
+    <a class="btn primary" id="lockLogin" href="../app.html">직원 로그인</a>
+    <a class="link" href="../members.html">직원 전용으로</a>
+  </div>
+</div>
+
+<main>
+  <section id="pick" aria-labelledby="pickH">
+    <h1 class="form-title" id="pickH">비교할 약관 두 개를 올려주세요</h1>
+    <div class="yg-slots">
+      <div class="yg-slot" data-side="a"></div>
+      <button type="button" class="yg-swap" id="swap" title="기존 약관과 새 약관 바꾸기" aria-label="기존 약관과 새 약관 바꾸기">⇄</button>
+      <div class="yg-slot" data-side="b"></div>
+    </div>
+    <div class="yg-go"><button type="button" class="btn primary" id="go" disabled>비교하기</button>
+    <p>PDF는 이 PC에서만 읽고 비교합니다. 서버로 올라가지 않습니다.</p></div>
+  </section>
+
+  <section id="result" hidden aria-labelledby="resH">
+    <h2 class="form-title" id="resH" tabindex="-1">비교 결과</h2>
+    <div id="notes"></div>
+    <div class="yg-bar">
+      <div class="chips" id="filter" role="group" aria-label="보기"></div>
+      <select id="secSel" aria-label="약관 선택"></select>
+      <input type="search" id="q" placeholder="조항 제목·내용 검색" aria-label="조항 제목·내용 검색">
+      <button type="button" class="btn ghost" id="print">인쇄</button>
+    </div>
+    <p class="yg-count" id="count" role="status"></p>
+    <div class="yg-cols" id="cols" aria-hidden="true"></div>
+    <div id="rows"></div>
+    <button type="button" class="btn ghost yg-more" id="more" hidden>더 보기</button>
+  </section>
+</main>
+<script src="../bosang/vendor/pdf.min.js"></script>
+<script src="js/compare.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
