@@ -47,6 +47,7 @@
       return s?.rt && c?.me && c.uid === s.uid && c.me.status === "approved" ? c.me : null;
     } catch { return null; }
   }
+  $("#staffIn").onclick = () => { try { sessionStorage.setItem("bj_return", "care.html"); } catch {} }; // 로그인하면 이 화면으로 돌아옴
   let preview = false;
   async function start() {
     const boss = staffUser();
@@ -58,7 +59,7 @@
     if (!api.signedIn()) return view("auth");
     try {
       const me = await api.rpc("care_me");
-      if (!me) { await api.logout(); view("auth"); return say("inMsg", "간병인 회원으로 가입된 계정이 아닙니다. 회원가입을 먼저 해 주세요."); }
+      if (!me) { await api.logout(); view("auth"); return say("inMsg", "간병인 회원으로 가입된 계정이 아닙니다. 대표자·직원은 위쪽 「대표자·직원 로그인」을, 간병인은 회원가입을 눌러 주세요."); }
       if (me.status !== "approved") {
         $("#waitTitle").textContent = "이용할 수 없는 계정입니다";
         $("#waitText").textContent = "자세한 내용은 천안지사로 문의해 주세요.";
