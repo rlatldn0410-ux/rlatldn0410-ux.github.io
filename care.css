@@ -50,6 +50,8 @@
 .auth form { display:grid; gap:18px; }
 .tabs { display:grid; grid-template-columns:1fr 1fr; margin-bottom:28px; border-bottom:1px solid var(--line); }
 .tabs button { padding:14px 0; white-space:nowrap; border:0; border-bottom:3px solid transparent; background:none; color:var(--sub); font:inherit; font-weight:700; cursor:pointer; }
+.note { margin:0 0 22px; padding:14px 16px; border-radius:10px; background:#fff; border:1px solid var(--line); font-size:15px; line-height:1.6; }
+.note b { color:var(--navy); }
 .tabs button[aria-selected=true] { color:var(--navy); border-color:var(--navy); }
 .consent + .consent { margin-top:24px; }
 .consent h3 { font-size:16px; color:var(--navy); }

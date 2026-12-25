@@ -87,7 +87,11 @@
       $("#meName").textContent = me.name; $("#meInfo").textContent = `${me.birth} · ${me.phone}`;
       view("member"); history();
     } catch (e) {
-      if (e.status === 404 ? !(await asStaff()) : await openStaff()) return; // 404: 서버에 간병인 기능이 아직 없음
+      if (e.status === 404) { // 서버에 간병인 기능이 아직 없음: 직원인지만 확인
+        const why = await asStaff(); if (!why) return;
+        view("auth"); return say("inMsg", /직원 계정/.test(why) ? why : e.msg);
+      }
+      if (await openStaff()) return;
       if (e.login) { view("auth"); return say("inMsg", "다시 로그인해 주세요."); }
       view("auth"); say("inMsg", e.msg);
     }
