@@ -60,7 +60,8 @@
     return staffUser();
   }
   async function start() {
-    if (api.signedIn()) {
+    // 업무툴에서 열었으면(?staff) 이 브라우저에 간병인 로그인이 남아 있어도 직원 화면을 엽니다
+    if (api.signedIn() && !(location.search === "?staff" && staffApi.signedIn())) {
       try { member = await api.member(); } catch (e) { view("auth"); return say("inMsg", e.msg); }
       if (member) { $("#meName").textContent = member.name; $("#meInfo").textContent = "간병인 회원"; fillMember(); loadTels(); return view("form"); }
       await api.logout();
@@ -355,15 +356,23 @@
   /* ---------- 사업자등록증: 신청함(비공개)에 하나만 두고, 직원이 만드는 모든 PDF에 자동으로 묶습니다. 간병인에게는 신청함이 보내지 않습니다 ---------- */
   let biz = [], bizWhy = "wait", bizReady = Promise.resolve(); // bizWhy: 못 묶는 까닭 (빈칸이면 묶임)
   const bizNote = () => ({ "": "사업자등록증이 자동으로 함께 묶입니다.", none: `사업자등록증이 아직 등록되지 않아 PDF에 들어가지 않습니다. ${SEALERS.join(", ")}님이 한 번 등록하면 자동으로 묶입니다.`, old: "사업자등록증은 구글 스크립트를 새 코드로 바꾼 뒤부터 자동으로 묶입니다." })[bizWhy] ?? "사업자등록증을 불러오지 못했습니다. 잠시 뒤 다시 만들어 주세요.";
-  function drawBiz(can) {
-    $("#biz").hidden = !can; $("#bizHint").innerHTML = bizWhy === "old" ? `구글 스크립트를 새 코드로 한 번 바꾸면 모든 직원의 PDF에 자동으로 묶을 수 있습니다. <a href="care-box/update">코드 바꾸는 방법</a>` : biz.length ? "모든 직원이 만드는 PDF에 자동으로 묶입니다. 승인은 필요 없습니다." : "한 번만 등록하면 모든 직원이 만드는 PDF에 자동으로 묶입니다.";
+  // 직원이면 누구에게나 보입니다. 등록할 수 없거나 묶이지 않으면 까닭을 적습니다
+  function drawBiz(can, err) {
+    const me = staffUser() || {}, nm = (me.name || "").replace(/\s/g, "");
+    $("#biz").hidden = false;
+    $("#bizHint").innerHTML = bizWhy === "old" ? `구글 스크립트를 새 코드로 한 번 바꾸면 모든 직원의 PDF에 자동으로 묶을 수 있습니다. <a href="care-box/update">코드 바꾸는 방법</a>`
+      : bizWhy === "fail" ? `사업자등록증을 불러오지 못했습니다. ${esc(err || "")} 「새로고침」을 눌러 주세요.`
+      : biz.length ? "모든 직원이 만드는 PDF에 자동으로 묶입니다. 승인은 필요 없습니다."
+      : can ? "아직 등록되지 않았습니다. 한 번만 등록하면 모든 직원이 만드는 PDF에 자동으로 묶입니다."
+      : SEALERS.includes(nm) ? `아직 등록되지 않았습니다. 「${esc(me.name)}」 이름으로 먼저 연결된 다른 계정이 있어 이 계정으로는 등록할 수 없습니다. 평소 쓰던 계정으로 로그인해 주세요.`
+      : `아직 등록되지 않았습니다. 이 계정의 이름은 「${esc(me.name || "없음")}」입니다. 등록은 업무툴 이름이 ${SEALERS.join(", ")}인 계정만 할 수 있습니다.`;
     $("#bizImg").hidden = !biz.length; if (biz.length) $("#bizImg").src = biz[0];
-    $("#bizBtn").textContent = biz.length ? "다른 파일로 바꾸기" : "사업자등록증 등록"; $("#biz label").hidden = bizWhy === "old";
+    $("#bizBtn").textContent = biz.length ? "다른 파일로 바꾸기" : "사업자등록증 등록"; $("#biz label").hidden = !can || bizWhy === "old" || bizWhy === "fail";
     $$(".biznote").forEach(e => { e.textContent = bizNote(); });
   }
   async function putBiz(pages) { await CareBox.call("bizSet", await staffApi.token(), { pdf: await toB64(await makePdf(pages)) }); biz = pages; bizWhy = ""; }
   const loadBiz = () => bizReady = (async () => {
-    const mine = sealer ? readBiz(sealer.id) : [], key = `care_biz_${sealer?.id}`; let can = !!sealer; // mine: 전에 이 기기에만 등록해 둔 것
+    const mine = sealer ? readBiz(sealer.id) : [], key = `care_biz_${sealer?.id}`; let can = !!sealer, err = ""; // mine: 전에 이 기기에만 등록해 둔 것
     try {
       const j = await CareBox.call("bizGet", await staffApi.token()); can = j.can;
       biz = j.pdf ? await CareFile.images(fromB64(j.pdf)) : []; bizWhy = biz.length ? "" : "none";
@@ -371,11 +380,12 @@
         if (!biz.length) { await putBiz(mine); say("bizMsg", "이 기기에 등록해 둔 사업자등록증을 모든 직원이 쓰도록 옮겼습니다.", true); }
         localStorage.removeItem(key);
       }
-    } catch (e) { biz = mine; bizWhy = e.code === "bad_request" ? "old" : "fail"; }
-    drawBiz(can);
+    } catch (e) { biz = mine; bizWhy = e.code === "bad_request" ? "old" : "fail"; err = e.msg; }
+    drawBiz(can, err);
   })();
   // 서류를 만들기 직전에: 다 불러올 때까지 기다리고, 실패했으면 한 번 더 불러옵니다
   async function useBiz() { if (bizWhy === "fail") loadBiz(); await Promise.race([bizReady, new Promise(r => setTimeout(r, 30000))]); return biz; }
+  $("#bizRe").onclick = () => busy($("#bizRe"), "bizMsg", loadBiz);
   $("#bizImg").onclick = e => e.target.classList.toggle("big");
   $("#bizFile").onchange = async e => {
     const el = e.target, f = el.files[0]; el.value = ""; if (!f) return;
@@ -451,7 +461,7 @@
   let sealsReady = Promise.resolve(), sealsOn = false; // sealsOn: 신청함이 날인 요청을 받을 수 있는 새 코드인지
   const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const toB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
-  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=33"); await addJs("care-hwpx.js?v=33"); window.careDocsOn = true; } }
+  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=34"); await addJs("care-hwpx.js?v=34"); window.careDocsOn = true; } }
   async function showSeals(admin) {
     if (!CARE_BOX) return;
     await (sealsReady = loadSeals());

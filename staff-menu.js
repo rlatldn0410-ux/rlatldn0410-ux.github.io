@@ -72,7 +72,7 @@
     // ── 간병인 청구자 (간병인이 보낸 신청 파일을 열어 서류를 만드는 화면)
     var who = null; try { who = JSON.parse(localStorage.getItem("bj_me") || "null").me; } catch (e) {}
     var isStaff = !!(who && who.status === "approved");
-    function openCare() { location.href = "care.html"; }
+    function openCare() { location.href = "care.html?staff"; }
     if (isStaff) {
       var bC = document.createElement("button"); bC.type = "button"; bC.dataset.link = "care"; bC.textContent = "간병인 청구자";
       bC.addEventListener("click", openCare);
