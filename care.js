@@ -308,7 +308,7 @@
 
   // 직원: 서류(날인 전)를 이 기기에서 만듭니다
   async function makeDocs(p, out) {
-    if (!window.careDocsOn) { await addJs("care-docs.js?v=20"); await addJs("care-hwpx.js?v=20"); window.careDocsOn = true; }
+    if (!window.careDocsOn) { await addJs("care-docs.js?v=21"); await addJs("care-hwpx.js?v=21"); window.careDocsOn = true; }
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
     out.innerHTML = `<b>서류를 만들었습니다</b><p>날인 전 서류입니다. 홈페이지에 저장되지 않으니 파일을 꼭 저장해 주세요.</p>
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>`;
@@ -350,5 +350,6 @@
 
   $("#inApp").hidden = !/KAKAOTALK/i.test(navigator.userAgent);
   if (TEST) $("#inApp a").href += "%3Ftest";
+  tab(/\/care$/.test(location.pathname)); // 고객에게 보내는 짧은 주소(/care)로 오면 회원가입이 먼저 나옵니다
   reset(); if (TEST) startTest(); else start();
 })();
