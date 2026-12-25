@@ -18,7 +18,7 @@ const CARE_TEL = {
 
 // 신청함(구글 스크립트 웹 앱) 주소. care-box/의 안내대로 만든 주소를 넣으면 신청이 업무툴 목록에 바로 나옵니다. 비어 있으면 신청 파일을 카톡·문자로 보내는 방식입니다.
 // 주소를 넣는 날 care.js의 AGREE_V도 그 날짜로 바꿉니다 (보관 안내 문구가 달라짐)
-const CARE_BOX = "";
+const CARE_BOX = "https://script.google.com/macros/s/AKfycbwLO92IKja0TQntnO0P0QY3UnPoeLKL-AfO9mF8d2bfyoBsck8hihmcvD7aiCdvAImk/exec";
 const CareBox = (() => {
   const SAY = { login: "다시 로그인해 주세요.", not_member: "간병인 회원만 신청할 수 있습니다.", not_staff: "승인된 직원만 볼 수 있습니다.", too_many: "하루에 신청할 수 있는 횟수를 넘었습니다.", bad_data: "입력한 내용을 다시 확인해 주세요.", not_found: "신청 파일을 찾지 못했습니다." };
   let up;

@@ -338,7 +338,7 @@
 
   // 직원: 서류(날인 전)를 이 기기에서 만듭니다
   async function makeDocs(p, out) {
-    if (!window.careDocsOn) { await addJs("care-docs.js?v=22"); await addJs("care-hwpx.js?v=22"); window.careDocsOn = true; }
+    if (!window.careDocsOn) { await addJs("care-docs.js?v=23"); await addJs("care-hwpx.js?v=23"); window.careDocsOn = true; }
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
     out.innerHTML = `<b>서류를 만들었습니다</b><p>날인 전 서류입니다. 홈페이지에 저장되지 않으니 파일을 꼭 저장해 주세요.</p>
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>`;
@@ -352,11 +352,11 @@
     // 문자에는 파일을 자동으로 붙일 수 없어 파일은 따로 보냅니다
     const text = "간병인청구서류 확인부탁드릴게요", sms = `sms:${tel.replace(/\D/g, "")}${IOS ? "&" : "?"}body=${encodeURIComponent(text)}`;
     let failed = "";
-    if (!TEST && await CareBox.ready()) {
+    if (TEST ? CARE_BOX : await CareBox.ready()) {
       const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(file); });
-      const sent = await CareBox.call("submit", await api.token(), { staff: p.staff, pt: p.ptName, from: p.from, to: p.to, days: p.days.length, pdf: b64 }).catch(e => e);
+      const sent = TEST ? { ok: true } : await CareBox.call("submit", await api.token(), { staff: p.staff, pt: p.ptName, from: p.from, to: p.to, days: p.days.length, pdf: b64 }).catch(e => e);
       if (sent.ok) {
-        out.innerHTML = `<b>신청이 접수되었습니다</b><p>${who}가 신청 내용을 바로 볼 수 있습니다. 파일은 따로 보내지 않아도 됩니다.</p>
+        out.innerHTML = `<b>신청이 접수되었습니다</b><p>${who}가 신청 내용을 바로 볼 수 있습니다. 파일은 따로 보내지 않아도 됩니다.${TEST ? " (시험용이라 실제로 접수되지는 않았습니다.)" : ""}</p>
           ${MOBILE ? `<p>문자 앱이 열리면 ${tel ? "" : `받는 사람에 ${who}의 번호를 넣고 `}<strong>전송</strong>을 눌러 담당자에게 알려 주세요.</p><a class="cta wide" href="${esc(sms)}">문자 보내기</a>` : ""}<button type="button" class="link" data-save>신청 내용 저장</button>`;
         $("[data-save]", out).onclick = () => download(file, name);
         if (MOBILE) setTimeout(() => { location.href = sms; }, 300);
