@@ -354,10 +354,12 @@
   const smsg = (el, m, ok) => { const e = $(".smsg", el); e.textContent = m; e.hidden = !m; e.classList.toggle("ok", !!ok); };
   const sealKey = () => `care_seal_${sealer.id}`;
   /* ---------- 사업자등록증: 신청함(비공개)에 하나만 두고, 직원이 만드는 모든 PDF에 자동으로 묶습니다. 간병인에게는 신청함이 보내지 않습니다 ---------- */
-  let biz = [], bizWhy = "wait", bizReady = Promise.resolve(); // bizWhy: 못 묶는 까닭 (빈칸이면 묶임)
-  const bizNote = () => ({ "": "사업자등록증이 자동으로 함께 묶입니다.", none: `사업자등록증이 아직 등록되지 않아 PDF에 들어가지 않습니다. ${SEALERS.join(", ")}님이 한 번 등록하면 자동으로 묶입니다.`, old: "사업자등록증은 구글 스크립트를 새 코드로 바꾼 뒤부터 자동으로 묶입니다." })[bizWhy] ?? "사업자등록증을 불러오지 못했습니다. 잠시 뒤 다시 만들어 주세요.";
+  let bizCan = false, biz = [], bizWhy = "wait", bizReady = Promise.resolve(); // bizWhy: 못 묶는 까닭 (빈칸이면 묶임)
+  // 서류 결과 옆에 나오는 안내. 등록할 수 있는 사람에게는 그 자리에 등록 버튼도 나옵니다
+  const bizNote = () => bizCan && bizWhy === "none" ? `사업자등록증이 아직 없습니다. 한 번만 등록하면 이 PDF와 모든 직원의 PDF에 자동으로 묶입니다.<br><button type="button" class="cta" data-bizadd>사업자등록증 등록</button><span class="bizstat" role="status"></span>` : ({ "": "사업자등록증이 자동으로 함께 묶입니다.", none: `사업자등록증이 아직 등록되지 않아 PDF에 들어가지 않습니다. ${SEALERS.join(", ")}님이 한 번 등록하면 자동으로 묶입니다.`, old: "사업자등록증은 구글 스크립트를 새 코드로 바꾼 뒤부터 자동으로 묶입니다." })[bizWhy] ?? "사업자등록증을 불러오지 못했습니다. 잠시 뒤 다시 만들어 주세요.";
   // 직원이면 누구에게나 보입니다. 등록할 수 없거나 묶이지 않으면 까닭을 적습니다
   function drawBiz(can, err) {
+    bizCan = can;
     const me = staffUser() || {}, nm = (me.name || "").replace(/\s/g, "");
     $("#biz").hidden = false;
     $("#bizHint").innerHTML = bizWhy === "old" ? `구글 스크립트를 새 코드로 한 번 바꾸면 모든 직원의 PDF에 자동으로 묶을 수 있습니다. <a href="care-box/update">코드 바꾸는 방법</a>`
@@ -368,7 +370,7 @@
       : `아직 등록되지 않았습니다. 이 계정의 이름은 「${esc(me.name || "없음")}」입니다. 등록은 업무툴 이름이 ${SEALERS.join(", ")}인 계정만 할 수 있습니다.`;
     $("#bizImg").hidden = !biz.length; if (biz.length) $("#bizImg").src = biz[0];
     $("#bizBtn").textContent = biz.length ? "다른 파일로 바꾸기" : "사업자등록증 등록"; $("#biz label").hidden = !can || bizWhy === "old" || bizWhy === "fail";
-    $$(".biznote").forEach(e => { e.textContent = bizNote(); });
+    $$(".biznote").forEach(e => { e.innerHTML = bizNote(); });
   }
   async function putBiz(pages) { await CareBox.call("bizSet", await staffApi.token(), { pdf: await toB64(await makePdf(pages)) }); biz = pages; bizWhy = ""; }
   const loadBiz = () => bizReady = (async () => {
@@ -387,13 +389,15 @@
   async function useBiz() { if (bizWhy === "fail") loadBiz(); await Promise.race([bizReady, new Promise(r => setTimeout(r, 30000))]); return biz; }
   $("#bizRe").onclick = () => busy($("#bizRe"), "bizMsg", loadBiz);
   $("#bizImg").onclick = e => e.target.classList.toggle("big");
+  document.addEventListener("click", e => { if (e.target.closest("[data-bizadd]")) $("#bizFile").click(); });
   $("#bizFile").onchange = async e => {
     const el = e.target, f = el.files[0]; el.value = ""; if (!f) return;
-    say("bizMsg", "등록하는 중…", true); el.disabled = true;
+    const tell = (m, ok) => { say("bizMsg", m, ok); $$(".bizstat").forEach(x => { x.textContent = m; x.classList.toggle("ok", !!ok); }); };
+    tell("등록하는 중…", true); el.disabled = true;
     try {
       await bizReady; const pages = await toPages(f, 0, { max: 2000, q: .9 }); if (pages.length > 3) throw { msg: "사업자등록증은 3장까지 등록할 수 있습니다." };
-      await putBiz(pages); drawBiz(true); say("bizMsg", "등록했습니다. 이제 모든 직원의 PDF에 자동으로 묶입니다.", true);
-    } catch (err) { say("bizMsg", err.msg || "사업자등록증을 등록하지 못했습니다. 다시 시도해 주세요."); }
+      await putBiz(pages); drawBiz(true); tell("등록했습니다. 이제 모든 직원의 PDF에 자동으로 묶입니다.", true);
+    } catch (err) { tell(err.msg || "사업자등록증을 등록하지 못했습니다. 다시 시도해 주세요."); }
     el.disabled = false;
   };
   const readBiz = id => { const a = read(localStorage, `care_biz_${id}`); return Array.isArray(a) ? a.filter(s => /^data:image\/jpeg;base64,/.test(s)) : []; };
@@ -461,7 +465,7 @@
   let sealsReady = Promise.resolve(), sealsOn = false; // sealsOn: 신청함이 날인 요청을 받을 수 있는 새 코드인지
   const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const toB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
-  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=34"); await addJs("care-hwpx.js?v=34"); window.careDocsOn = true; } }
+  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=35"); await addJs("care-hwpx.js?v=35"); window.careDocsOn = true; } }
   async function showSeals(admin) {
     if (!CARE_BOX) return;
     await (sealsReady = loadSeals());

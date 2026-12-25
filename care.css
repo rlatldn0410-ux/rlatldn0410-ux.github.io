@@ -60,6 +60,10 @@
 .care .inbox { margin-top:20px; padding:22px 20px; border:1px solid var(--line); border-radius:12px; background:#fff; }
 .inbox h2 { font-size:20px; }
 .inbox .msg { margin-top:12px; }
+.biznote .cta { margin:10px 0 0; }
+.bizstat { display:block; margin-top:8px; font-weight:700; color:#b3261e; }
+.bizstat.ok { color:#1d6b45; }
+.bizstat:empty { display:none; }
 #bizImg { display:block; width:130px; margin:14px 0; border:1px solid var(--line); cursor:zoom-in; }
 #bizImg.big { width:100%; cursor:zoom-out; }
 #bizImg[hidden],#biz label[hidden] { display:none; }
