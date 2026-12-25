@@ -21,7 +21,7 @@ function doGet() { return json_({ care: 2 }); }
 
 function doPost(e) {
   try {
-    const q = JSON.parse(e.postData.contents), run = { submit: submit_, list: list_, get: get_, sync: sync_, tels: tels_, sealAsk: sealAsk_, sealList: sealList_, sealGet: sealGet_, sealDone: sealDone_, sealBack: sealBack_ }[q.act];
+    const q = JSON.parse(e.postData.contents), run = { submit: submit_, list: list_, get: get_, sync: sync_, tels: tels_, sealAsk: sealAsk_, sealList: sealList_, sealGet: sealGet_, sealDone: sealDone_, sealBack: sealBack_, bizGet: bizGet_, bizSet: bizSet_ }[q.act];
     if (!run) throw new Error('bad_request');
     return json_(run(q));
   } catch (err) {
@@ -121,6 +121,20 @@ function sealBack_(q) {
   return locked_(() => {
     const sh = sealSheet_(store_().sheet), r = sealFind_(sh, q.id);
     sh.getRange(r.line, 9, 1, 6).setValues([['반려', me.name, new Date(), r.ask, '', why].map(text_)]);
+    return { ok: true };
+  });
+}
+
+/* ---------- 사업자등록증: 승인된 직원이 만드는 모든 PDF에 자동으로 묶입니다. 등록은 인감을 승인하는 두 사람만 ---------- */
+function bizGet_(q) {
+  const me = staff_(q.token), id = PropertiesService.getScriptProperties().getProperty('biz'); let pdf = '';
+  if (id) try { pdf = read_(id); } catch (e) { if (e.message !== 'not_found') throw e; }
+  return { can: canSeal_(me), pdf: pdf };
+}
+function bizSet_(q) {
+  sealer_(q.token); const bytes = pdf_(q.pdf);
+  return locked_(() => {
+    PropertiesService.getScriptProperties().setProperty('biz', store_().folder.createFile(blob_(bytes, '사업자등록증')).getId());
     return { ok: true };
   });
 }

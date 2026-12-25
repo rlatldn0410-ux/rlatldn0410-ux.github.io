@@ -69,7 +69,7 @@
     if (!me) return view("auth");
     const nm = (me.name || "").replace(/\s/g, ""); if (SEALERS.includes(nm)) sealer = { id: me.id, ceo: nm === "김용기" };
     staffMode = true; $("#meName").textContent = me.name || "직원"; $("#meInfo").textContent = me.role === "admin" ? "관리자 로그인" : "직원 로그인";
-    $("#inbox").hidden = $("#cgSet").hidden = false; $("#tels").hidden = me.role !== "admin"; showReqs(me.role === "admin"); showSeals(me.role === "admin"); $("#agWho").textContent = "간병인과 환자"; $("#staffHint").textContent = "담당자를 한 명 선택해 주세요."; $("#go").textContent = GO();
+    $("#inbox").hidden = $("#cgSet").hidden = false; $("#tels").hidden = me.role !== "admin"; showReqs(me.role === "admin"); showSeals(me.role === "admin"); if (CARE_BOX) loadBiz(); $("#agWho").textContent = "간병인과 환자"; $("#staffHint").textContent = "담당자를 한 명 선택해 주세요."; $("#go").textContent = GO();
     $("#inApp").hidden = !INAPP; view("form");
   }
   const GO = () => staffMode ? "서류 만들기" : "신청하기";
@@ -87,9 +87,8 @@
     $("#fileList").innerHTML = files.map((f, i) => `<li><img src="${f.pages[0]}" alt=""><span>${esc(f.name)}<small>${f.pages.length}장</small></span><button type="button" class="link" data-rm="${i}" aria-label="${esc(f.name)} 삭제">삭제</button></li>`).join("");
   }
   const loadPdfJs = () => window.pdfjsLib ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement("script"); s.src = "bosang/vendor/pdf.min.js"; s.onload = res; s.onerror = rej; document.head.append(s); });
-  async function toPages(f, used = pageCount()) { // used: 이미 올린 장수
+  async function toPages(f, used = pageCount(), opt = { max: 1600, q: .8 }) { // used: 이미 올린 장수
     if (f.size > 20 * 1024 * 1024) throw { msg: "20MB보다 큰 파일입니다." };
-    const opt = { max: 1600, q: .8 };
     if (!(f.type === "application/pdf" || /\.pdf$/i.test(f.name))) {
       const u = URL.createObjectURL(f); try { return [await toJpeg(u, opt)]; } catch { throw { msg: "JPG 또는 PDF 파일을 올려 주세요." }; } finally { URL.revokeObjectURL(u); }
     }
@@ -101,9 +100,9 @@
       if (doc.numPages + used > MAX_PAGES) throw { msg: `모두 합쳐 ${MAX_PAGES}장까지 올릴 수 있습니다.` };
       const out = [];
       for (let i = 1; i <= doc.numPages; i++) {
-        const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 1600 / Math.max(v1.width, v1.height) }), c = document.createElement("canvas");
+        const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: opt.max / Math.max(v1.width, v1.height) }), c = document.createElement("canvas");
         c.width = vp.width; c.height = vp.height; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-        await pg.render({ canvasContext: g, viewport: vp }).promise; out.push(c.toDataURL("image/jpeg", .8));
+        await pg.render({ canvasContext: g, viewport: vp }).promise; out.push(c.toDataURL("image/jpeg", opt.q));
       }
       return out;
     } finally { doc.destroy(); }
@@ -352,8 +351,42 @@
   /* ---------- 인감: SEALERS에 있는 사람이 서류를 확인한 뒤 직접 눌러야 찍힙니다 ----------
      인감 이미지는 찍는 사람의 브라우저에만 둡니다. 저장소(공개)나 서버로 보내지 않습니다 */
   const smsg = (el, m, ok) => { const e = $(".smsg", el); e.textContent = m; e.hidden = !m; e.classList.toggle("ok", !!ok); };
-  const sealKey = () => `care_seal_${sealer.id}`, bizKey = () => `care_biz_${sealer.id}`; // 사업자등록증도 인감과 같은 방식으로 둡니다
-  const readBiz = () => { const a = read(localStorage, bizKey()); return Array.isArray(a) ? a.filter(s => /^data:image\/jpeg;base64,/.test(s)) : []; };
+  const sealKey = () => `care_seal_${sealer.id}`;
+  /* ---------- 사업자등록증: 신청함(비공개)에 하나만 두고, 직원이 만드는 모든 PDF에 자동으로 묶습니다. 간병인에게는 신청함이 보내지 않습니다 ---------- */
+  let biz = [], bizWhy = "wait", bizReady = Promise.resolve(); // bizWhy: 못 묶는 까닭 (빈칸이면 묶임)
+  const bizNote = () => ({ "": "사업자등록증이 자동으로 함께 묶입니다.", none: `사업자등록증이 아직 등록되지 않아 PDF에 들어가지 않습니다. ${SEALERS.join(", ")}님이 한 번 등록하면 자동으로 묶입니다.`, old: "사업자등록증은 구글 스크립트를 새 코드로 바꾼 뒤부터 자동으로 묶입니다." })[bizWhy] ?? "사업자등록증을 불러오지 못했습니다. 잠시 뒤 다시 만들어 주세요.";
+  function drawBiz(can) {
+    $("#biz").hidden = !can; $("#bizHint").innerHTML = bizWhy === "old" ? `구글 스크립트를 새 코드로 한 번 바꾸면 모든 직원의 PDF에 자동으로 묶을 수 있습니다. <a href="care-box/#update">코드 바꾸는 방법</a>` : biz.length ? "모든 직원이 만드는 PDF에 자동으로 묶입니다. 승인은 필요 없습니다." : "한 번만 등록하면 모든 직원이 만드는 PDF에 자동으로 묶입니다.";
+    $("#bizImg").hidden = !biz.length; if (biz.length) $("#bizImg").src = biz[0];
+    $("#bizBtn").textContent = biz.length ? "다른 파일로 바꾸기" : "사업자등록증 등록"; $("#biz label").hidden = bizWhy === "old";
+    $$(".biznote").forEach(e => { e.textContent = bizNote(); });
+  }
+  async function putBiz(pages) { await CareBox.call("bizSet", await staffApi.token(), { pdf: await toB64(await makePdf(pages)) }); biz = pages; bizWhy = ""; }
+  const loadBiz = () => bizReady = (async () => {
+    const mine = sealer ? readBiz(sealer.id) : [], key = `care_biz_${sealer?.id}`; let can = !!sealer; // mine: 전에 이 기기에만 등록해 둔 것
+    try {
+      const j = await CareBox.call("bizGet", await staffApi.token()); can = j.can;
+      biz = j.pdf ? await CareFile.images(fromB64(j.pdf)) : []; bizWhy = biz.length ? "" : "none";
+      if (can && mine.length) {
+        if (!biz.length) { await putBiz(mine); say("bizMsg", "이 기기에 등록해 둔 사업자등록증을 모든 직원이 쓰도록 옮겼습니다.", true); }
+        localStorage.removeItem(key);
+      }
+    } catch (e) { biz = mine; bizWhy = e.code === "bad_request" ? "old" : "fail"; }
+    drawBiz(can);
+  })();
+  // 서류를 만들기 직전에: 다 불러올 때까지 기다리고, 실패했으면 한 번 더 불러옵니다
+  async function useBiz() { if (bizWhy === "fail") loadBiz(); await Promise.race([bizReady, new Promise(r => setTimeout(r, 30000))]); return biz; }
+  $("#bizImg").onclick = e => e.target.classList.toggle("big");
+  $("#bizFile").onchange = async e => {
+    const el = e.target, f = el.files[0]; el.value = ""; if (!f) return;
+    say("bizMsg", "등록하는 중…", true); el.disabled = true;
+    try {
+      await bizReady; const pages = await toPages(f, 0, { max: 2000, q: .9 }); if (pages.length > 3) throw { msg: "사업자등록증은 3장까지 등록할 수 있습니다." };
+      await putBiz(pages); drawBiz(true); say("bizMsg", "등록했습니다. 이제 모든 직원의 PDF에 자동으로 묶입니다.", true);
+    } catch (err) { say("bizMsg", err.msg || "사업자등록증을 등록하지 못했습니다. 다시 시도해 주세요."); }
+    el.disabled = false;
+  };
+  const readBiz = id => { const a = read(localStorage, `care_biz_${id}`); return Array.isArray(a) ? a.filter(s => /^data:image\/jpeg;base64,/.test(s)) : []; };
   // 사진에서 도장(붉은색이나 진한 색)만 남기고, 배경은 희게 만든 뒤 도장에 맞춰 자릅니다
   async function cutSeal(file) {
     const u = URL.createObjectURL(file); let img;
@@ -375,12 +408,11 @@
   }
   // ask가 있으면 직원의 날인 요청을 처리합니다: { slips, by, done(pdf), back(이유) }
   async function sealBox(v, p, el, ask) {
-    const src = localStorage.getItem(sealKey()), biz = readBiz(), slips = ask ? ask.slips : files.flatMap(f => f.pages);
+    const src = localStorage.getItem(sealKey()), slips = ask ? ask.slips : files.flatMap(f => f.pages);
     const tell = (m, ok) => smsg(el, m, ok);
     const show = async seal => $(".pages:not(.slips)", el).replaceChildren(...(await CareDocs.render(v, seal)).map((c, i) => { const s = CareDocs.shrink(c, 420); s.setAttribute("role", "img"); s.setAttribute("aria-label", `서류 ${i + 1}쪽`); c.className = "big"; s.onclick = () => { s.replaceWith(c); c.scrollIntoView({ block: "nearest" }); }; c.onclick = () => c.replaceWith(s); return s; }));
     el.innerHTML = `<b>${ask ? `${esc(ask.by)}님의 날인 요청` : "인감 찍기"}</b><p>아래 서류의 이름, 날짜, 시간, 금액을 확인한 뒤 ${ask ? "승인해" : "찍어"} 주세요. 서류를 누르면 크게 보입니다.</p><div class="pages"></div>${ask ? slips.length ? `<p>첨부된 이체확인증 ${slips.length}장</p><div class="pages slips">${slips.map((s, i) => `<img src="${esc(s)}" alt="이체확인증 ${i + 1}">`).join("")}</div>` : "<p>첨부된 이체확인증이 없습니다.</p>" : ""}
-      <div class="biz">${biz.length ? `<div class="sealrow"><img alt="등록된 사업자등록증" src="${esc(biz[0])}"><label class="ok"><input type="checkbox" data-biz checked><span>사업자등록증을 PDF에 함께 묶기</span></label><button type="button" class="link" data-bizdel>사업자등록증 지우기</button></div>`
-        : `<label class="cta file"><span>사업자등록증 등록</span><input type="file" data-bizfile accept="image/png,image/jpeg,application/pdf"></label><p>한 번 등록하면 간병일지 뒤에 자동으로 묶입니다. 인감과 같이 이 기기의 브라우저에만 저장됩니다.</p>`}</div>
+      ${ask ? `<p class="biznote">${bizNote()}</p>` : ""}
       ${src ? `<div class="sealrow"><img alt="등록된 인감" src="${esc(src)}"><button type="button" class="link" data-del>인감 지우기</button></div>
       <label class="ok"><input type="checkbox" data-ok><span>${sealer.ceo ? "" : "김용기 대표의 허락을 받았고, "}서류 내용이 실제 재직·간병 사실과 같음을 확인했습니다.</span></label>
       <button type="button" class="cta wide" data-seal disabled>${ask ? "승인하고 인감 찍기" : "인감 찍고 PDF 저장"}</button>` : `<label class="cta file"><span>인감 이미지 등록</span><input type="file" data-sealfile accept="image/png,image/jpeg"></label>
@@ -391,17 +423,6 @@
     if (ask) $("[data-back]", el).onclick = async e => {
       const why = $("#sealWhy").value.trim(), b = e.target; if (!why) return tell("돌려보내는 이유를 적어 주세요.");
       b.disabled = true; try { await ask.back(why); } catch (err) { tell(err.msg || "처리하지 못했습니다. 다시 눌러 주세요."); b.disabled = false; }
-    };
-    if (biz.length) {
-      $(".biz img", el).onclick = e => e.target.classList.toggle("big");
-      $("[data-bizdel]", el).onclick = () => { localStorage.removeItem(bizKey()); sealBox(v, p, el, ask); };
-    } else $("[data-bizfile]", el).onchange = async e => {
-      const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-      try {
-        const pages = await toPages(f, 0); if (pages.length > 3) throw { msg: "사업자등록증은 3장까지 등록할 수 있습니다." };
-        try { localStorage.setItem(bizKey(), JSON.stringify(pages)); } catch { throw { msg: "저장 공간이 모자랍니다. 더 작은 파일로 등록해 주세요." }; }
-        await sealBox(v, p, el, ask); smsg(el, "사업자등록증을 등록했습니다.", true);
-      } catch (err) { tell(err.msg || "사업자등록증을 읽지 못했습니다."); }
     };
     if (!src) {
       $("[data-sealfile]", el).onchange = async e => {
@@ -417,9 +438,11 @@
     go.onclick = async () => {
       if (!ok.checked) return; go.disabled = true;
       try {
-        const seal = await loadImg(src), withBiz = !!$("[data-biz]", el)?.checked, pdf = await CareDocs.pdf(v, [...(withBiz ? biz : []), ...slips], seal);
+        const seal = await loadImg(src), b = await useBiz();
+        if (bizWhy === "fail" || bizWhy === "wait") throw { msg: "사업자등록증을 불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요." }; // 빠진 채로 날인본이 나가지 않게 합니다
+        const pdf = await CareDocs.pdf(v, [...b, ...slips], seal);
         if (ask) { tell("승인하는 중…", true); return await ask.done(pdf); }
-        await show(seal); download(pdf, CareDocs.fileName(p).replace(/\.pdf$/, "_날인.pdf")); tell(`인감을 찍은 PDF를 저장했습니다.${withBiz ? " 사업자등록증도 함께 묶었습니다." : ""}`, true);
+        await show(seal); download(pdf, CareDocs.fileName(p).replace(/\.pdf$/, "_날인.pdf")); tell(`인감을 찍은 PDF를 저장했습니다.${b.length ? " 사업자등록증도 함께 묶었습니다." : ""}`, true);
       } catch (err) { tell(err.msg || "PDF를 만들지 못했습니다. 다시 눌러 주세요."); }
       go.disabled = !ok.checked;
     };
@@ -428,7 +451,7 @@
   let sealsReady = Promise.resolve(), sealsOn = false; // sealsOn: 신청함이 날인 요청을 받을 수 있는 새 코드인지
   const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const toB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
-  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=31"); await addJs("care-hwpx.js?v=31"); window.careDocsOn = true; } }
+  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=32"); await addJs("care-hwpx.js?v=32"); window.careDocsOn = true; } }
   async function showSeals(admin) {
     if (!CARE_BOX) return;
     await (sealsReady = loadSeals());
@@ -480,11 +503,14 @@
   // 직원: 서류를 이 기기에서 만듭니다. 인감은 위의 sealBox에서만 찍습니다
   async function makeDocs(p, out) {
     await loadDocs(); await Promise.race([sealsReady, new Promise(r => setTimeout(r, 10000))]); // 날인 요청을 쓸 수 있는지 알고 나서 그립니다
-    const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
-    out.innerHTML = `<b>서류를 만들었습니다</b><p>아래 두 파일은 인감을 찍기 전 서류입니다. 홈페이지에 저장되지 않으니 꼭 저장해 주세요.${sealer || sealsOn ? "" : ` 인감은 ${SEALERS.join(", ")}님만 찍을 수 있습니다.`}</p>
+    const v = CareDocs.prepare(p, ymd()), slips = files.flatMap(f => f.pages), hwp = CareHwpx.build(v); let used = await useBiz(), pdf = await CareDocs.pdf(v, [...used, ...slips]);
+    out.innerHTML = `<b>서류를 만들었습니다</b><p>아래 두 파일은 인감을 찍기 전 서류입니다. 홈페이지에 저장되지 않으니 꼭 저장해 주세요.${sealer || sealsOn ? "" : ` 인감은 ${SEALERS.join(", ")}님만 찍을 수 있습니다.`}</p>${CARE_BOX ? `<p class="biznote">${bizNote()}</p>` : ""}
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>${sealer || sealsOn ? `<div class="sealbox"></div>` : ""}`;
     if (sealer) await sealBox(v, p, $(".sealbox", out)); else if (sealsOn) askBox(p, $(".sealbox", out));
-    $$("[data-get]", out).forEach(b => { b.onclick = () => download(b.dataset.get === "pdf" ? pdf : hwp, CareDocs.fileName(p, b.dataset.get)); });
+    $$("[data-get]", out).forEach(b => { b.onclick = async () => {
+      if (used !== biz) { used = biz; pdf = await CareDocs.pdf(v, [...used, ...slips]); } // 그 사이 사업자등록증이 등록되면 넣어서 다시 만듭니다
+      download(b.dataset.get === "pdf" ? pdf : hwp, CareDocs.fileName(p, b.dataset.get));
+    }; });
   }
   // 간병인: 신청 파일을 만들고, 휴대폰의 공유 화면으로 담당자에게 보냅니다. 받는 사람은 신청자가 고릅니다
   async function makeRequest(p, out) {

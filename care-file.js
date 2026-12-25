@@ -48,13 +48,17 @@ const CareFile = (() => {
     const p = { cgName: str("cgName", 20), cgBirth: str("cgBirth", 8), cgTel: str("cgTel", 13), relation: str("relation", 20), jobFrom: day("jobFrom"), jobTo: day("jobTo"), ptName: str("ptName", 20), ptBirth: str("ptBirth", 8),
       sex: str("sex", 1), hospital: str("hospital", 40), from: day("from"), to: day("to"), fee: Math.min(1e8, Math.max(0, Math.floor(Number(j.fee)) || 0)), staff: str("staff", 20), made: day("made"), agree: day("agree"),
       days: j.days.slice(0, 92).filter(r => /^\d{4}-\d\d-\d\d$/.test(r?.d)).map(r => ({ d: r.d, h: Number(r.h) || 0, t: TASKS.filter(k => Array.isArray(r.t) && r.t.includes(k)) })) };
-    const slips = [], re = /\/Filter \/DCTDecode \/Length (\d+) >>\nstream\n/g;
+    return { p, slips: await images(bytes, Number(j.sheets) || 0) };
+  }
+  // makePdf로 만든 PDF에서 skip쪽 뒤의 그림을 화질 손실 없이 꺼냅니다
+  async function images(bytes, skip = 0) {
+    const s = new TextDecoder("latin1").decode(bytes), out = [], re = /\/Filter \/DCTDecode \/Length (\d+) >>\nstream\n/g;
     for (let m, i = 0; (m = re.exec(s)); i++) {
       const end = re.lastIndex + Number(m[1]);
-      if (i >= Number(j.sheets) && slips.length < 10) slips.push(await toB64(new Blob([bytes.subarray(re.lastIndex, end)], { type: "image/jpeg" })));
+      if (i >= skip && out.length < 10) out.push(await toB64(new Blob([bytes.subarray(re.lastIndex, end)], { type: "image/jpeg" })));
       re.lastIndex = end;
     }
-    return { p, slips };
+    return out;
   }
-  return { build, read };
+  return { build, read, images };
 })();
