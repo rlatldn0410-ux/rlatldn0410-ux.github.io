@@ -23,16 +23,24 @@
     <li>오른쪽 위 <b>배포 → 새 배포</b>를 누르고, 톱니바퀴에서 <b>웹 앱</b>을 고릅니다. 실행 계정은 <b>나</b>, 액세스 권한은 <b>모든 사용자</b>로 두고 <b>배포</b>를 누릅니다.<small>「모든 사용자」여도 신청 내용은 승인된 직원이 로그인해야만 볼 수 있습니다. 「Google 계정이 있는 모든 사용자」는 안 됩니다.</small></li>
     <li>나온 <b>웹 앱 URL</b>을 복사해 여기에 붙여 넣고 확인합니다.<div class="f"><input id="url" type="url" aria-label="웹 앱 URL" placeholder="https://script.google.com/macros/s/…/exec"></div><button type="button" class="cta" id="check">연결 확인</button><p class="msg" id="checkMsg" role="status" hidden></p></li>
   </ol>
+  <h2 id="update" style="margin-top:56px">이미 연결했다면: 코드만 바꾸기</h2>
+  <p class="hint">주소는 그대로이고 저장된 신청도 그대로 남습니다.</p>
+  <ol class="boxsteps">
+    <li>새 코드를 복사합니다.<br><button type="button" class="cta" id="copy2">새 코드 복사</button><p class="msg" id="copy2Msg" role="status" hidden></p></li>
+    <li><a href="https://script.google.com/home" target="_blank" rel="noopener">구글 스크립트</a>에서 전에 만든 프로젝트를 열고, 글자를 모두 지운 뒤(Ctrl+A → Delete) 붙여 넣고 저장(Ctrl+S)합니다.</li>
+    <li>오른쪽 위 <b>배포 → 배포 관리</b>를 누르고, <b>연필 모양</b>을 누릅니다. 버전을 <b>새 버전</b>으로 바꾸고 <b>배포</b>를 누르면 끝입니다.<small>「새 배포」를 누르면 주소가 바뀌니 꼭 「배포 관리」에서 해 주세요.</small></li>
+  </ol>
 </main>
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); }, code = "";
   function say(id, t, ok) { var e = $(id); e.textContent = t; e.hidden = false; e.classList.toggle("ok", !!ok); }
   fetch("Code.gs", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { code = t; }).catch(function () { say("copyMsg", "코드를 불러오지 못했습니다. 새로고침해 주세요."); });
-  $("copy").onclick = function () {
-    if (!code) return say("copyMsg", "코드를 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.");
-    navigator.clipboard.writeText(code).then(function () { say("copyMsg", "복사했습니다. 다음 단계로 가세요.", true); }, function () { say("copyMsg", "복사하지 못했습니다. 다른 브라우저(크롬)로 열어 주세요."); });
+  function copy(id) {
+    if (!code) return say(id, "코드를 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.");
+    navigator.clipboard.writeText(code).then(function () { say(id, "복사했습니다. 다음 단계로 가세요.", true); }, function () { say(id, "복사하지 못했습니다. 다른 브라우저(크롬)로 열어 주세요."); });
   };
+  $("copy").onclick = function () { copy("copyMsg"); }; $("copy2").onclick = function () { copy("copy2Msg"); };
   $("check").onclick = function () {
     var u = $("url").value.trim();
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) return say("checkMsg", "/exec로 끝나는 웹 앱 URL을 붙여 넣어 주세요.");

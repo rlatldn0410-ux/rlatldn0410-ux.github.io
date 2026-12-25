@@ -18,7 +18,7 @@ function doGet() { return json_({ care: 2 }); }
 
 function doPost(e) {
   try {
-    const q = JSON.parse(e.postData.contents), run = { submit: submit_, list: list_, get: get_ }[q.act];
+    const q = JSON.parse(e.postData.contents), run = { submit: submit_, list: list_, get: get_, sync: sync_, tels: tels_ }[q.act];
     if (!run) throw new Error('bad_request');
     return json_(run(q));
   } catch (err) {
@@ -62,6 +62,32 @@ function get_(q) {
   const pdf = Utilities.base64Encode(file.getBlob().getBytes());
   if (!r.seen) sheet.getRange(r.line, 10).setValue(text_(me.name));
   return { pdf: pdf };
+}
+
+// 관리자가 업무툴을 열거나 직원을 승인하면 홈페이지가 부릅니다. 승인된 직원 명단에서 담당자(q.names)의 휴대폰과 계정을 새로 적습니다
+function sync_(q) {
+  const me = staff_(q.token);
+  if (!me.admin) throw new Error('not_staff');
+  if (!Array.isArray(q.names) || !q.names.length || q.names.length > 100) throw new Error('bad_data');
+  const r = UrlFetchApp.fetch(SB + '/rest/v1/staff?select=id,name,phone,org&status=eq.approved', { headers: { apikey: KEY, Authorization: 'Bearer ' + q.token }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('server');
+  const all = JSON.parse(r.getContentText()).filter(x => String(x.org || '').indexOf('간병인 회원') !== 0), p = PropertiesService.getScriptProperties(), tels = {};
+  if (!all.length) throw new Error('server');
+  q.names.map(bare_).filter(Boolean).forEach(n => {
+    // 같은 이름이 여럿이면 전에 확인한 계정만 인정합니다. 확인된 계정이 없으면 번호를 넣지 않습니다
+    const same = all.filter(x => bare_(x.name) === n), own = p.getProperty('staff:' + n), it = same.find(x => x.id === own) || (same.length === 1 ? same[0] : null);
+    if (!it) return;
+    if (it.id !== own) p.setProperty('staff:' + n, it.id);
+    const tel = String(it.phone || '').replace(/\D/g, '');
+    if (/^01\d{8,9}$/.test(tel)) tels[n] = tel.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
+  });
+  p.setProperty('tels', JSON.stringify(tels));
+  return { count: Object.keys(tels).length };
+}
+// 담당자 번호: 로그인한 사람에게만 알려 줍니다
+function tels_(q) {
+  user_(q.token);
+  return { tels: JSON.parse(PropertiesService.getScriptProperties().getProperty('tels') || '{}') };
 }
 
 const bare_ = v => String(v || '').replace(/\s/g, '');

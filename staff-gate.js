@@ -15,10 +15,19 @@
     d.textContent = MSG + " ";
     var a = document.createElement("a"); a.href = "care"; a.textContent = "간병인 청구로 가기"; a.style.cssText = "color:#1c355e;font-weight:700"; d.append(a); document.body.append(d);
   }
+  // 관리자가 직원 명단을 보거나 승인·차단하면 담당자 휴대폰을 간병인 신청함에 자동으로 맞춥니다 (care-api.js의 CareBox)
+  var last = 0, timer;
+  function syncTel(init, now) {
+    if (!now && Date.now() - last < 300000) return;
+    var h = (init && init.headers) || {}, t = String(h.Authorization || h.authorization || "").replace(/^Bearer /, "");
+    if (!t || typeof CareBox === "undefined") return;
+    last = Date.now(); clearTimeout(timer); timer = setTimeout(function () { CareBox.sync(t); }, 1500);
+  }
   window.fetch = function (input, init) {
     var url = typeof input === "string" ? input : (input && input.url) || String(input), get = !init || !init.method || init.method === "GET";
-    if (get && typeof input === "string" && /\/rest\/v1\/staff\?select=/.test(url)) return real.call(window, url + "&" + STAFF_ONLY, init).then(function (r) { return r.status === 400 ? real.call(window, url, init) : r; });
+    if (get && typeof input === "string" && /\/rest\/v1\/staff\?select=/.test(url)) return real.call(window, url + "&" + STAFF_ONLY, init).then(function (r) { if (r.ok) syncTel(init); return r.status === 400 ? real.call(window, url, init) : r; });
     var p = real.call(window, input, init);
+    if (init && init.method === "PATCH" && /\/rest\/v1\/staff\?/.test(url)) p.then(function (r) { if (r.ok) syncTel(init, true); }, function () {});
     if (!/\/auth\/v1\/(token|signup)/.test(url)) return p;
     return p.then(function (r) {
       if (!r.ok) return r;

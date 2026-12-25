@@ -2,7 +2,8 @@
    store: { get, set } — 로그인 정보({ rt, uid, email })를 두는 곳 */
 // 담당자 (화면에 이 순서로 나옵니다)
 const CARE_STAFF = ["김용기", "김시우", "박도진", "정성호", "박지용", "김용강", "이지영", "권지영", "박동혁", "박건영", "신천용", "박대홍", "박종명", "장응일", "김경은", "정지원"];
-// 신청하면 열리는 문자의 받는 사람. 이 파일은 누구나 볼 수 있으니 공개해도 되는 번호만 적습니다. 없는 사람은 받는 사람이 빈칸으로 열립니다
+// 신청하면 열리는 문자의 받는 사람. 평소에는 신청함(care-box)이 업무툴 직원 명단에서 자동으로 가져온 번호를 쓰고, 아래는 신청함에서 번호를 받지 못했을 때만 씁니다.
+// 이 파일은 누구나 볼 수 있으니 공개해도 되는 번호만 적습니다. 없는 사람은 받는 사람이 빈칸으로 열립니다
 // 예: { "홍길동": "010-0000-0000" }
 const CARE_TEL = {
   "김용기": "010-8191-3784",
@@ -32,7 +33,9 @@ const CareBox = (() => {
     if (j.error) throw { msg: SAY[j.error] || "신청함에서 처리하지 못했습니다." };
     return j;
   }
-  return { ready, call };
+  // 업무툴 직원 명단의 담당자 번호를 신청함에 새로 적습니다 (관리자 로그인일 때만 됨). 실패해도 다음에 다시 하므로 조용히 넘어갑니다
+  const sync = token => call("sync", token, { names: CARE_STAFF }).catch(() => null);
+  return { ready, call, sync };
 })();
 const CareApi = store => {
   const URL_ = "https://xcwcblnndpwzidnvlgev.supabase.co", KEY = "sb_publishable_bEbrgGLqGaLP3pSwN4aARA_dSYEvjqE";

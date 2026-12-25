@@ -61,7 +61,7 @@
   async function start() {
     if (api.signedIn()) {
       try { member = await api.member(); } catch (e) { view("auth"); return say("inMsg", e.msg); }
-      if (member) { $("#meName").textContent = member.name; $("#meInfo").textContent = "간병인 회원"; fillMember(); return view("form"); }
+      if (member) { $("#meName").textContent = member.name; $("#meInfo").textContent = "간병인 회원"; fillMember(); loadTels(); return view("form"); }
       await api.logout();
     }
     const me = staffUser() || (staffApi.signedIn() ? await staffCheck().catch(() => null) : null);
@@ -225,7 +225,8 @@
   }
   const loadReqs = () => busy($("#reqsRe"), "reqsMsg", async () => {
     say("reqsMsg", "불러오는 중…", true);
-    const { rows } = await CareBox.call("list", await staffApi.token());
+    const { rows, admin } = await CareBox.call("list", await staffApi.token());
+    if (admin) CareBox.sync(await staffApi.token());
     const md = s => `${+s.slice(5, 7)}/${+s.slice(8)}`, at = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
     $("#reqList").innerHTML = rows.map(r => `<li><div><b>${esc(r.name)}</b> → 환자 ${esc(r.pt)}${r.seen ? "" : `<span class="new">새 신청</span>`}<small>${esc(r.staff)} 담당자 · 간병 ${md(r.from)}~${md(r.to)} (${Number(r.days)}일) · ${esc(r.phone)}</small><small>${at(r.at)} 신청${r.seen ? ` · ${esc(r.seen)} 확인` : ""}</small></div><button type="button" class="cta" data-id="${esc(r.id)}" aria-label="${esc(r.name)} 신청 열기">열기</button></li>`).join("");
     say("reqsMsg", rows.length ? "" : "아직 들어온 신청이 없습니다.", true);
@@ -277,9 +278,15 @@
     e.textContent = msg; e.hidden = !msg;
     const el = $("#" + id); if (el) { msg ? el.setAttribute("aria-invalid", "true") : el.removeAttribute("aria-invalid"); el.setAttribute("aria-describedby", id + "-e"); }
   }
+  let tels = null; // 신청함이 업무툴 직원 명단에서 가져온 번호
+  async function loadTels() {
+    const j = await CareBox.call("tels", await api.token()).catch(() => null);
+    if (!j?.tels || !Object.keys(j.tels).length) return;
+    tels = j.tels; if (form.elements.staff?.value && !(form.elements.staffTel.value && !form.elements.staffTel.readOnly)) staffTel(); // 직접 적은 번호는 지우지 않습니다
+  }
   // 고른 담당자의 연락처를 채웁니다. 등록된 번호가 없으면 신청자가 적을 수 있고, 비워 두어도 됩니다
   function staffTel() {
-    const name = form.elements.staff?.value, tel = CARE_TEL[name] || "", el = form.elements.staffTel;
+    const name = form.elements.staff?.value, tel = (tels || CARE_TEL)[name] || "", el = form.elements.staffTel;
     $("#telBox").hidden = staffMode || !name; el.value = tel; el.readOnly = !!tel; fail("staffTel", "");
     $("#staffTelHint").textContent = tel ? "신청하기를 누르면 이 번호로 문자가 열립니다." : `등록된 번호가 없습니다. ${name} 담당자의 번호를 알면 적어 주세요.`;
   }
@@ -338,7 +345,7 @@
 
   // 직원: 서류(날인 전)를 이 기기에서 만듭니다
   async function makeDocs(p, out) {
-    if (!window.careDocsOn) { await addJs("care-docs.js?v=23"); await addJs("care-hwpx.js?v=23"); window.careDocsOn = true; }
+    if (!window.careDocsOn) { await addJs("care-docs.js?v=24"); await addJs("care-hwpx.js?v=24"); window.careDocsOn = true; }
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
     out.innerHTML = `<b>서류를 만들었습니다</b><p>날인 전 서류입니다. 홈페이지에 저장되지 않으니 파일을 꼭 저장해 주세요.</p>
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>`;
