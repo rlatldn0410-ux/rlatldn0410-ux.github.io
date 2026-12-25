@@ -23,12 +23,14 @@
     box.querySelectorAll("tbody tr").forEach(function (tr, i) { var ok = match(rows[i]); tr.hidden = !ok; n += ok; });
     $("[data-none]").hidden = !rows || !rows.length || n > 0; $("[data-xls]").disabled = !n;
   }
+  // 네이버·카카오·구글로 가입한 회원은 이메일 대신 자동으로 만든 아이디가 들어 있어 가입 방법으로 보여 줍니다. 업무툴 비밀번호가 없어 직원으로 바꿀 수 없습니다
+  function via(r) { var m = /^(naver|kakao|google)-[0-9a-f]{32}@login\.insulawcheonan\.com$/.exec(r.email || ""); return m ? { naver: "네이버", kakao: "카카오", google: "구글" }[m[1]] + "로 가입" : ""; }
   function draw() {
     bar.children[1].textContent = "일반회원" + (rows ? " (" + rows.length + ")" : "");
     if (!rows) return;
     $("[data-list]").innerHTML = rows.length
       ? '<div style="overflow-x:auto"><table class="s-tbl"><thead><tr><th>이름</th><th>연락처</th><th>이메일</th><th>가입일</th><th></th></tr></thead><tbody>' +
-        rows.map(function (r) { return "<tr><td><b>" + esc(r.name) + "</b></td><td>" + esc(r.phone) + "</td><td>" + esc(r.email) + "</td><td>" + day(r.created_at) + '</td><td><button type="button" class="s-sm" data-staff="' + esc(r.id) + '">직원으로 바꾸기</button></td></tr>'; }).join("") + "</tbody></table></div>"
+        rows.map(function (r) { return "<tr><td><b>" + esc(r.name) + "</b></td><td>" + esc(r.phone) + "</td><td>" + esc(via(r) || r.email) + "</td><td>" + day(r.created_at) + "</td><td>" + (via(r) ? "" : '<button type="button" class="s-sm" data-staff="' + esc(r.id) + '">직원으로 바꾸기</button>') + "</td></tr>"; }).join("") + "</tbody></table></div>"
       : '<p class="s-hint">아직 가입한 일반회원이 없습니다.</p>';
     filter();
   }
@@ -47,7 +49,7 @@
   }
   function csv() {
     var cell = function (v) { v = String(v == null ? "" : v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
-    var t = [["이름", "연락처", "이메일", "가입일"]].concat(shown().map(function (r) { return [r.name, r.phone, r.email, day(r.created_at)]; })).map(function (r) { return r.map(cell).join(","); }).join("\r\n");
+    var t = [["이름", "연락처", "이메일", "가입일"]].concat(shown().map(function (r) { return [r.name, r.phone, via(r) || r.email, day(r.created_at)]; })).map(function (r) { return r.map(cell).join(","); }).join("\r\n");
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + t], { type: "text/csv" })); a.download = "일반회원_" + day(Date.now()).replace(/\./g, "") + ".csv"; a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
   }

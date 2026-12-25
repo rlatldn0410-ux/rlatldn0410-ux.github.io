@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>간편가입 켜기 | 간병인 청구</title>
+<link rel="icon" href="../mark-yakgwan.png" type="image/png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../cheonan.css">
+<link rel="stylesheet" href="../care.css?v=39">
+<style>
+.care .sc{margin:44px 0 0;padding:26px 0 0;border-top:2px solid var(--navy)}.sc h2{display:flex;align-items:center;gap:12px;margin:0 0 6px;font-size:24px}
+.on{font-size:14px;font-weight:700;padding:4px 10px;border-radius:6px;background:#efece4;color:#5d5a52}.on.y{background:#dff1e4;color:#17603a}.on.w{background:#fff0cc;color:#6b4a00}
+.sc ol{margin:14px 0 20px;padding-left:22px;line-height:1.75}.sc li{margin:0 0 8px}.sc .f{margin:0 0 14px}
+.back{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 0;padding:14px 16px;background:#f3f6fb;border-radius:10px}.back code{font-size:16px;overflow-wrap:anywhere}
+.sc label.ck{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;line-height:1.6}.sc label.ck input{width:20px;height:20px;flex:none;margin-top:3px}
+.act{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+</style>
+</head>
+<body>
+<main class="rail care">
+  <h1>간편가입 켜기</h1>
+  <p class="hint">네이버·카카오·구글에서 받은 키를 넣으면 가입 화면의 버튼이 켜집니다. 하나씩 따로 켤 수 있습니다. PC에서 진행해 주세요.</p>
+  <p class="note" id="top" role="status">확인하는 중…</p>
+  <div class="back"><span>세 곳에 똑같이 넣는 주소</span><code>https://insulawcheonan.com/care.html</code><button type="button" class="link" id="copy">복사</button><span id="copied" role="status"></span></div>
+
+  <section class="sc" data-p="kakao">
+    <h2>카카오 <span class="on">꺼짐</span></h2>
+    <ol>
+      <li><a href="https://developers.kakao.com/console/app" target="_blank" rel="noopener">카카오 디벨로퍼스</a>에 카카오 계정으로 로그인하고 <b>앱 추가하기</b>를 누릅니다. 앱 이름은 <b>약관본부 천안지사</b>로 적습니다.</li>
+      <li>왼쪽 <b>앱 → 플랫폼 키</b>에서 <b>REST API 키</b>를 누르고, <b>카카오 로그인 리다이렉트 URI</b>에 위의 주소를 넣고 저장합니다.</li>
+      <li>같은 화면의 <b>REST API 키</b>와 <b>클라이언트 시크릿</b>을 복사해 아래에 붙여 넣습니다.</li>
+      <li>왼쪽 <b>카카오 로그인 → 일반</b>에서 사용 설정을 <b>ON</b>으로 바꿉니다. 동의항목은 고르지 않아도 됩니다.</li>
+    </ol>
+    <div class="f"><label for="kakao-id">REST API 키</label><input id="kakao-id" data-id autocomplete="off" spellcheck="false"></div>
+    <div class="f"><label for="kakao-key">클라이언트 시크릿</label><input id="kakao-key" data-key type="password" autocomplete="new-password"></div>
+    <div class="act"><button type="button" class="cta" data-save>카카오 켜기</button><button type="button" class="link" data-off hidden>끄기</button></div>
+    <p class="msg" role="status" hidden></p>
+  </section>
+
+  <section class="sc" data-p="google">
+    <h2>구글 <span class="on">꺼짐</span></h2>
+    <ol>
+      <li><a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">구글 클라우드</a>에 로그인하고, 안내가 나오면 프로젝트를 하나 만듭니다. <b>시작하기</b>가 나오면 앱 이름은 <b>약관본부 천안지사</b>, 대상은 <b>외부</b>로 고릅니다.</li>
+      <li><b>클라이언트 만들기</b>를 누르고 유형은 <b>웹 애플리케이션</b>으로 고릅니다. <b>승인된 리디렉션 URI</b>에 위의 주소를 넣고 만듭니다.</li>
+      <li>나온 <b>클라이언트 ID</b>와 <b>클라이언트 보안 비밀번호</b>를 복사해 아래에 붙여 넣습니다. 보안 비밀번호는 창을 닫으면 다시 볼 수 없을 수 있습니다.</li>
+      <li>왼쪽 <b>대상</b>에서 <b>앱 게시</b>를 누릅니다. 누르지 않으면 다른 사람이 쓸 수 없습니다.</li>
+    </ol>
+    <div class="f"><label for="google-id">클라이언트 ID</label><input id="google-id" data-id autocomplete="off" spellcheck="false"></div>
+    <div class="f"><label for="google-key">클라이언트 보안 비밀번호</label><input id="google-key" data-key type="password" autocomplete="new-password"></div>
+    <div class="act"><button type="button" class="cta" data-save>구글 켜기</button><button type="button" class="link" data-off hidden>끄기</button></div>
+    <p class="msg" role="status" hidden></p>
+  </section>
+
+  <section class="sc" data-p="naver">
+    <h2>네이버 <span class="on">꺼짐</span></h2>
+    <p class="hint">네이버는 심사(검수)를 통과해야 다른 사람이 쓸 수 있습니다. 통과 전에는 신청한 본인만 됩니다.</p>
+    <ol>
+      <li><a href="https://developers.naver.com/apps/#/register" target="_blank" rel="noopener">네이버 개발자센터</a>에 로그인하고 애플리케이션 이름을 <b>약관본부 천안지사</b>로 적습니다. 사용 API는 <b>네이버 로그인</b>을 고릅니다. 받을 정보는 고르지 않습니다. 꼭 골라야 하면 <b>별명</b>만 고릅니다.</li>
+      <li>환경은 <b>PC 웹</b>과 <b>모바일 웹</b>을 추가합니다. 서비스 URL은 <b>https://insulawcheonan.com</b>, Callback URL은 위의 주소를 넣고 등록합니다.</li>
+      <li>나온 <b>Client ID</b>와 <b>Client Secret</b>을 아래에 붙여 넣고 저장합니다.</li>
+      <li>저장한 뒤 <a href="../care.html?naver" target="_blank" rel="noopener">시험 화면</a>에서 네이버 버튼을 눌러 봅니다. 잘 되면 그 화면들을 캡처해 개발자센터에서 <b>검수요청</b>을 합니다.</li>
+      <li>승인 메일을 받으면 아래 칸을 체크하고 다시 저장합니다.</li>
+    </ol>
+    <div class="f"><label for="naver-id">Client ID</label><input id="naver-id" data-id autocomplete="off" spellcheck="false"></div>
+    <div class="f"><label for="naver-key">Client Secret</label><input id="naver-key" data-key type="password" autocomplete="new-password"></div>
+    <label class="ck"><input type="checkbox" data-open><span>네이버 검수 승인을 받았습니다. 모든 사람에게 버튼을 켭니다.</span></label>
+    <div class="act"><button type="button" class="cta" data-save>네이버 저장</button><button type="button" class="link" data-off hidden>끄기</button></div>
+    <p class="msg" role="status" hidden></p>
+  </section>
+</main>
+<script src="../care-api.js?v=39"></script>
+<script>
+(function () {
+  var ADDR = "https://insulawcheonan.com/care.html", NAME = { kakao: "카카오", google: "구글", naver: "네이버" }, top_ = document.getElementById("top"), on = {};
+  function box() { return localStorage.getItem("bj_keep") !== "0" ? localStorage : sessionStorage; }
+  var api = CareApi({ get: function () { try { return JSON.parse(box().getItem("bj_sess")); } catch (e) { return null; } }, set: function (v) { if (v) box().setItem("bj_sess", JSON.stringify(v)); else box().removeItem("bj_sess"); } });
+  function draw() {
+    document.querySelectorAll(".sc").forEach(function (s) {
+      var c = on[s.dataset.p], t = s.querySelector(".on"), id = s.querySelector("[data-id]"), k = s.querySelector("[data-key]"), o = s.querySelector("[data-open]");
+      t.textContent = !c ? "꺼짐" : c.open ? "켜짐" : "시험 중 (본인만)"; t.className = "on" + (!c ? "" : c.open ? " y" : " w");
+      s.querySelector("[data-off]").hidden = !c; if (c && !id.value) id.value = c.id; k.placeholder = c ? "저장됨 (바꿀 때만 입력)" : ""; if (c && o) o.checked = c.open;
+    });
+  }
+  function start() {
+    if (!api.signedIn()) { top_.innerHTML = '먼저 <a href="../app.html" target="_blank" rel="noopener">업무툴</a>에 관리자로 로그인한 뒤 이 화면을 새로고침해 주세요.'; return; }
+    CareBox.info(true).then(function (j) {
+      if (!j) top_.textContent = "신청함에 연결하지 못했습니다. 잠시 뒤 새로고침해 주세요.";
+      else if (!j.social) top_.innerHTML = '먼저 신청함 코드를 새것으로 바꿔야 합니다. <a href="update" target="_blank" rel="noopener">코드 바꾸는 방법</a>대로 한 뒤 이 화면을 새로고침해 주세요.';
+      else { top_.textContent = "준비되었습니다. 켜고 싶은 곳부터 순서대로 진행해 주세요."; on = j.social; draw(); }
+    });
+  }
+  function save(s, off) {
+    var p = s.dataset.p, q = function (x) { return s.querySelector(x); }, m = q(".msg"), id = q("[data-id]"), k = q("[data-key]"), o = q("[data-open]"), b = q("[data-save]");
+    function say(t, ok) { m.textContent = t; m.hidden = false; m.classList.toggle("ok", !!ok); }
+    if (!off && !id.value.trim()) return say("위 칸에 키를 붙여 넣어 주세요.");
+    if (!off && !k.value.trim() && !(on[p] && on[p].id === id.value.trim())) return say("비밀 키도 붙여 넣어 주세요.");
+    if (off && !confirm(NAME[p] + " 버튼을 끌까요?\n\n" + NAME[p] + "로 가입한 회원은 다시 켤 때까지 로그인할 수 없습니다.")) return;
+    b.disabled = true; say("저장하는 중…", true);
+    api.token().then(function (t) { return CareBox.call("socialSet", t, { p: p, id: off ? "" : id.value.trim(), secret: off ? "" : k.value.trim(), open: !off && (!o || o.checked) }); }).then(function (j) {
+      on = j.social; if (off) id.value = ""; k.value = ""; draw();
+      say(off ? "껐습니다." : on[p].open ? NAME[p] + " 버튼을 켰습니다. 가입 화면을 새로 열어 눌러 보세요." : "저장했습니다. 이제 4번 시험 화면에서 눌러 보세요.", true);
+    }).catch(function (e) {
+      say(e.code === "not_staff" ? "관리자만 저장할 수 있습니다. 업무툴에 관리자로 로그인해 주세요." : e.code === "bad_request" ? "신청함이 아직 예전 코드입니다. 새 코드로 바꾼 뒤 다시 눌러 주세요." : e.code === "bad_data" ? "키 모양이 맞지 않습니다. 앞뒤가 잘리지 않았는지 다시 복사해 주세요." : e.msg || "저장하지 못했습니다. 다시 눌러 주세요.");
+    }).then(function () { b.disabled = false; });
+  }
+  document.querySelectorAll(".sc").forEach(function (s) { s.querySelector("[data-save]").onclick = function () { save(s); }; s.querySelector("[data-off]").onclick = function () { save(s, true); }; });
+  document.getElementById("copy").onclick = function () { navigator.clipboard.writeText(ADDR).then(function () { document.getElementById("copied").textContent = "복사했습니다."; }, function () { document.getElementById("copied").textContent = "주소를 직접 드래그해 복사해 주세요."; }); };
+  start();
+})();
+</script>
+</body>
+</html>

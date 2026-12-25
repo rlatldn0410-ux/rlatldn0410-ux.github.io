@@ -17,17 +17,17 @@ function setup() {
   console.log('준비가 끝났습니다. 이제 오른쪽 위 「배포」를 눌러 주세요.');
 }
 
-function doGet() { return json_({ care: 2 }); }
+function doGet() { return json_({ care: 2, social: socialOn_() }); }
 
 function doPost(e) {
   try {
-    const q = JSON.parse(e.postData.contents), run = { submit: submit_, list: list_, get: get_, sync: sync_, tels: tels_, sealAsk: sealAsk_, sealList: sealList_, sealGet: sealGet_, sealDone: sealDone_, sealBack: sealBack_, bizGet: bizGet_, bizSet: bizSet_ }[q.act];
+    const q = JSON.parse(e.postData.contents), run = { submit: submit_, list: list_, get: get_, sync: sync_, tels: tels_, sealAsk: sealAsk_, sealList: sealList_, sealGet: sealGet_, sealDone: sealDone_, sealBack: sealBack_, bizGet: bizGet_, bizSet: bizSet_, social: social_, socialJoin: socialJoin_, socialSet: socialSet_ }[q.act];
     if (!run) throw new Error('bad_request');
     return json_(run(q));
   } catch (err) {
-    const known = /^(login|not_member|not_staff|too_many|bad_data|bad_request|not_found|already)$/.test(err.message);
+    const known = /^(login|not_member|not_staff|too_many|bad_data|bad_request|not_found|already|social|social_off|ticket)$/.test(err.message);
     if (!known) console.error(err);
-    return json_({ error: known ? err.message : 'server' });
+    return json_(err.why ? { error: err.message, why: err.why } : { error: known ? err.message : 'server' });
   }
 }
 
@@ -137,6 +137,83 @@ function bizSet_(q) {
     PropertiesService.getScriptProperties().setProperty('biz', store_().folder.createFile(blob_(bytes, '사업자등록증')).getId());
     return { ok: true };
   });
+}
+
+/* ---------- 간편가입: 네이버·카카오·구글로 본인 확인 → 일반회원 가입·로그인 ----------
+   각 회사에서 받는 것은 회원 식별번호 하나뿐입니다. 이메일을 받으면 같은 이메일의 직원 계정과 섞일 수 있어 받지 않습니다.
+   업무툴 서버의 계정은 식별번호로 만든 아이디·비밀번호로 여기서만 만들고 엽니다(직원 가입과 섞이지 않음). 비밀번호는 화면으로 보내지 않습니다.
+   스크립트 속성 socialKey를 지우면 간편가입한 회원이 다시 로그인할 수 없습니다. 지우지 마세요. */
+const BACK = 'https://insulawcheonan.com/care.html';
+const SOCIAL = {
+  naver: { token: 'https://nid.naver.com/oauth2.0/token', me: 'https://openapi.naver.com/v1/nid/me', id: j => j.response && j.response.id },
+  kakao: { token: 'https://kauth.kakao.com/oauth/token', me: 'https://kapi.kakao.com/v2/user/me', id: j => j.id },
+  google: { token: 'https://oauth2.googleapis.com/token', me: 'https://openidconnect.googleapis.com/v1/userinfo', id: j => j.sub },
+};
+function socialCfg_(p) { return JSON.parse(PropertiesService.getScriptProperties().getProperty('social:' + p) || 'null'); }
+// 가입 화면이 버튼을 켜는 데 쓰는 공개 정보. 비밀 키는 넣지 않습니다
+function socialOn_() {
+  const out = {};
+  Object.keys(SOCIAL).forEach(p => { const c = socialCfg_(p); if (c) out[p] = { id: c.id, open: !!c.open }; });
+  return out;
+}
+// 관리자만: 각 회사에서 받은 키를 저장. 비밀 키를 비우면 저장된 것을 그대로 두고, 아이디까지 비우면 끕니다
+function socialSet_(q) {
+  if (!staff_(q.token).admin) throw new Error('not_staff');
+  if (!Object.prototype.hasOwnProperty.call(SOCIAL, q.p)) throw new Error('bad_data');
+  const p = PropertiesService.getScriptProperties(), old = socialCfg_(q.p), id = String(q.id || '').trim(), key = String(q.secret || '').trim() || (old && old.id === id ? old.secret : '');
+  if (!id) p.deleteProperty('social:' + q.p);
+  else {
+    if (!/^[\w.-]{6,200}$/.test(id) || !/^[\w.~+\/=-]{6,300}$/.test(key)) throw new Error('bad_data');
+    p.setProperty('social:' + q.p, JSON.stringify({ id: id, secret: key, open: q.open === true }));
+  }
+  return { social: socialOn_() };
+}
+function mac_(text) {
+  const p = PropertiesService.getScriptProperties(); let k = p.getProperty('socialKey');
+  if (!k) k = locked_(() => { if (!p.getProperty('socialKey')) p.setProperty('socialKey', Utilities.getUuid() + Utilities.getUuid()); return p.getProperty('socialKey'); });
+  return Utilities.computeHmacSha256Signature(text, k, Utilities.Charset.UTF_8).map(b => ('0' + ((b + 256) % 256).toString(16)).slice(-2)).join('');
+}
+function socialFail_(why) { const e = new Error('social'); e.why = String(why || '').replace(/[^\w.-]/g, '').slice(0, 40) || 'unknown'; return e; }
+function fetchJson_(url, opt) {
+  const r = UrlFetchApp.fetch(url, Object.assign({ muteHttpExceptions: true }, opt)); let j = {};
+  try { j = JSON.parse(r.getContentText()) || {}; } catch (e) {}
+  return { code: r.getResponseCode(), j: j };
+}
+const cred_ = (p, id) => ({ email: p + '-' + mac_('id:' + p + ':' + id).slice(0, 32) + '@login.insulawcheonan.com', password: 'Aa1!' + mac_('pw:' + p + ':' + id).slice(0, 60) });
+const pick_ = j => ({ access_token: j.access_token, refresh_token: j.refresh_token, expires_in: j.expires_in, user: { id: j.user.id, email: j.user.email, user_metadata: j.user.user_metadata } });
+const auth_ = (path, body) => fetchJson_(SB + '/auth/v1/' + path, { method: 'post', contentType: 'application/json', headers: { apikey: KEY }, payload: JSON.stringify(body) });
+function socialLogin_(p, id) {
+  const r = auth_('token?grant_type=password', cred_(p, id));
+  if (r.code === 200 && r.j.access_token) return pick_(r.j);
+  if (r.code === 400 && /invalid_credentials|invalid login/i.test([r.j.error_code, r.j.msg, r.j.error_description].join(' '))) return null; // 아직 가입 전
+  throw new Error('server');
+}
+// 로그인 버튼을 누르고 돌아온 사람: 가입한 회원이면 바로 로그인, 처음이면 가입을 마칠 수 있는 확인표(30분)를 줍니다
+function social_(q) {
+  const s = Object.prototype.hasOwnProperty.call(SOCIAL, q.p) && SOCIAL[q.p], c = s && socialCfg_(q.p);
+  if (!c) throw new Error('social_off');
+  if (typeof q.code !== 'string' || !q.code || q.code.length > 3000) throw new Error('bad_data');
+  const t = fetchJson_(s.token, { method: 'post', payload: { grant_type: 'authorization_code', client_id: c.id, client_secret: c.secret, redirect_uri: BACK, code: q.code, state: String(q.state || '').slice(0, 100) } });
+  if (!t.j.access_token) throw socialFail_(t.j.error_code || t.j.error || t.code);
+  const m = fetchJson_(s.me, { headers: { Authorization: 'Bearer ' + t.j.access_token } }), id = m.code === 200 && s.id(m.j);
+  if (!id) throw socialFail_('me' + m.code);
+  const ses = socialLogin_(q.p, String(id));
+  if (ses) return { session: ses };
+  const body = Utilities.base64EncodeWebSafe(JSON.stringify([q.p, String(id), Date.now() + 18e5]));
+  return { ticket: body + '.' + mac_('tk:' + body) };
+}
+function socialJoin_(q) {
+  const [body, sig] = String(q.ticket || '').split('.');
+  if (!body || sig !== mac_('tk:' + body)) throw new Error('ticket');
+  const [p, id, end] = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(body)).getDataAsString());
+  if (Date.now() > end) throw new Error('ticket');
+  const name = str_(q.name, 20), birth = str_(q.birth, 8), phone = str_(q.phone, 13);
+  if (!/^\d{8}$/.test(birth) || !/^0[\d-]{8,12}$/.test(phone)) throw new Error('bad_data');
+  const r = auth_('signup', Object.assign(cred_(p, id), { data: { kind: 'care', name: name, birth: birth, phone: phone, org: '간병인 회원 (직원 아님·승인 금지)', agree: ymd_(q.agree) } }));
+  if (r.code === 200 && r.j.access_token) return { session: pick_(r.j) };
+  const ses = socialLogin_(p, id); // 두 번 눌러 이미 가입된 경우
+  if (!ses) throw new Error('server');
+  return { session: ses };
 }
 
 // 관리자가 업무툴을 열거나 직원을 승인하면 홈페이지가 부릅니다. 승인된 직원 명단에서 담당자(q.names)의 휴대폰과 계정을 새로 적습니다

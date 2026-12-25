@@ -24,7 +24,7 @@
     <li>잘 되었는지 확인합니다.<br><button type="button" class="cta" id="check">배포 확인</button><p class="msg" id="checkMsg" role="status" hidden></p></li>
   </ol>
 </main>
-<script src="../care-api.js?v=38"></script>
+<script src="../care-api.js?v=39"></script>
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); }, code = "";
@@ -34,12 +34,12 @@
     if (!code) return say("copyMsg", "코드를 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.");
     navigator.clipboard.writeText(code).then(function () { say("copyMsg", "복사했습니다. 다음 단계로 가세요.", true); }, function () { say("copyMsg", "복사하지 못했습니다. 다른 브라우저(크롬)로 열어 주세요."); });
   };
-  // 로그인 없이 새 기능을 불러 봅니다. 새 코드면 "로그인 필요", 예전 코드면 "없는 기능"이라고 답합니다
+  // 새 코드는 응답에 간편가입(social) 정보가 들어 있습니다
   $("check").onclick = function () {
     var b = this; b.disabled = true; say("checkMsg", "확인하는 중…", true);
-    CareBox.call("bizGet", "", {}).then(function () { throw {}; }).catch(function (e) {
-      if (e.code === "login") say("checkMsg", "새 코드로 잘 배포되었습니다. 이제 업무툴 「간병인 청구자」에서 쓰시면 됩니다.", true);
-      else if (e.code === "bad_request") say("checkMsg", "아직 예전 코드입니다. 4번에서 「새 버전」을 골라 배포했는지 확인해 주세요. 방금 배포했다면 1분 뒤 다시 눌러 주세요.");
+    CareBox.info(true).then(function (j) {
+      if (j && j.social) say("checkMsg", "새 코드로 잘 배포되었습니다. 이제 이 창을 닫으셔도 됩니다.", true);
+      else if (j) say("checkMsg", "아직 예전 코드입니다. 4번에서 「새 버전」을 골라 배포했는지 확인해 주세요. 방금 배포했다면 1분 뒤 다시 눌러 주세요.");
       else say("checkMsg", "신청함에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요.");
     }).then(function () { b.disabled = false; });
   };

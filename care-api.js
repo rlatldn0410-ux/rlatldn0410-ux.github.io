@@ -23,21 +23,22 @@ const CARE_BOX = "https://script.google.com/macros/s/AKfycbwLO92IKja0TQntnO0P0QY
 // 요청 제한 시간. AbortSignal.timeout이 없는 오래된 휴대폰(iOS 15 등)에서도 됩니다
 const limit = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 const CareBox = (() => {
-  const SAY = { login: "다시 로그인해 주세요.", not_member: "일반회원만 신청할 수 있습니다.", not_staff: "승인된 직원만 볼 수 있습니다.", too_many: "하루에 신청할 수 있는 횟수를 넘었습니다.", bad_data: "입력한 내용을 다시 확인해 주세요.", not_found: "신청 파일을 찾지 못했습니다.", already: "이미 처리된 요청입니다. 새로고침해 주세요." };
+  const SAY = { login: "다시 로그인해 주세요.", not_member: "일반회원만 신청할 수 있습니다.", not_staff: "승인된 직원만 볼 수 있습니다.", too_many: "하루에 신청할 수 있는 횟수를 넘었습니다.", bad_data: "입력한 내용을 다시 확인해 주세요.", not_found: "신청 파일을 찾지 못했습니다.", social: "본인 확인을 마치지 못했습니다. 버튼을 다시 눌러 주세요.", social_off: "지금은 쓸 수 없는 가입 방법입니다. 다른 방법을 골라 주세요.", ticket: "확인한 지 오래되었습니다. 버튼을 다시 눌러 주세요.", already: "이미 처리된 요청입니다. 새로고침해 주세요." };
   let up;
   const net = async (url, opt) => (await fetch(url, { credentials: "omit", ...opt })).json();
   // 우리 신청함이 맞게 응답할 때만 개인정보를 보냅니다
-  const ready = () => up ||= !CARE_BOX ? Promise.resolve(false) : net(CARE_BOX, { signal: limit(15000) }).then(j => j?.care === 2).catch(() => { up = null; return false; });
+  const info = fresh => { if (fresh) up = null; return up ||= !CARE_BOX ? Promise.resolve(null) : net(CARE_BOX, { signal: limit(15000) }).then(j => { if (j?.care !== 2) throw 0; return j; }).catch(() => { up = null; return null; }); };
+  const ready = async () => !!await info();
   async function call(act, token, body) {
     if (!await ready()) throw { msg: "신청함에 연결하지 못했습니다." };
     let j; // 구글 스크립트는 글자(text/plain) 요청만 다른 사이트에서 받습니다
     try { j = await net(CARE_BOX, { method: "POST", body: JSON.stringify({ act, token, ...body }), signal: limit(90000) }); } catch { throw { msg: "신청함에 연결하지 못했습니다." }; }
-    if (j.error) throw { code: j.error, msg: SAY[j.error] || "신청함에서 처리하지 못했습니다." };
+    if (j.error) throw { code: j.error, why: j.why, msg: (SAY[j.error] || "신청함에서 처리하지 못했습니다.") + (j.why ? ` (${j.why})` : "") };
     return j;
   }
   // 업무툴 직원 명단의 담당자 번호를 신청함에 새로 적습니다 (관리자 로그인일 때만 됨). 실패해도 다음에 다시 하므로 조용히 넘어갑니다
   const sync = token => call("sync", token, { names: CARE_STAFF }).catch(() => null);
-  return { ready, call, sync };
+  return { ready, info, call, sync }; // info().social: 켜진 간편가입 { kakao: { id, open } }
 })();
 const CareApi = store => {
   const URL_ = "https://xcwcblnndpwzidnvlgev.supabase.co", KEY = "sb_publishable_bEbrgGLqGaLP3pSwN4aARA_dSYEvjqE";
@@ -87,6 +88,7 @@ const CareApi = store => {
     rpc: async (fn, body) => send(`/rest/v1/rpc/${fn}`, body, await token()),
     // 업무툴 직원 명단의 이름과 휴대폰. 서버가 관리자에게만 전체를 보여 줍니다
     staffPhones: async () => send("/rest/v1/staff?select=name,phone&status=eq.approved", null, await token(), "GET"),
+    enter: keep, // 간편가입: 신청함이 받아 온 로그인을 그대로 씁니다
     login: async (email, password) => keep(await send("/auth/v1/token?grant_type=password", { email, password })),
     async signup(email, password, data) {
       const j = await send("/auth/v1/signup", { email, password, data }), u = j?.user || j;

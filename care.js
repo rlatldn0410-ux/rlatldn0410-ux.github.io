@@ -1,7 +1,7 @@
 /* 간병인 청구: 간병인은 회원가입한 뒤 신청서를 작성하고, 신청 파일(PDF)을 담당자에게 보냅니다. 신청 내용은 서버에 저장하지 않습니다.
    업무툴 직원은 같은 칸에서 로그인해 그 파일을 열거나 직접 입력하고, 서류(날인 전 PDF·한글파일)를 만듭니다. */
 (() => {
-  const AGREE_V = "2026-12-25"; // 동의서 문구를 고치면 날짜를 바꿔 주세요 (어떤 동의서에 동의했는지 신청 파일에 남습니다)
+  const AGREE_V = "2026-12-26"; // 동의서 문구를 고치면 날짜를 바꿔 주세요 (어떤 동의서에 동의했는지 신청 파일에 남습니다)
   const MAX_DAYS = 92, FEE = 100000, TASKS = ["식사", "활동", "배변", "위생", "기타"];
   const form = $("#care"), log = {}; // log["2026-01-02"] = { h: "10", t: { 식사: true } }
   let staffMode = false, sealer = null; // sealer: 로그인한 사람이 인감을 찍을 수 있으면 { id, ceo }
@@ -35,9 +35,61 @@
   const say = (id, msg, ok) => { const e = $("#" + id); e.textContent = msg; e.hidden = !msg; e.classList.toggle("ok", !!ok); };
   function tab(up) {
     $("#tabIn").setAttribute("aria-selected", !up); $("#tabUp").setAttribute("aria-selected", up);
-    $("#fIn").hidden = up; $("#fUp").hidden = !up;
+    isUp = up; $("#fIn").hidden = up; $("#staffJoin").hidden = !up || !!ticket; drawJoins();
   }
   $("#tabIn").onclick = () => tab(false); $("#tabUp").onclick = () => tab(true);
+
+  /* ---------- 간편가입: 네이버·카카오·구글 (본인 확인은 신청함 care-box/Code.gs가 합니다) ---------- */
+  const SOCIAL = {
+    naver: { name: "네이버", url: "https://nid.naver.com/oauth2.0/authorize" },
+    kakao: { name: "카카오", url: "https://kauth.kakao.com/oauth/authorize" },
+    google: { name: "구글", url: "https://accounts.google.com/o/oauth2/v2/auth", more: { scope: "openid" } },
+  };
+  let isUp = false, byMail = false, ticket = null, social = JSON.parse(localStorage.getItem("care_social") || "{}"); // ticket: 본인 확인을 마치고 가입 정보만 남은 사람 { p, t }
+  // 검수 중인 곳은 care.html?naver 처럼 이름을 붙인 주소에서만 켜집니다
+  const canUse = p => !!social[p] && (social[p].open || location.search === "?" + p);
+  function drawJoins() {
+    const any = Object.keys(SOCIAL).some(canUse), f = $("#fUp");
+    if ([...f.querySelectorAll("input")].some(e => e.type !== "checkbox" && e.value)) byMail = true; // 적던 내용은 접지 않습니다
+    const open = isUp && (byMail || !any || !!ticket);
+    $("#joins").hidden = !!ticket || (!isUp && !any); f.hidden = !open;
+    document.querySelectorAll("[data-social]").forEach(b => {
+      const s = SOCIAL[b.dataset.social], on = canUse(b.dataset.social);
+      b.disabled = !on; b.hidden = !isUp && !on; $("span", b).textContent = `${s.name}로 ${isUp ? "가입" : "로그인"}${on ? "" : " (준비 중)"}`;
+    });
+    $("#byMail").hidden = !isUp; $("#byMail").setAttribute("aria-expanded", open);
+    f.querySelectorAll("[data-mail]").forEach(e => { e.hidden = !!ticket; });
+    $("#upWho").hidden = !ticket; if (ticket) $("#upWho").innerHTML = `<b>${SOCIAL[ticket.p].name} 확인이 끝났습니다.</b> 아래 내용을 적으면 가입됩니다. 다음부터는 ${SOCIAL[ticket.p].name} 버튼만 누르면 로그인됩니다.`;
+  }
+  $("#byMail").onclick = () => { byMail = true; drawJoins(); $("#upName").focus(); };
+  document.querySelectorAll("[data-social]").forEach(b => { b.onclick = () => {
+    const p = b.dataset.social, s = SOCIAL[p]; say("joinMsg", "");
+    if (p === "google" && INAPP) { // 구글은 앱 안의 화면에서 로그인을 막습니다
+      say("joinMsg", "구글은 카카오톡 같은 앱 안에서 로그인할 수 없습니다. 다른 방법을 고르거나 인터넷 브라우저에서 열어 주세요. ");
+      if (KAKAO) $("#joinMsg").insertAdjacentHTML("beforeend", '<a href="kakaotalk://web/openExternal?url=https%3A%2F%2Finsulawcheonan.com%2Fcare">브라우저로 열기</a>');
+      return;
+    }
+    const state = `${p}.${[...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join("")}`;
+    localStorage.setItem("care_state", JSON.stringify({ state, at: Date.now() }));
+    location.href = `${s.url}?${new URLSearchParams({ response_type: "code", client_id: social[p].id, redirect_uri: location.origin + "/care.html", state, ...s.more })}`;
+  }; });
+  const loadSocial = () => CareBox.info().then(j => { if (!j) return; social = j.social || {}; localStorage.setItem("care_social", JSON.stringify(social)); drawJoins(); });
+  // 네이버·카카오·구글에서 돌아왔을 때. 처리했으면 true
+  async function socialBack() {
+    const q = new URLSearchParams(location.search), state = q.get("state") || "", p = state.split(".")[0];
+    if (!Object.keys(SOCIAL).includes(p) || !(q.get("code") || q.get("error"))) return false;
+    const kept = read(localStorage, "care_state"); localStorage.removeItem("care_state"); history.replaceState(null, "", location.pathname); tab(true);
+    const back = msg => { view("auth"); say("joinMsg", msg); $("#joins").hidden = false; return true; };
+    if (q.get("error")) return back(`${SOCIAL[p].name} 확인을 취소했습니다. 다시 하시려면 버튼을 눌러 주세요.`);
+    if (kept?.state !== state || Date.now() - kept.at > 18e5) return back("버튼을 누른 곳과 다른 브라우저로 돌아왔습니다. 이 화면에서 버튼을 다시 눌러 주세요.");
+    $("#v-load").textContent = `${SOCIAL[p].name} 확인 중입니다. 잠시만 기다려 주세요…`;
+    try {
+      const j = await CareBox.call("social", "", { p, code: q.get("code"), state });
+      if (j.session) { api.enter(j.session); await start(); return true; }
+      ticket = { p, t: j.ticket }; tab(true); view("auth");
+    } catch (e) { return back(e.msg); }
+    return true;
+  }
 
   // 회원 계정은 업무툴과 같은 서버의 가입 기능을 씁니다. 가입 정보에 kind: "care"가 있으면 간병인 회원입니다
   const mine = { get: () => read(localStorage, "care_sess"), set: v => { if (v) localStorage.setItem("care_sess", JSON.stringify(v)); else localStorage.removeItem("care_sess"); } };
@@ -146,14 +198,20 @@
       if (!name) stop(f.name, "성명을 입력해 주세요.");
       if (!birthOk(birth)) stop(f.birth, "생년월일 8자리를 입력해 주세요. 예: 19800131");
       if (!/^0\d{8,10}$/.test(phone.replace(/\D/g, ""))) stop(f.phone, "연락처를 확인해 주세요.");
-      if (!/^\S+@\S+\.\S+$/.test(email)) stop(f.email, "이메일을 확인해 주세요.");
-      if (f.pw.value.length < 8) stop(f.pw, "비밀번호는 8자 이상으로 정해 주세요.");
-      if (f.pw.value !== f.pw2.value) stop(f.pw2, "비밀번호 확인이 맞지 않습니다.");
+      if (!ticket) { // 네이버·카카오·구글로 확인한 사람은 이메일과 비밀번호를 적지 않습니다
+        if (!/^\S+@\S+\.\S+$/.test(email)) stop(f.email, "이메일을 확인해 주세요.");
+        if (f.pw.value.length < 8) stop(f.pw, "비밀번호는 8자 이상으로 정해 주세요.");
+        if (f.pw.value !== f.pw2.value) stop(f.pw2, "비밀번호 확인이 맞지 않습니다.");
+      }
       if (!f.upUse.checked) stop(f.upUse, "개인정보 수집·이용에 동의해야 가입할 수 있습니다.");
       if (!f.upGive.checked) stop(f.upGive, "개인정보 제3자 제공에 동의해야 가입할 수 있습니다.");
       // 직원이 간병인 쪽에 잘못 가입하면 같은 이메일로 직원 가입을 할 수 없으므로 한 번 더 묻습니다
-      if (CARE_STAFF.includes(name.replace(/\s/g, "")) && !confirm(`「${name}」은 천안지사 담당자 이름과 같습니다.\n\n직원이면 「취소」를 누르고 「직원 전용」에서 가입해 주세요.\n직원이 아니면 「확인」을 눌러 주세요.`)) throw { msg: "직원은 위의 「직원 전용」을 눌러 가입해 주세요." };
+      if (CARE_STAFF.includes(name.replace(/\s/g, "")) && !confirm(`「${name}」은 천안지사 담당자 이름과 같습니다.\n\n직원이면 「취소」를 누르고 업무툴의 「직원 가입」에서 신청해 주세요.\n직원이 아니면 「확인」을 눌러 주세요.`)) throw { msg: "직원은 업무툴의 「직원 가입」에서 신청해 주세요." };
       // org는 업무툴 관리자 화면의 소속 칸에 나옵니다. 직원 가입 신청과 헷갈리지 않게 적어 둡니다
+      if (ticket) {
+        const j = await CareBox.call("socialJoin", "", { ticket: ticket.t, name, birth, phone, agree: AGREE_V }).catch(e => { if (e.code === "ticket") { ticket = null; tab(true); say("joinMsg", e.msg); } throw e; });
+        e.target.reset(); ticket = null; api.enter(j.session); return start();
+      }
       const inn = await api.signup(email, f.pw.value, { kind: "care", name, birth, phone, org: "간병인 회원 (직원 아님·승인 금지)", agree: AGREE_V });
       e.target.reset();
       if (inn) return start();
@@ -467,7 +525,7 @@
   let sealsReady = Promise.resolve(), sealsOn = false; // sealsOn: 신청함이 날인 요청을 받을 수 있는 새 코드인지
   const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const toB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
-  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=38"); await addJs("care-hwpx.js?v=38"); window.careDocsOn = true; } }
+  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=39"); await addJs("care-hwpx.js?v=39"); window.careDocsOn = true; } }
   async function showSeals(admin) {
     if (!CARE_BOX) return;
     await (sealsReady = loadSeals());
@@ -580,6 +638,6 @@
 
   $("#inApp a").hidden = !KAKAO;
   if (CARE_BOX) $("#keepNote").textContent = "신청서는 천안지사가 쓰는 Google(신청 보관) 시스템에 비공개로 보관되어 담당자와 관리자만 봅니다. 해외 서버가 이용될 수 있습니다.";
-  tab(/\/care$/.test(location.pathname) || location.search === "?join"); // 고객에게 보내는 짧은 주소(/care)나 업무툴의 「일반회원」으로 오면 회원가입이 먼저 나옵니다
-  reset(); if (TEST) startTest(); else start();
+  tab(/\/care$/.test(location.pathname) || /^\?(join|naver|kakao|google)$/.test(location.search)); // 고객에게 보내는 짧은 주소(/care)나 업무툴의 「일반회원」으로 오면 회원가입이 먼저 나옵니다
+  reset(); loadSocial(); if (TEST) startTest(); else socialBack().then(done => done || start());
 })();

@@ -78,10 +78,16 @@
 .consent > label { display:flex; gap:12px; align-items:flex-start; padding:12px 0; font-size:16px; }
 .consent > label input { margin-top:3px; }
 .consent ~ .hint { margin-top:16px; font-size:14px; }
-.kind { display:flex; gap:10px; margin-bottom:16px; }
-.kind > * { flex:1; padding:12px 14px; border:1px solid #b9b2a4; border-radius:10px; background:#fff; color:var(--navy); font-weight:700; line-height:1.4; text-decoration:none; }
-.kind .on { border:2px solid var(--navy); background:#f3f6fb; }
-.kind small { display:block; color:var(--sub); font-size:14px; font-weight:400; }
+.joins { display:grid; gap:10px; margin-bottom:26px; }
+.joins button { display:flex; align-items:center; justify-content:center; gap:10px; min-height:52px; padding:10px 14px; border:1px solid transparent; border-radius:10px; font:inherit; font-weight:700; line-height:1.4; cursor:pointer; }
+.joins svg { flex:none; width:20px; height:20px; }
+.joins .naver { background:#03a94d; color:#fff; }
+.joins .kakao { background:#fee500; color:#191600; }
+.joins .google, .joins .mail { background:#fff; color:var(--ink); border-color:#b9b2a4; }
+.joins .mail[aria-expanded=true] { border:2px solid var(--navy); color:var(--navy); background:#f3f6fb; }
+.joins button:disabled { background:#f1efe9; color:#6f6a5f; border-color:#ddd7ca; cursor:default; font-weight:500; }
+.joins button:disabled svg { opacity:.45; }
+.auth .other { margin-top:24px; padding-top:18px; border-top:1px solid var(--line); }
 .auth .go { margin-top:0; }
 .auth h2 { margin-bottom:12px; }
 .msg { font-size:15px; font-weight:600; color:#b3261e; }
