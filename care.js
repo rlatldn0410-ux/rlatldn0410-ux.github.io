@@ -4,7 +4,7 @@
   const AGREE_V = "2026-12-25"; // 동의서 문구를 고치면 날짜를 바꿔 주세요 (어떤 동의서에 동의했는지 신청 파일에 남습니다)
   const MAX_DAYS = 92, FEE = 100000, TASKS = ["식사", "활동", "배변", "위생", "기타"];
   const form = $("#care"), log = {}; // log["2026-01-02"] = { h: "10", t: { 식사: true } }
-  let staffMode = false;
+  let staffMode = false, sealer = null; // sealer: 인감을 찍을 수 있는 사람(김용기 대표와 관리자)의 { id, ceo }
   const val = id => form.elements[id].value.trim();
   const won = n => n.toLocaleString("ko-KR");
 
@@ -66,6 +66,7 @@
     }
     const me = staffUser() || (staffApi.signedIn() ? await staffCheck().catch(() => null) : null);
     if (!me) return view("auth");
+    const ceo = (me.name || "").replace(/\s/g, "") === "김용기"; if (ceo || me.role === "admin") sealer = { id: me.id, ceo };
     staffMode = true; $("#meName").textContent = me.name || "직원"; $("#meInfo").textContent = me.role === "admin" ? "관리자 로그인" : "직원 로그인";
     $("#inbox").hidden = $("#cgSet").hidden = false; $("#tels").hidden = me.role !== "admin"; showReqs(me.role === "admin"); $("#agWho").textContent = "간병인과 환자"; $("#staffHint").textContent = "담당자를 한 명 선택해 주세요."; $("#go").textContent = GO();
     view("form");
@@ -343,12 +344,67 @@
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), MOBILE = IOS || /Android/.test(navigator.userAgent);
   const addJs = src => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej({ msg: "서류 만드는 기능을 불러오지 못했습니다. 다시 눌러 주세요." }); document.head.append(s); });
 
-  // 직원: 서류(날인 전)를 이 기기에서 만듭니다
+  /* ---------- 인감: 김용기 대표와 관리자가 서류를 확인한 뒤 직접 눌러야 찍힙니다 ----------
+     인감 이미지는 찍는 사람의 브라우저에만 둡니다. 저장소(공개)나 서버로 보내지 않습니다 */
+  const sealKey = () => `care_seal_${sealer.id}`;
+  // 사진에서 도장(붉은색이나 진한 색)만 남기고, 배경은 희게 만든 뒤 도장에 맞춰 자릅니다
+  async function cutSeal(file) {
+    const u = URL.createObjectURL(file); let img;
+    try { img = await loadImg(u); } catch { throw { msg: "이미지를 읽지 못했습니다. JPG나 PNG 파일로 다시 골라 주세요." }; } finally { URL.revokeObjectURL(u); }
+    const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true });
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    const im = x.getImageData(0, 0, c.width, c.height), d = im.data, cols = new Uint32Array(c.width), rows = new Uint32Array(c.height); let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const hi = Math.max(d[i], d[i + 1], d[i + 2]), lo = Math.min(d[i], d[i + 1], d[i + 2]);
+      if ((d[i] === hi && hi - lo > 40) || hi < 100) { const p = i / 4; cols[p % c.width]++; rows[p / c.width | 0]++; n++; } else d[i] = d[i + 1] = d[i + 2] = 255;
+    }
+    if (n < 200 || n > c.width * c.height * .8) throw { msg: "도장을 찾지 못했습니다. 흰 종이에 찍은 도장을 가까이에서 찍은 사진으로 골라 주세요." };
+    x.putImageData(im, 0, 0);
+    const edge = a => [a.findIndex(v => v > 1), a.length - 1 - [...a].reverse().findIndex(v => v > 1)], [l, r] = edge(cols), [t, b] = edge(rows), o = document.createElement("canvas"), z = Math.min(1, 400 / Math.max(r - l + 1, b - t + 1));
+    o.width = Math.round((r - l + 1) * z); o.height = Math.round((b - t + 1) * z);
+    const g = o.getContext("2d"); g.imageSmoothingQuality = "high"; g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, l, t, r - l + 1, b - t + 1, 0, 0, o.width, o.height);
+    return o.toDataURL("image/png");
+  }
+  async function sealBox(v, p, el) {
+    const src = localStorage.getItem(sealKey()), slips = files.flatMap(f => f.pages);
+    const show = async seal => $(".pages", el).replaceChildren(...(await CareDocs.render(v, seal)).map((c, i) => { const s = CareDocs.shrink(c, 420); s.setAttribute("role", "img"); s.setAttribute("aria-label", `서류 ${i + 1}쪽`); return s; }));
+    el.innerHTML = `<b>인감 찍기</b><p>아래 서류의 이름, 날짜, 시간, 금액을 확인한 뒤 찍어 주세요.</p><div class="pages"></div>
+      ${src ? `<div class="sealrow"><img alt="등록된 인감" src="${esc(src)}"><button type="button" class="link" data-del>인감 지우기</button></div>
+      <label class="ok"><input type="checkbox"><span>${sealer.ceo ? "" : "김용기 대표의 허락을 받았고, "}서류 내용이 실제 재직·간병 사실과 같음을 확인했습니다.</span></label>
+      <button type="button" class="cta wide" data-seal disabled>인감 찍고 PDF 저장</button>` : `<label class="cta file"><span>인감 이미지 등록</span><input type="file" accept="image/png,image/jpeg"></label>
+      <p>한 번만 등록하면 됩니다. 이미지는 이 기기의 브라우저에만 저장되고 홈페이지에는 올라가지 않습니다. 여럿이 함께 쓰는 PC에는 등록하지 마세요.</p>`}
+      <p class="msg" id="sealMsg" role="status" hidden></p>`;
+    await show();
+    if (!src) {
+      $("input[type=file]", el).onchange = async e => {
+        const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+        try { localStorage.setItem(sealKey(), await cutSeal(f)); await sealBox(v, p, el); say("sealMsg", "인감을 등록했습니다. 모양이 이상하면 지우고 다시 등록해 주세요.", true); }
+        catch (err) { say("sealMsg", err.msg || "인감을 저장하지 못했습니다. 다시 시도해 주세요."); }
+      };
+      return;
+    }
+    const ok = $("input[type=checkbox]", el), go = $("[data-seal]", el);
+    ok.onchange = () => { go.disabled = !ok.checked; };
+    $("[data-del]", el).onclick = () => { localStorage.removeItem(sealKey()); sealBox(v, p, el); };
+    go.onclick = async () => {
+      if (!ok.checked) return; go.disabled = true;
+      try {
+        const seal = await loadImg(src), pdf = await CareDocs.pdf(v, slips, seal);
+        await show(seal); download(pdf, CareDocs.fileName(p).replace(/\.pdf$/, "_날인.pdf")); say("sealMsg", "인감을 찍은 PDF를 저장했습니다.", true);
+      } catch (err) { say("sealMsg", err.msg || "PDF를 만들지 못했습니다. 다시 눌러 주세요."); }
+      go.disabled = !ok.checked;
+    };
+  }
+  $("#result").addEventListener("input", e => e.stopPropagation()); // 결과 칸의 체크는 신청서 수정이 아닙니다
+
+  // 직원: 서류를 이 기기에서 만듭니다. 인감은 위의 sealBox에서만 찍습니다
   async function makeDocs(p, out) {
-    if (!window.careDocsOn) { await addJs("care-docs.js?v=25"); await addJs("care-hwpx.js?v=25"); window.careDocsOn = true; }
+    if (!window.careDocsOn) { await addJs("care-docs.js?v=26"); await addJs("care-hwpx.js?v=26"); window.careDocsOn = true; }
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
-    out.innerHTML = `<b>서류를 만들었습니다</b><p>날인 전 서류입니다. 홈페이지에 저장되지 않으니 파일을 꼭 저장해 주세요.</p>
-      <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>`;
+    out.innerHTML = `<b>서류를 만들었습니다</b><p>아래 두 파일은 인감을 찍기 전 서류입니다. 홈페이지에 저장되지 않으니 꼭 저장해 주세요.${sealer ? "" : " 인감은 김용기 대표나 관리자가 찍습니다."}</p>
+      <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>${sealer ? `<div class="sealbox"></div>` : ""}`;
+    if (sealer) await sealBox(v, p, $(".sealbox", out));
     $$("[data-get]", out).forEach(b => { b.onclick = () => download(b.dataset.get === "pdf" ? pdf : hwp, CareDocs.fileName(p, b.dataset.get)); });
   }
   // 간병인: 신청 파일을 만들고, 휴대폰의 공유 화면으로 담당자에게 보냅니다. 받는 사람은 신청자가 고릅니다

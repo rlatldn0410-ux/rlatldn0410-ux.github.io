@@ -116,6 +116,11 @@
 .contacts em.approved { color:#1d6b45; }
 .acts { display:flex; align-items:center; gap:12px; }
 .care .cta,.dlg .cta { font-family:inherit; min-height:44px; }
+.sealbox { margin-top:22px; padding-top:18px; border-top:1px solid var(--line); }
+.sealbox .pages { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin:14px 0; }
+.sealbox .pages canvas { width:100%; height:auto; border:1px solid var(--line); background:#fff; }
+.sealbox .ok { display:flex; gap:10px; align-items:flex-start; margin-top:14px; }
+.sealbox .ok input { width:20px; height:20px; flex:none; margin-top:2px; accent-color:var(--navy); }
 .sealrow { display:flex; align-items:center; gap:20px; margin-top:14px; }
 .sealrow img { width:75px; }
 .care .sealrow .file { margin-top:0; }
