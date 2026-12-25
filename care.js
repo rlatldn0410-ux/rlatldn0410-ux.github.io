@@ -59,7 +59,6 @@
     return staffUser();
   }
   async function start() {
-    $("#inApp").hidden = !/KAKAOTALK/i.test(navigator.userAgent);
     if (api.signedIn()) {
       try { member = await api.member(); } catch (e) { view("auth"); return say("inMsg", e.msg); }
       if (member) { $("#meName").textContent = member.name; $("#meInfo").textContent = "간병인 회원"; fillMember(); return view("form"); }
@@ -74,7 +73,7 @@
   const GO = () => staffMode ? "서류 만들기" : "신청하기";
   // 회원의 인적사항은 가입 정보를 그대로 씁니다 (칸은 보이지 않음)
   function fillMember() { form.elements.cgName.value = member.name; form.elements.cgBirth.value = member.birth; form.elements.cgTel.value = member.phone; }
-  $("#out").onclick = async () => { if (staffMode) { await staffApi.logout(); localStorage.removeItem("bj_me"); } else await api.logout(); location.reload(); };
+  $("#out").onclick = async () => { if (TEST) { location.href = "care.html"; return; } if (staffMode) { await staffApi.logout(); localStorage.removeItem("bj_me"); } else await api.logout(); location.reload(); };
 
   $("#staff").innerHTML = CARE_STAFF.map(n => `<label><input type="radio" name="staff" value="${esc(n)}"><span>${esc(n)} 담당자</span></label>`).join("");
 
@@ -177,21 +176,37 @@
     catch { say("telMsg", "복사하지 못했습니다. 아래 목록을 길게 눌러 복사해 주세요."); }
   };
 
+  /* ---------- 시험용 페이지(care.html?test): 가입 없이 예시 내용으로 신청 과정을 눌러 봅니다. 간병인 이름은 늘 「시험 간병인」입니다 ---------- */
+  const TEST = new URLSearchParams(location.search).has("test");
+  function startTest() {
+    member = { name: "시험 간병인", birth: "19700101", phone: "010-0000-0000" };
+    $("#meName").textContent = member.name; $("#meInfo").textContent = "시험용"; $("#out").textContent = "시험 끝내기"; $("#testNote").hidden = false;
+    const ago = n => ymd(new Date(Date.now() - n * 864e5)), c = document.createElement("canvas"), x = c.getContext("2d");
+    c.width = 900; c.height = 500; x.fillStyle = "#fff"; x.fillRect(0, 0, 900, 500); x.fillStyle = "#1c355e"; x.font = "700 52px sans-serif"; x.fillText("시험용 이체확인증", 60, 120); x.font = "32px sans-serif"; x.fillText("실제 이체 내역이 아닙니다.", 60, 190);
+    put({ cgName: member.name, cgBirth: member.birth, cgTel: member.phone, relation: "간병인(가족 아님)", jobFrom: ago(10), jobTo: ago(1), ptName: "홍길동", ptBirth: "19500101", sex: "남", hospital: "시험병원", from: ago(3), to: ago(1), fee: FEE, staff: "김시우", agree: AGREE_V,
+      days: [[3, 8], [2, 10], [1, 9]].map(([n, h]) => ({ d: ago(n), h, t: ["식사", "활동"] })) }, [c.toDataURL("image/jpeg", .85)]);
+    form.elements.okFact.checked = true; view("form");
+  }
+
+  // 신청 내용을 신청서 칸에 채웁니다
+  function put(p, slips) {
+    const el = form.elements;
+    reset(); $("#result").hidden = true; $$(".err", form).forEach(x => fail(x.id.slice(0, -2), ""));
+    ["cgName", "cgBirth", "cgTel", "relation", "jobFrom", "jobTo", "ptName", "ptBirth", "hospital", "from", "to"].forEach(k => { el[k].value = p[k]; });
+    el.fee.value = p.fee ? won(p.fee) : ""; el.jobNow.checked = el.jobTo.disabled = !p.jobTo;
+    $$("[name=sex],[name=staff]", form).forEach(r => { r.checked = r.value === p[r.name]; });
+    days().forEach(d => { log[d] = { h: "0", t: {} }; });
+    p.days.forEach(r => { log[r.d] = { h: String(r.h), t: Object.fromEntries(r.t.map(k => [k, true])) }; });
+    ["agUse", "agHealth", "agGive", "agPatient"].forEach(k => { el[k].checked = !!p.agree; }); // 사실 확인(okFact)은 직원이 직접 체크
+    files = slips.length ? [{ name: "이체확인증", pages: slips }] : [];
+    drawFiles(); $("#log").dataset.key = "-"; drawLog(); total();
+  }
   /* ---------- 직원: 간병인이 보낸 신청 파일 열기 ---------- */
   $("#reqFile").addEventListener("change", async e => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     say("reqMsg", "");
     try {
-      const { p, slips } = await CareFile.read(f), el = form.elements;
-      reset(); $("#result").hidden = true; $$(".err", form).forEach(x => fail(x.id.slice(0, -2), ""));
-      ["cgName", "cgBirth", "cgTel", "relation", "jobFrom", "jobTo", "ptName", "ptBirth", "hospital", "from", "to"].forEach(k => { el[k].value = p[k]; });
-      el.fee.value = p.fee ? won(p.fee) : ""; el.jobNow.checked = el.jobTo.disabled = !p.jobTo;
-      $$("[name=sex],[name=staff]", form).forEach(r => { r.checked = r.value === p[r.name]; });
-      days().forEach(d => { log[d] = { h: "0", t: {} }; });
-      p.days.forEach(r => { log[r.d] = { h: String(r.h), t: Object.fromEntries(r.t.map(k => [k, true])) }; });
-      ["agUse", "agHealth", "agGive", "agPatient"].forEach(k => { el[k].checked = !!p.agree; }); // 사실 확인(okFact)은 직원이 직접 체크
-      files = slips.length ? [{ name: "이체확인증", pages: slips }] : [];
-      drawFiles(); $("#log").dataset.key = "-"; drawLog(); total();
+      const { p, slips } = await CareFile.read(f); put(p, slips);
       say("reqMsg", `${p.cgName} 간병인의 신청을 불러왔습니다. 내용을 확인하고 맨 아래에서 「서류 만들기」를 눌러 주세요.`, true);
     } catch (err) { say("reqMsg", err.msg || "파일을 읽지 못했습니다."); }
   });
@@ -285,7 +300,7 @@
 
   // 직원: 서류(날인 전)를 이 기기에서 만듭니다
   async function makeDocs(p, out) {
-    if (!window.careDocsOn) { await addJs("care-docs.js?v=18"); await addJs("care-hwpx.js?v=18"); window.careDocsOn = true; }
+    if (!window.careDocsOn) { await addJs("care-docs.js?v=19"); await addJs("care-hwpx.js?v=19"); window.careDocsOn = true; }
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
     out.innerHTML = `<b>서류를 만들었습니다</b><p>날인 전 서류입니다. 홈페이지에 저장되지 않으니 파일을 꼭 저장해 주세요.</p>
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>`;
@@ -325,5 +340,7 @@
     }
   });
 
-  reset(); start();
+  $("#inApp").hidden = !/KAKAOTALK/i.test(navigator.userAgent);
+  if (TEST) $("#inApp a").href += "%3Ftest";
+  reset(); if (TEST) startTest(); else start();
 })();
