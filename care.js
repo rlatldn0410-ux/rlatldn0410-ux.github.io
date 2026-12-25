@@ -199,7 +199,7 @@
     p.days.forEach(r => { log[r.d] = { h: String(r.h), t: Object.fromEntries(r.t.map(k => [k, true])) }; });
     ["agUse", "agHealth", "agGive", "agPatient"].forEach(k => { el[k].checked = !!p.agree; }); // 사실 확인(okFact)은 직원이 직접 체크
     files = slips.length ? [{ name: "이체확인증", pages: slips }] : [];
-    drawFiles(); $("#log").dataset.key = "-"; drawLog(); total();
+    drawFiles(); $("#log").dataset.key = "-"; drawLog(); total(); staffTel();
   }
   /* ---------- 직원: 간병인이 보낸 신청 파일 열기 ---------- */
   $("#reqFile").addEventListener("change", async e => {
@@ -232,7 +232,8 @@
       if (t.type === "checkbox") r.t[t.value] = t.checked; else { t.value = t.value.replace(/[^\d.]/g, ""); r.h = t.value; }
       t.removeAttribute("aria-invalid"); $("#log-e").hidden = true;
     } else if (t.name) fail(t.name, "");
-    if (t.name === "cgTel") t.value = fmtPhone(t.value);
+    if (t.name === "staff") staffTel();
+    if (t.name === "cgTel" || t.name === "staffTel") t.value = fmtPhone(t.value);
     if (t.name === "fee") { const n = t.value.replace(/\D/g, ""); t.value = n ? won(Number(n)) : ""; }
     if (t.name === "jobNow") { form.elements.jobTo.disabled = t.checked; fail("jobTo", ""); }
     if (t.name === "from" || t.name === "to") drawLog();
@@ -245,6 +246,12 @@
     const e = $(`#${id}-e`); if (!e) return;
     e.textContent = msg; e.hidden = !msg;
     const el = $("#" + id); if (el) { msg ? el.setAttribute("aria-invalid", "true") : el.removeAttribute("aria-invalid"); el.setAttribute("aria-describedby", id + "-e"); }
+  }
+  // 고른 담당자의 연락처를 채웁니다. 등록된 번호가 없으면 신청자가 적을 수 있고, 비워 두어도 됩니다
+  function staffTel() {
+    const name = form.elements.staff?.value, tel = CARE_TEL[name] || "", el = form.elements.staffTel;
+    $("#telBox").hidden = staffMode || !name; el.value = tel; el.readOnly = !!tel; fail("staffTel", "");
+    $("#staffTelHint").textContent = tel ? "신청하기를 누르면 이 번호로 문자가 열립니다." : `등록된 번호가 없습니다. ${name} 담당자의 번호를 알면 적어 주세요.`;
   }
   function validate(v) {
     const bad = {}, need = (id, ok, msg) => { if (!ok && !bad[id]) bad[id] = msg; };
@@ -278,6 +285,7 @@
     need("log", !v.ds.length || v.worked.length, "간병한 날이 하루 이상 있어야 합니다.");
     need("okFact", form.elements.okFact.checked, "내용을 확인하고 체크해 주세요.");
     need("staff", form.elements.staff?.value, "담당자를 선택해 주세요.");
+    need("staffTel", staffMode || !form.elements.staffTel.value || /^01\d{8,9}$/.test(form.elements.staffTel.value.replace(/\D/g, "")), "휴대폰 번호를 확인해 주세요.");
     ["agUse", "agHealth", "agGive"].forEach(k => need(k, form.elements[k].checked, "동의해야 신청할 수 있습니다."));
     need("agPatient", form.elements.agPatient.checked, `${$("#agWho").textContent}의 동의를 받은 뒤 체크해 주세요.`);
     $$(".err", form).forEach(e => fail(e.id.slice(0, -2), bad[e.id.slice(0, -2)] || ""));
@@ -293,14 +301,14 @@
     form.reset(); Object.keys(log).forEach(k => delete log[k]);
     form.elements.fee.value = won(FEE); form.elements.jobTo.disabled = false;
     ["from", "to", "jobFrom", "jobTo"].forEach(id => { form.elements[id].max = ymd(); });
-    files = []; drawFiles(); drawLog(); total();
+    files = []; drawFiles(); drawLog(); total(); staffTel();
   }
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), MOBILE = IOS || /Android/.test(navigator.userAgent);
   const addJs = src => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej({ msg: "서류 만드는 기능을 불러오지 못했습니다. 다시 눌러 주세요." }); document.head.append(s); });
 
   // 직원: 서류(날인 전)를 이 기기에서 만듭니다
   async function makeDocs(p, out) {
-    if (!window.careDocsOn) { await addJs("care-docs.js?v=19"); await addJs("care-hwpx.js?v=19"); window.careDocsOn = true; }
+    if (!window.careDocsOn) { await addJs("care-docs.js?v=20"); await addJs("care-hwpx.js?v=20"); window.careDocsOn = true; }
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
     out.innerHTML = `<b>서류를 만들었습니다</b><p>날인 전 서류입니다. 홈페이지에 저장되지 않으니 파일을 꼭 저장해 주세요.</p>
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>`;
@@ -310,7 +318,7 @@
   async function makeRequest(p, out) {
     const name = `간병인신청_${p.cgName}_${p.from.replace(/-/g, "")}.pdf`.replace(/[\\/:*?"<>|\s]/g, "");
     const file = new File([await CareFile.build(p, files.flatMap(f => f.pages))], name, { type: "application/pdf" });
-    const share = MOBILE && !!navigator.canShare?.({ files: [file] }), who = `<strong>${esc(p.staff)} 담당자</strong>`, tel = CARE_TEL[p.staff] || "";
+    const share = MOBILE && !!navigator.canShare?.({ files: [file] }), who = `<strong>${esc(p.staff)} 담당자</strong>`, tel = form.elements.staffTel.value;
     // 문자에는 파일을 자동으로 붙일 수 없어 파일은 따로 보냅니다
     const text = "간병인청구서류 확인부탁드릴게요", sms = `sms:${tel.replace(/\D/g, "")}${IOS ? "&" : "?"}body=${encodeURIComponent(text)}`;
     out.innerHTML = `<b>문자와 신청 파일을 모두 보내 주세요</b><p>두 가지를 다 보내야 신청이 끝납니다. 환자 정보가 들어 있으니 받는 사람을 꼭 확인해 주세요.</p>
