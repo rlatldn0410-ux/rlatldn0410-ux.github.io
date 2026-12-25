@@ -126,6 +126,11 @@
 .reqs .st { margin-left:8px; font-size:14px; font-weight:700; color:#8a5a00; }
 .reqs .st.y { color:#1d6b45; }
 .reqs .st.n { color:#b3261e; }
+.sealbox .biz { margin:18px 0; padding:14px 0; border:solid var(--line); border-width:1px 0; }
+.sealbox .biz img { border:1px solid var(--line); cursor:zoom-in; }
+.sealbox .biz img.big { width:100%; cursor:zoom-out; }
+.sealbox .biz .sealrow { flex-wrap:wrap; }
+.sealbox .biz .ok { margin-top:0; }
 .sealbox .ok { display:flex; gap:10px; align-items:flex-start; margin-top:14px; }
 .sealbox .ok input { width:20px; height:20px; flex:none; margin-top:2px; accent-color:var(--navy); }
 .sealrow { display:flex; align-items:center; gap:20px; margin-top:14px; }

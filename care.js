@@ -87,7 +87,7 @@
     $("#fileList").innerHTML = files.map((f, i) => `<li><img src="${f.pages[0]}" alt=""><span>${esc(f.name)}<small>${f.pages.length}장</small></span><button type="button" class="link" data-rm="${i}" aria-label="${esc(f.name)} 삭제">삭제</button></li>`).join("");
   }
   const loadPdfJs = () => window.pdfjsLib ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement("script"); s.src = "bosang/vendor/pdf.min.js"; s.onload = res; s.onerror = rej; document.head.append(s); });
-  async function toPages(f) {
+  async function toPages(f, used = pageCount()) { // used: 이미 올린 장수
     if (f.size > 20 * 1024 * 1024) throw { msg: "20MB보다 큰 파일입니다." };
     const opt = { max: 1600, q: .8 };
     if (!(f.type === "application/pdf" || /\.pdf$/i.test(f.name))) {
@@ -98,7 +98,7 @@
     try { doc = await pdfjsLib.getDocument({ data: await f.arrayBuffer(), cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/", cMapPacked: true }).promise; }
     catch (e) { throw { msg: e?.name === "PasswordException" ? "암호가 걸린 PDF입니다. 암호를 풀거나 화면을 캡처해 올려 주세요." : "PDF를 읽지 못했습니다." }; }
     try {
-      if (doc.numPages + pageCount() > MAX_PAGES) throw { msg: `모두 합쳐 ${MAX_PAGES}장까지 올릴 수 있습니다.` };
+      if (doc.numPages + used > MAX_PAGES) throw { msg: `모두 합쳐 ${MAX_PAGES}장까지 올릴 수 있습니다.` };
       const out = [];
       for (let i = 1; i <= doc.numPages; i++) {
         const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 1600 / Math.max(v1.width, v1.height) }), c = document.createElement("canvas");
@@ -352,7 +352,8 @@
   /* ---------- 인감: SEALERS에 있는 사람이 서류를 확인한 뒤 직접 눌러야 찍힙니다 ----------
      인감 이미지는 찍는 사람의 브라우저에만 둡니다. 저장소(공개)나 서버로 보내지 않습니다 */
   const smsg = (el, m, ok) => { const e = $(".smsg", el); e.textContent = m; e.hidden = !m; e.classList.toggle("ok", !!ok); };
-  const sealKey = () => `care_seal_${sealer.id}`;
+  const sealKey = () => `care_seal_${sealer.id}`, bizKey = () => `care_biz_${sealer.id}`; // 사업자등록증도 인감과 같은 방식으로 둡니다
+  const readBiz = () => { const a = read(localStorage, bizKey()); return Array.isArray(a) ? a.filter(s => /^data:image\/jpeg;base64,/.test(s)) : []; };
   // 사진에서 도장(붉은색이나 진한 색)만 남기고, 배경은 희게 만든 뒤 도장에 맞춰 자릅니다
   async function cutSeal(file) {
     const u = URL.createObjectURL(file); let img;
@@ -374,13 +375,15 @@
   }
   // ask가 있으면 직원의 날인 요청을 처리합니다: { slips, by, done(pdf), back(이유) }
   async function sealBox(v, p, el, ask) {
-    const src = localStorage.getItem(sealKey()), slips = ask ? ask.slips : files.flatMap(f => f.pages);
+    const src = localStorage.getItem(sealKey()), biz = readBiz(), slips = ask ? ask.slips : files.flatMap(f => f.pages);
     const tell = (m, ok) => smsg(el, m, ok);
     const show = async seal => $(".pages:not(.slips)", el).replaceChildren(...(await CareDocs.render(v, seal)).map((c, i) => { const s = CareDocs.shrink(c, 420); s.setAttribute("role", "img"); s.setAttribute("aria-label", `서류 ${i + 1}쪽`); c.className = "big"; s.onclick = () => { s.replaceWith(c); c.scrollIntoView({ block: "nearest" }); }; c.onclick = () => c.replaceWith(s); return s; }));
     el.innerHTML = `<b>${ask ? `${esc(ask.by)}님의 날인 요청` : "인감 찍기"}</b><p>아래 서류의 이름, 날짜, 시간, 금액을 확인한 뒤 ${ask ? "승인해" : "찍어"} 주세요. 서류를 누르면 크게 보입니다.</p><div class="pages"></div>${ask ? slips.length ? `<p>첨부된 이체확인증 ${slips.length}장</p><div class="pages slips">${slips.map((s, i) => `<img src="${esc(s)}" alt="이체확인증 ${i + 1}">`).join("")}</div>` : "<p>첨부된 이체확인증이 없습니다.</p>" : ""}
+      <div class="biz">${biz.length ? `<div class="sealrow"><img alt="등록된 사업자등록증" src="${esc(biz[0])}"><label class="ok"><input type="checkbox" data-biz checked><span>사업자등록증을 PDF에 함께 묶기</span></label><button type="button" class="link" data-bizdel>사업자등록증 지우기</button></div>`
+        : `<label class="cta file"><span>사업자등록증 등록</span><input type="file" data-bizfile accept="image/png,image/jpeg,application/pdf"></label><p>한 번 등록하면 간병일지 뒤에 자동으로 묶입니다. 인감과 같이 이 기기의 브라우저에만 저장됩니다.</p>`}</div>
       ${src ? `<div class="sealrow"><img alt="등록된 인감" src="${esc(src)}"><button type="button" class="link" data-del>인감 지우기</button></div>
-      <label class="ok"><input type="checkbox"><span>${sealer.ceo ? "" : "김용기 대표의 허락을 받았고, "}서류 내용이 실제 재직·간병 사실과 같음을 확인했습니다.</span></label>
-      <button type="button" class="cta wide" data-seal disabled>${ask ? "승인하고 인감 찍기" : "인감 찍고 PDF 저장"}</button>` : `<label class="cta file"><span>인감 이미지 등록</span><input type="file" accept="image/png,image/jpeg"></label>
+      <label class="ok"><input type="checkbox" data-ok><span>${sealer.ceo ? "" : "김용기 대표의 허락을 받았고, "}서류 내용이 실제 재직·간병 사실과 같음을 확인했습니다.</span></label>
+      <button type="button" class="cta wide" data-seal disabled>${ask ? "승인하고 인감 찍기" : "인감 찍고 PDF 저장"}</button>` : `<label class="cta file"><span>인감 이미지 등록</span><input type="file" data-sealfile accept="image/png,image/jpeg"></label>
       <p>한 번만 등록하면 됩니다. 이미지는 이 기기의 브라우저에만 저장되고 홈페이지에는 올라가지 않습니다. 여럿이 함께 쓰는 PC에는 등록하지 마세요.</p>`}
       <p class="msg smsg" role="status" hidden></p>${ask ? `<details class="fold back"><summary>고칠 곳이 있어 돌려보내기</summary><div class="f"><label for="sealWhy">이유 (요청한 직원에게 보입니다)</label><input id="sealWhy" type="text" maxlength="200" autocomplete="off"></div><button type="button" class="cta" data-back>돌려보내기</button></details>` : ""}`;
     await show();
@@ -389,23 +392,34 @@
       const why = $("#sealWhy").value.trim(), b = e.target; if (!why) return tell("돌려보내는 이유를 적어 주세요.");
       b.disabled = true; try { await ask.back(why); } catch (err) { tell(err.msg || "처리하지 못했습니다. 다시 눌러 주세요."); b.disabled = false; }
     };
+    if (biz.length) {
+      $(".biz img", el).onclick = e => e.target.classList.toggle("big");
+      $("[data-bizdel]", el).onclick = () => { localStorage.removeItem(bizKey()); sealBox(v, p, el, ask); };
+    } else $("[data-bizfile]", el).onchange = async e => {
+      const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+      try {
+        const pages = await toPages(f, 0); if (pages.length > 3) throw { msg: "사업자등록증은 3장까지 등록할 수 있습니다." };
+        try { localStorage.setItem(bizKey(), JSON.stringify(pages)); } catch { throw { msg: "저장 공간이 모자랍니다. 더 작은 파일로 등록해 주세요." }; }
+        await sealBox(v, p, el, ask); smsg(el, "사업자등록증을 등록했습니다.", true);
+      } catch (err) { tell(err.msg || "사업자등록증을 읽지 못했습니다."); }
+    };
     if (!src) {
-      $("input[type=file]", el).onchange = async e => {
+      $("[data-sealfile]", el).onchange = async e => {
         const f = e.target.files[0]; e.target.value = ""; if (!f) return;
         try { localStorage.setItem(sealKey(), await cutSeal(f)); await sealBox(v, p, el, ask); smsg(el, "인감을 등록했습니다. 모양이 이상하면 지우고 다시 등록해 주세요.", true); }
         catch (err) { tell(err.msg || "인감을 저장하지 못했습니다. 다시 시도해 주세요."); }
       };
       return;
     }
-    const ok = $("input[type=checkbox]", el), go = $("[data-seal]", el);
+    const ok = $("[data-ok]", el), go = $("[data-seal]", el);
     ok.onchange = () => { go.disabled = !ok.checked; };
     $("[data-del]", el).onclick = () => { localStorage.removeItem(sealKey()); sealBox(v, p, el, ask); };
     go.onclick = async () => {
       if (!ok.checked) return; go.disabled = true;
       try {
-        const seal = await loadImg(src), pdf = await CareDocs.pdf(v, slips, seal);
+        const seal = await loadImg(src), withBiz = !!$("[data-biz]", el)?.checked, pdf = await CareDocs.pdf(v, [...(withBiz ? biz : []), ...slips], seal);
         if (ask) { tell("승인하는 중…", true); return await ask.done(pdf); }
-        await show(seal); download(pdf, CareDocs.fileName(p).replace(/\.pdf$/, "_날인.pdf")); tell("인감을 찍은 PDF를 저장했습니다.", true);
+        await show(seal); download(pdf, CareDocs.fileName(p).replace(/\.pdf$/, "_날인.pdf")); tell(`인감을 찍은 PDF를 저장했습니다.${withBiz ? " 사업자등록증도 함께 묶었습니다." : ""}`, true);
       } catch (err) { tell(err.msg || "PDF를 만들지 못했습니다. 다시 눌러 주세요."); }
       go.disabled = !ok.checked;
     };
@@ -414,7 +428,7 @@
   let sealsReady = Promise.resolve(), sealsOn = false; // sealsOn: 신청함이 날인 요청을 받을 수 있는 새 코드인지
   const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const toB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
-  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=30"); await addJs("care-hwpx.js?v=30"); window.careDocsOn = true; } }
+  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=31"); await addJs("care-hwpx.js?v=31"); window.careDocsOn = true; } }
   async function showSeals(admin) {
     if (!CARE_BOX) return;
     await (sealsReady = loadSeals());
