@@ -405,7 +405,7 @@
 
   // 직원: 서류를 이 기기에서 만듭니다. 인감은 위의 sealBox에서만 찍습니다
   async function makeDocs(p, out) {
-    if (!window.careDocsOn) { await addJs("care-docs.js?v=27"); await addJs("care-hwpx.js?v=27"); window.careDocsOn = true; }
+    if (!window.careDocsOn) { await addJs("care-docs.js?v=28"); await addJs("care-hwpx.js?v=28"); window.careDocsOn = true; }
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
     out.innerHTML = `<b>서류를 만들었습니다</b><p>아래 두 파일은 인감을 찍기 전 서류입니다. 홈페이지에 저장되지 않으니 꼭 저장해 주세요.${sealer ? "" : ` 인감은 ${SEALERS.join(", ")}님만 찍을 수 있습니다.`}</p>
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>${sealer ? `<div class="sealbox"></div>` : ""}`;
