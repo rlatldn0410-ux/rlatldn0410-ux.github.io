@@ -42,7 +42,7 @@
   // 회원 계정은 업무툴과 같은 서버의 가입 기능을 씁니다. 가입 정보에 kind: "care"가 있으면 간병인 회원입니다
   const mine = { get: () => read(localStorage, "care_sess"), set: v => { if (v) localStorage.setItem("care_sess", JSON.stringify(v)); else localStorage.removeItem("care_sess"); } };
   const api = CareApi(mine);
-  let member = null;
+  let member = null, accepted = false; // accepted: 지금 내용이 이미 접수됨 (고치면 풀림)
   // 직원·관리자는 업무툴(app.html)과 같은 계정·같은 로그인을 씁니다. 로그인돼 있으면 자동으로 직원 화면이 됩니다
   const box = () => localStorage.getItem("bj_keep") !== "0" ? localStorage : sessionStorage;
   const read = (b, k) => { try { return JSON.parse(b.getItem(k)); } catch { return null; } };
@@ -116,12 +116,12 @@
         const pages = await toPages(f);
         if (pageCount() + pages.length > MAX_PAGES) throw { msg: `모두 합쳐 ${MAX_PAGES}장까지 올릴 수 있습니다.` };
         if ([...files, { pages }].reduce((n, x) => n + x.pages.join("").length, 0) > MAX_CHARS) throw { msg: "첨부 용량이 너무 큽니다." };
-        files.push({ name: f.name, pages });
+        files.push({ name: f.name, pages }); accepted = false;
       } catch (err) { bad.push(`${f.name}: ${err.msg || "파일을 읽지 못했습니다."}`); }
     }
     el.disabled = false; $("#go").disabled = false; drawFiles(); fail("files", bad.join("\n"));
   });
-  $("#fileList").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { files.splice(+b.dataset.rm, 1); drawFiles(); fail("files", ""); } });
+  $("#fileList").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { files.splice(+b.dataset.rm, 1); accepted = false; drawFiles(); fail("files", ""); } });
 
   async function busy(btn, msgId, fn) {
     if (btn.disabled) return; btn.disabled = true; say(msgId, "");
@@ -270,7 +270,7 @@
     if (t.name === "fee") { const n = t.value.replace(/\D/g, ""); t.value = n ? won(Number(n)) : ""; }
     if (t.name === "jobNow") { form.elements.jobTo.disabled = t.checked; fail("jobTo", ""); }
     if (t.name === "from" || t.name === "to") drawLog();
-    $("#result").hidden = true; total();
+    accepted = false; $("#result").hidden = true; total();
   });
   function total() { const v = collect(), n = v.worked.length; $("#total").textContent = n && v.fee ? `${won(v.fee * n)}원 (${n}일)` : "–"; }
 
@@ -411,13 +411,13 @@
     };
   }
   /* ---------- 날인 요청 목록: 직원은 자기 요청만, 승인하는 두 사람은 전부 봅니다 (서버가 가려서 보냄) ---------- */
-  let sealsOn = false; // 신청함이 날인 요청을 받을 수 있는 새 코드인지
+  let sealsReady = Promise.resolve(), sealsOn = false; // sealsOn: 신청함이 날인 요청을 받을 수 있는 새 코드인지
   const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const toB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
-  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=29"); await addJs("care-hwpx.js?v=29"); window.careDocsOn = true; } }
+  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=30"); await addJs("care-hwpx.js?v=30"); window.careDocsOn = true; } }
   async function showSeals(admin) {
     if (!CARE_BOX) return;
-    await loadSeals();
+    await (sealsReady = loadSeals());
     if (!sealsOn && admin && $("#sealsMsg").dataset.old) { $("#seals").hidden = false; $("#sealsRe").hidden = true; say("sealsMsg", ""); $("#sealsHint").innerHTML = `구글 스크립트를 새 코드로 한 번 바꾸면 직원의 날인 요청을 여기에서 승인할 수 있습니다. <a href="care-box/#update">코드 바꾸는 방법</a>`; }
   }
   const loadSeals = () => busy($("#sealsRe"), "sealsMsg", async () => {
@@ -465,7 +465,7 @@
 
   // 직원: 서류를 이 기기에서 만듭니다. 인감은 위의 sealBox에서만 찍습니다
   async function makeDocs(p, out) {
-    await loadDocs();
+    await loadDocs(); await Promise.race([sealsReady, new Promise(r => setTimeout(r, 10000))]); // 날인 요청을 쓸 수 있는지 알고 나서 그립니다
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
     out.innerHTML = `<b>서류를 만들었습니다</b><p>아래 두 파일은 인감을 찍기 전 서류입니다. 홈페이지에 저장되지 않으니 꼭 저장해 주세요.${sealer || sealsOn ? "" : ` 인감은 ${SEALERS.join(", ")}님만 찍을 수 있습니다.`}</p>
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>${sealer || sealsOn ? `<div class="sealbox"></div>` : ""}`;
@@ -484,6 +484,7 @@
       const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(file); });
       const sent = TEST ? { ok: true } : await CareBox.call("submit", await api.token(), { staff: p.staff, pt: p.ptName, from: p.from, to: p.to, days: p.days.length, pdf: b64 }).catch(e => e);
       if (sent.ok) {
+        accepted = true;
         out.innerHTML = `<b>신청이 접수되었습니다</b><p>${who}가 신청 내용을 바로 볼 수 있습니다. 파일은 따로 보내지 않아도 됩니다.${TEST ? " (시험용이라 실제로 접수되지는 않았습니다.)" : ""}</p>
           ${MOBILE ? `<p>문자 앱이 열리면 ${tel ? "" : `받는 사람에 ${who}의 번호를 넣고 `}<strong>전송</strong>을 눌러 담당자에게 알려 주세요.</p><a class="cta wide" href="${esc(sms)}">문자 보내기</a>${INAPP && tel ? `<p>문자가 열리지 않으면 ${esc(tel)} 번호로 「${text}」라고 보내 주세요. 신청은 이미 접수되었습니다.</p>` : ""}` : ""}${INAPP ? "" : `<button type="button" class="link" data-save>신청 내용 저장</button>`}`;
         if (!INAPP) $("[data-save]", out).onclick = () => download(file, name);
@@ -507,6 +508,7 @@
   form.addEventListener("submit", async e => {
     e.preventDefault();
     const v = collect(), go = $("#go"), out = $("#result"); if (go.disabled || !validate(v)) return;
+    if (accepted) { out.hidden = false; out.focus({ preventScroll: true }); out.scrollIntoView({ block: "center" }); return; } // 같은 신청이 두 번 들어가지 않게 합니다
     go.disabled = true; go.textContent = "만드는 중…";
     try {
       const { ds, worked, jobNow, today, ...p } = v;
