@@ -2,7 +2,8 @@
    시트에 적은 글 가운데 「심의」 칸을 채우고 「승인」한 것만 정한 요일·시각에 올립니다.
    계정은 아이디(@이름)가 아니라 바뀌지 않는 숫자 ID로 구분하므로, 아이디를 바꿔도 그대로 동작합니다.
    토큰은 시트나 이 파일에 적지 않습니다. 메뉴로 연결하면 스크립트 속성에만 저장됩니다. */
-const API = 'https://graph.instagram.com/v27.0/';
+// Meta 앱에는 두 가지 연결 방식이 있습니다. 새 앱은 fb(통합 로그인), 예전 앱은 ig(Instagram 로그인)이며 연결할 때 토큰을 보고 정합니다
+const HOST = { fb: 'https://graph.facebook.com/v27.0/', ig: 'https://graph.instagram.com/v27.0/' };
 const TZ = 'Asia/Seoul';
 const POSTS = '게시 관리', CONF = '설정', STATS = '업무 계정 현황', LOG = '기록', DMS = 'DM 발송', TEMP = '인스타 게시용 임시';
 const HEAD = ['승인', '예약 시각', '상태', '주제', '게시할 문구', '파일(드라이브 링크)', '심의', '게시 시각', '게시된 글', '안내', '번호', '작업', 'DM 단어', 'DM 문구'];
@@ -56,11 +57,22 @@ function connect() {
   if (a.getSelectedButton() !== ui.Button.OK) return;
   const token = a.getResponseText().trim();
   let me;
-  try { me = whoami(token); } catch (e) { ui.alert('연결하지 못했습니다.\n' + e.message); return; }
+  try {
+    const found = accounts(token);
+    me = found.list[0];
+    if (found.list.length > 1) {
+      const q = ui.prompt('계정 고르기', '연결할 ' + ACCOUNT + '의 아이디를 적어 주세요.\n' + found.list.map(x => '@' + x.username).join('\n'), ui.ButtonSet.OK_CANCEL);
+      if (q.getSelectedButton() !== ui.Button.OK) return;
+      const name = q.getResponseText().trim().replace(/^@/, '').toLowerCase();
+      me = found.list.find(x => x.username.toLowerCase() === name);
+      if (!me) throw new Error('목록에 없는 아이디입니다.');
+    }
+    me.kind = found.kind;
+  } catch (e) { ui.alert('연결하지 못했습니다.\n' + e.message); return; }
   const old = prop('biz.id');
   const warn = old && old !== me.id ? '\n\n주의: 지금 연결된 @' + prop('biz.name') + '과(와) 다른 계정입니다. 바꾸시겠습니까?' : '';
   if (ui.alert(ACCOUNT + ' 확인', '@' + me.username + ' 계정이 맞습니까? 승인한 글이 이 계정에 올라갑니다.' + warn, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
-  setProp('biz.token', token); setProp('biz.at', Date.now()); setProp('biz.id', me.id); setProp('biz.name', me.username);
+  setProp('biz.token', token); setProp('biz.at', Date.now()); setProp('biz.kind', me.kind); setProp('biz.id', me.id); setProp('biz.name', me.username);
   showAccount('연결됨');
   log(ACCOUNT + ' 연결: @' + me.username);
   ui.alert('@' + me.username + ' 연결을 마쳤습니다.');
@@ -109,8 +121,8 @@ function locked(fn, wait) {
 function checkAccount() {
   if (!prop('biz.token')) return;
   try {
-    // 토큰은 60일이면 끝나므로 일주일마다 연장합니다
-    if (Date.now() - Number(prop('biz.at')) > 7 * 864e5) {
+    // ig 토큰은 60일이면 끝나므로 일주일마다 연장합니다. fb 토큰의 기한은 Meta 앱 설정에서 정하며 여기서 연장하지 않습니다
+    if (prop('biz.kind') !== 'fb' && Date.now() - Number(prop('biz.at')) > 7 * 864e5) {
       const j = fetchJson('https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=' + encodeURIComponent(prop('biz.token')), {});
       setProp('biz.token', j.access_token); setProp('biz.at', Date.now());
     }
@@ -124,8 +136,8 @@ function checkAccount() {
 
 // 숫자 ID가 처음 연결한 계정과 같은지 확인하고, 아이디가 바뀌었으면 표시만 새로 고칩니다
 function verify() {
-  const me = whoami(prop('biz.token')), old = prop('biz.name');
-  if (me.id !== prop('biz.id')) throw new Error('처음 연결한 계정과 다른 계정입니다.');
+  const old = prop('biz.name'), me = api(prop('biz.id') + '?fields=id,username');
+  if (!me.username) throw new Error('처음 연결한 계정을 찾지 못했습니다.');
   if (me.username !== old) {
     setProp('biz.name', me.username);
     showAccount('연결됨');
@@ -133,9 +145,18 @@ function verify() {
   }
 }
 
-function whoami(token) {
-  const j = fetchJson(API + 'me?fields=user_id,username', { headers: { Authorization: 'Bearer ' + token } });
-  return { id: String(j.user_id), username: j.username };
+// 토큰으로 쓸 수 있는 인스타그램 계정을 찾습니다. 새 방식으로 먼저 묻고, 안 되면 예전 방식으로 묻습니다
+function accounts(token) {
+  const ask = (kind, path) => fetchJson(HOST[kind] + path, { headers: { Authorization: 'Bearer ' + token } });
+  let list, first;
+  try { list = ask('fb', 'me/assigned_instagram_accounts?fields=id,username').data || []; }
+  catch (e) { if (e.retry) throw e; first = e; }
+  if (list) {
+    if (!list.length) throw new Error('이 토큰에 연결된 인스타그램 계정이 없습니다. 토큰을 만들 때 업무 계정을 골랐는지 확인해 주세요.');
+    return { kind: 'fb', list: list.map(x => ({ id: String(x.id), username: x.username })) };
+  }
+  try { const j = ask('ig', 'me?fields=user_id,username'); return { kind: 'ig', list: [{ id: String(j.user_id), username: j.username }] }; }
+  catch (e) { throw e.retry ? e : new Error(e.message + ' / ' + first.message); }
 }
 
 function showAccount(note) {
@@ -267,14 +288,14 @@ function sendDms() {
   const seen = JSON.parse(prop('dm.seen') || '{}'), next = {}, full = new Date().getMinutes() % 30 === 0, until = Date.now() + 60000;
   let sent = null;
   try {
-    const media = api('me/media?limit=50&fields=id,permalink,comments_count').data || [];
+    const media = api(prop('biz.id') + '/media?limit=50&fields=id,permalink,comments_count').data || [];
     for (const r of live) {
       const m = media.find(x => x.permalink === r[C.result]), n = m && m.comments_count || 0;
       if (!n) continue;
       if (seen[m.id] === n && !full) { next[m.id] = n; continue; } // 댓글 수가 그대로면 건너뜁니다
       if (!sent) sent = new Set(sheet(DMS).getDataRange().getValues().map(x => String(x[1])));
       const list = comments(m.id);
-      if (!list.length) warnOnce('댓글 내용을 읽지 못했습니다', '댓글이 있는데 내용이 보이지 않습니다. Meta 앱이 「게시」 상태인지, 토큰에 instagram_business_manage_comments 권한이 있는지 확인해 주세요. 숨기거나 지운 댓글만 있을 때도 이 메일이 올 수 있습니다.');
+      if (!list.length) warnOnce('댓글 내용을 읽지 못했습니다', '댓글이 있는데 내용이 보이지 않습니다. Meta 앱이 「게시」 상태인지, 토큰에 댓글 권한(이름이 manage_comments로 끝남)이 있는지 확인해 주세요. 숨기거나 지운 댓글만 있을 때도 이 메일이 올 수 있습니다.');
       const todo = list.filter(c => !sent.has(c.id) && wants(c, r[C.word]));
       for (const c of todo) {
         if (Date.now() > until) return setProp('dm.seen', JSON.stringify(next));
@@ -288,7 +309,7 @@ function sendDms() {
     }
     setProp('dm.seen', JSON.stringify(next));
   } catch (e) {
-    if (!e.retry) warnOnce('자동 DM을 보내지 못했습니다', e.message + '\n\n토큰에 instagram_business_manage_comments, instagram_business_manage_messages 권한이 있는지 확인하고, 있다면 Meta 앱 검수가 필요한지 확인해 주세요. 그동안 댓글에는 직접 답해 주세요.');
+    if (!e.retry) warnOnce('자동 DM을 보내지 못했습니다', e.message + '\n\n토큰에 댓글과 메시지 권한(이름이 manage_comments, manage_messages로 끝남)이 있는지, 인스타그램 앱 설정에서 「메시지 액세스 허용」이 켜져 있는지 확인하고, 모두 맞다면 Meta 앱 검수가 필요한지 확인해 주세요. 그동안 댓글에는 직접 답해 주세요.');
   }
 }
 
@@ -306,11 +327,11 @@ function comments(id) {
 // 단어가 든 짧은 댓글만 요청으로 봅니다. 긴 댓글은 질문일 수 있어 직접 답하도록 남겨 둡니다
 function wants(c, word) {
   const t = String(c.text || '').replace(/\s/g, ''), at = new Date(String(c.timestamp).replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
-  return t.length <= 40 && t.includes(word.replace(/\s/g, '')) && !(c.from && String(c.from.id) === prop('biz.id')) && Date.now() - at < 6.9 * 864e5;
+  return t.length <= 40 && t.includes(word.replace(/\s/g, '')) && !(c.from && (String(c.from.id) === prop('biz.id') || c.from.username === prop('biz.name'))) && Date.now() - at < 6.9 * 864e5;
 }
 
 function sendDm(id, msg) {
-  return fetchJson(API + prop('biz.id') + '/messages', { method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + prop('biz.token') },
+  return fetchJson(base() + prop('biz.id') + '/messages', { method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + prop('biz.token') },
     payload: JSON.stringify({ recipient: { comment_id: id }, message: { text: msg } }) });
 }
 
@@ -362,7 +383,7 @@ function stats() {
   const topics = {}, s = sheet(STATS);
   rows().forEach(r => { if (r[C.result]) topics[r[C.result]] = r[C.topic]; });
   let blocked = '';
-  const list = (api('me/media?limit=50&fields=id,media_type,caption,permalink,timestamp,like_count,comments_count').data || []).map((m, i) => {
+  const list = (api(prop('biz.id') + '/media?limit=50&fields=id,media_type,caption,permalink,timestamp,like_count,comments_count').data || []).map((m, i) => {
     const v = {};
     // 도달·저장·공유는 글마다 따로 물어봅니다. 권한이 없으면 나머지 칸만 채웁니다
     if (i < 30 && !blocked) try {
@@ -376,7 +397,7 @@ function stats() {
   if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, n).clearContent();
   s.getRange(1, 1, 1, n).setValues([STAT_HEAD]).setFontWeight('bold');
   if (list.length) { s.getRange(2, 1, list.length, n).setValues(list); s.getRange(2, 7, list.length, 1).setNumberFormat('0.0%'); }
-  if (blocked) log('도달·저장·공유 수를 받지 못했습니다. Meta 앱에 instagram_business_manage_insights 권한을 추가하고 토큰을 새로 만들어 주세요. ' + blocked);
+  if (blocked) log('도달·저장·공유 수를 받지 못했습니다. Meta 앱에 통계 권한(이름이 manage_insights로 끝남)을 추가하고 토큰을 새로 만들어 주세요. ' + blocked);
 }
 
 // 월요일 아침에 남은 글과, 저장·공유가 많이 된 주제를 메일로 알립니다
@@ -398,8 +419,10 @@ function weekly() {
 
 // ───── 공용
 
+function base() { return HOST[prop('biz.kind') === 'fb' ? 'fb' : 'ig']; }
+
 function api(path, post) {
-  return fetchJson(API + path, Object.assign({ headers: { Authorization: 'Bearer ' + prop('biz.token') } }, post ? { method: 'post', payload: post } : {}));
+  return fetchJson(base() + path, Object.assign({ headers: { Authorization: 'Bearer ' + prop('biz.token') } }, post ? { method: 'post', payload: post } : {}));
 }
 
 function fetchJson(url, opt) {
