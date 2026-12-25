@@ -65,7 +65,21 @@ function get_(q) {
 }
 
 const bare_ = v => String(v || '').replace(/\s/g, '');
-function sees_(me, r) { return me.admin || (!!bare_(me.name) && bare_(me.name) === bare_(r.staff)); }
+function sees_(me, r) { return me.admin || (!!bare_(me.name) && bare_(me.name) === bare_(r.staff) && owns_(me)); }
+// 직원은 업무툴에서 자기 이름을 바꿀 수 있으므로, 담당자 이름마다 처음 본 계정 하나만 인정합니다
+function owns_(me) {
+  if (me.own === undefined) {
+    const p = PropertiesService.getScriptProperties(), k = 'staff:' + bare_(me.name);
+    if (!p.getProperty(k)) p.setProperty(k, me.uid);
+    me.own = p.getProperty(k) === me.uid;
+  }
+  return me.own;
+}
+// 담당자가 업무툴 계정을 새로 만들어 신청이 안 보이면 이 함수를 골라 한 번 「실행」하세요. 계정 연결만 지우고 신청은 그대로 둡니다
+function resetStaff() {
+  const p = PropertiesService.getScriptProperties();
+  Object.keys(p.getProperties()).filter(k => k.indexOf('staff:') === 0).forEach(k => p.deleteProperty(k));
+}
 
 // 로그인 확인
 function user_(token) {
@@ -75,12 +89,13 @@ function user_(token) {
   return JSON.parse(r.getContentText());
 }
 function staff_(token) {
-  if ((user_(token).user_metadata || {}).kind === 'care') throw new Error('not_staff');
+  const u = user_(token);
+  if ((u.user_metadata || {}).kind === 'care') throw new Error('not_staff');
   const r = UrlFetchApp.fetch(SB + '/rest/v1/rpc/touch', { method: 'post', contentType: 'application/json', headers: { apikey: KEY, Authorization: 'Bearer ' + token }, payload: '{"v":"L3.0"}', muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) throw new Error('not_staff');
   const j = JSON.parse(r.getContentText()), me = Array.isArray(j) ? j[0] : j;
   if (!me || me.status !== 'approved') throw new Error('not_staff');
-  return { name: me.name || '', admin: me.role === 'admin' };
+  return { uid: u.id, name: me.name || '', admin: me.role === 'admin' };
 }
 
 // 저장할 폴더와 목록 시트 (없으면 만듦)
