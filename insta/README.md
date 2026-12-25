@@ -7,7 +7,7 @@
 1. https://developers.facebook.com/apps 에서 페이스북 계정으로 로그인하고 **앱 만들기**를 누릅니다.
 2. 이용 사례로 **Instagram에서 메시지 및 콘텐츠 관리**(Manage messaging & content on Instagram)를 고릅니다.
 3. **Instagram 로그인을 통한 API 설정**(API setup with Instagram login)을 엽니다.
-4. 권한에 `instagram_business_basic`과 `instagram_business_content_publish`가 있는지 봅니다. 없으면 「권한 및 기능」에서 추가합니다.
+4. 권한에 `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_insights`가 있는지 봅니다. 없으면 「권한 및 기능」에서 추가합니다.
 5. **액세스 토큰 생성** 칸에서 **계정 추가**로 업무 계정에 로그인하고 **토큰 생성**을 눌러 복사합니다.
 
 토큰은 계정에 글을 올릴 수 있는 열쇠입니다. 채팅, 메일, 이 저장소에 붙여 넣지 마세요.
@@ -30,7 +30,7 @@
 - 「예약 시각」에 `2027-01-05 19:00`처럼 적으면 요일·한도와 관계없이 그 시각에 올라갑니다.
 - 모두 멈추려면 「설정」의 자동 게시를 `꺼짐`으로 바꿉니다.
 - 실패한 글은 「안내」를 보고 고친 뒤 「승인」을 다시 체크합니다.
-- 월요일 아침에 남은 글 수와 최근 글 반응이 메일로 옵니다.
+- 매일 아침 「업무 계정 현황」에 글마다 도달·저장·공유·좋아요·댓글 수가 채워집니다. 월요일에는 남은 글 수와, 본 사람 대비 저장·공유가 많았던 주제가 메일로 옵니다.
 - 파일은 인스타그램이 가져갈 수 있도록 복사본만 잠깐 공개 링크로 바꾸고, 게시가 끝나면 지웁니다.
 
 ## 업무 계정 아이디를 바꿀 때

@@ -11,7 +11,8 @@ const ACCOUNT = '업무 계정', EXEMPT = '해당 없음';
 const DEFAULTS = [['자동 게시', '켜짐'], ['게시 요일', '월,수,금'], ['하루 최대 게시 수', 1], ['게시 시작(시)', 19], ['게시 종료(시)', 21]];
 // 심의에서 문제가 되기 쉬운 표현과, 문구에 꼭 있어야 하는 말. 준법감시인의 안내에 맞춰 고치세요
 const RISKY = /무조건|100\s*%|전액\s*보장|(업계|국내|전국)\s*(최고|최저|1위|유일)|받아\s*드(립|려|릴)|청구\s*대행|대신\s*청구|성공\s*보수|확정\s*수익|원금\s*보장/;
-const MUST = ['프라임에셋', '보험설계사', '상품설명서', '약관'];
+const MUST = ['프라임에셋', '상품설명서', '약관'];
+const STAT_HEAD = ['날짜', '종류', '주제', '도달', '저장', '공유', '저장·공유율', '좋아요', '댓글', '링크'];
 const KIND = { IMAGE: '사진', VIDEO: '영상', CAROUSEL_ALBUM: '여러 장' };
 
 // ───── 설치 · 메뉴
@@ -27,7 +28,7 @@ function setup() {
   const c = tab(CONF, ['항목', '값', '안내']);
   const have = c.getDataRange().getValues().map(r => r[0]);
   DEFAULTS.concat([[ACCOUNT, '연결 전']]).filter(r => !have.includes(r[0])).forEach(r => c.appendRow(r.concat('')));
-  tab(STATS, ['날짜', '종류', '문구', '좋아요', '댓글', '링크']);
+  tab(STATS, STAT_HEAD);
   tab(LOG, ['시각', '내용']);
   ScriptApp.getProjectTriggers().filter(t => ['tick', 'daily'].includes(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('tick').timeBased().everyMinutes(10).create();
@@ -260,20 +261,37 @@ function sweepTemp() {
 
 function stats() {
   if (!prop('biz.token')) return;
-  const list = (api('me/media?limit=50&fields=media_type,caption,permalink,timestamp,like_count,comments_count').data || [])
-    .map(m => [new Date(m.timestamp.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')), KIND[m.media_type] || m.media_type, text((m.caption || '').slice(0, 80)), m.like_count === undefined ? '' : m.like_count, m.comments_count || 0, m.permalink || '']);
-  const s = sheet(STATS);
-  if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, 6).clearContent();
-  if (list.length) s.getRange(2, 1, list.length, 6).setValues(list);
+  const topics = {}, s = sheet(STATS);
+  rows().forEach(r => { if (r[C.result]) topics[r[C.result]] = r[C.topic]; });
+  let blocked = '';
+  const list = (api('me/media?limit=50&fields=id,media_type,caption,permalink,timestamp,like_count,comments_count').data || []).map((m, i) => {
+    const v = {};
+    // 도달·저장·공유는 글마다 따로 물어봅니다. 권한이 없으면 나머지 칸만 채웁니다
+    if (i < 30 && !blocked) try {
+      (api(m.id + '/insights?metric=reach,saved,shares').data || []).forEach(d => { v[d.name] = d.values && d.values[0] ? d.values[0].value : ''; });
+    } catch (e) { if (e.auth) throw e; if (e.retry || [10, 200].includes(e.code)) blocked = e.message; }
+    const cell = x => x === undefined ? '' : x;
+    return [new Date(m.timestamp.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')), KIND[m.media_type] || m.media_type, text(topics[m.permalink] || (m.caption || '').split('\n')[0].slice(0, 60)),
+      cell(v.reach), cell(v.saved), cell(v.shares), v.reach ? ((v.saved || 0) + (v.shares || 0)) / v.reach : '', cell(m.like_count), m.comments_count || 0, m.permalink || ''];
+  });
+  const n = STAT_HEAD.length;
+  if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, n).clearContent();
+  s.getRange(1, 1, 1, n).setValues([STAT_HEAD]).setFontWeight('bold');
+  if (list.length) { s.getRange(2, 1, list.length, n).setValues(list); s.getRange(2, 7, list.length, 1).setNumberFormat('0.0%'); }
+  if (blocked) log('도달·저장·공유 수를 받지 못했습니다. Meta 앱에 instagram_business_manage_insights 권한을 추가하고 토큰을 새로 만들어 주세요. ' + blocked);
 }
 
-// 월요일 아침에 남은 글과 최근 반응을 메일로 알립니다
+// 월요일 아침에 남은 글과, 저장·공유가 많이 된 주제를 메일로 알립니다
 function weekly() {
   if (!prop('biz.token') || Utilities.formatDate(new Date(), TZ, 'u') !== '1') return;
-  const wait = rows().filter(r => r[C.state] !== '완료' && (r[C.text] || r[C.topic])), s = sheet(STATS), n = Math.min(s.getLastRow() - 1, 5);
-  const last = n > 0 ? s.getRange(2, 1, n, 6).getValues().map(r => '- ' + String(r[2]).split('\n')[0].slice(0, 40) + ' / 좋아요 ' + r[3] + ' · 댓글 ' + r[4]).join('\n') : '- 아직 없음';
+  const wait = rows().filter(r => r[C.state] !== '완료' && (r[C.text] || r[C.topic])), s = sheet(STATS), n = s.getLastRow() - 1;
+  const all = n > 0 ? s.getRange(2, 1, n, STAT_HEAD.length).getValues() : [];
+  const line = r => '- ' + r[2] + ' / 도달 ' + r[3] + ' · 저장 ' + r[4] + ' · 공유 ' + r[5] + ' · 좋아요 ' + r[7] + ' · 댓글 ' + r[8];
+  const show = a => a.length ? a.map(line).join('\n') : '- 아직 없음';
+  const best = all.filter(r => r[3] >= 30 && r[6] !== '').sort((a, b) => b[6] - a[6]).slice(0, 3); // 도달이 너무 적은 글은 비율이 크게 흔들려 뺍니다
   const count = f => wait.filter(f).length + '건\n', reviewed = r => !!r[C.review].trim();
-  alertMe('이번 주 게시 계획', '올라갈 글(승인됨): ' + count(r => reviewed(r) && r[C.ok] === true) + '심의 대기: ' + count(r => !reviewed(r)) + '승인 대기: ' + count(r => reviewed(r) && r[C.ok] !== true) + '\n최근 글 반응\n' + last);
+  alertMe('이번 주 게시 계획', '올라갈 글(승인됨): ' + count(r => reviewed(r) && r[C.ok] === true) + '심의 대기: ' + count(r => !reviewed(r)) + '승인 대기: ' + count(r => reviewed(r) && r[C.ok] !== true) +
+    '\n최근 글\n' + show(all.slice(0, 3)) + '\n\n본 사람 대비 저장·공유가 많은 글 (비슷한 주제를 늘려 보세요)\n' + show(best));
 }
 
 // ───── 공용
@@ -290,6 +308,7 @@ function fetchJson(url, opt) {
   if (r.getResponseCode() < 300 && !j.error) return j;
   const x = j.error || {}, code = Number(x.code);
   const e = new Error((x.error_user_msg || x.message || '인스타그램 오류') + ' (' + (x.code || r.getResponseCode()) + ')');
+  e.code = code;
   e.auth = code === 190;
   e.retry = !e.auth && (r.getResponseCode() >= 500 || x.is_transient === true || [1, 2, 4, 17, 32, 613, 9007].includes(code));
   throw e;
