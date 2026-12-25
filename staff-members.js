@@ -1,6 +1,6 @@
 /* 업무툴 관리자 화면을 「직원 관리」와 「간병인 회원」으로 나눕니다 (app.html 전용)
    - 직원 관리: 업무툴이 원래 그리는 화면 그대로 (staff-gate.js가 간병인 회원을 빼 줌)
-   - 간병인 회원: 간병인 청구에 가입한 회원의 이름·연락처·이메일·가입일. 직원 승인 버튼은 일부러 두지 않습니다
+   - 간병인 회원: 간병인 청구에 가입한 회원의 이름·연락처·이메일·가입일. 직원이 잘못 가입한 경우에만 「직원으로 바꾸기」로 옮깁니다(바꾸면서 승인)
    업무툴 본체가 관리자 화면을 다시 그릴 때마다 탭을 다시 붙입니다. */
 (function () {
   var css = document.createElement("style");
@@ -27,8 +27,8 @@
     bar.children[1].textContent = "간병인 회원" + (rows ? " (" + rows.length + ")" : "");
     if (!rows) return;
     $("[data-list]").innerHTML = rows.length
-      ? '<div style="overflow-x:auto"><table class="s-tbl"><thead><tr><th>이름</th><th>연락처</th><th>이메일</th><th>가입일</th></tr></thead><tbody>' +
-        rows.map(function (r) { return "<tr><td><b>" + esc(r.name) + "</b></td><td>" + esc(r.phone) + "</td><td>" + esc(r.email) + "</td><td>" + day(r.created_at) + "</td></tr>"; }).join("") + "</tbody></table></div>"
+      ? '<div style="overflow-x:auto"><table class="s-tbl"><thead><tr><th>이름</th><th>연락처</th><th>이메일</th><th>가입일</th><th></th></tr></thead><tbody>' +
+        rows.map(function (r) { return "<tr><td><b>" + esc(r.name) + "</b></td><td>" + esc(r.phone) + "</td><td>" + esc(r.email) + "</td><td>" + day(r.created_at) + '</td><td><button type="button" class="s-sm" data-staff="' + esc(r.id) + '">직원으로 바꾸기</button></td></tr>'; }).join("") + "</tbody></table></div>"
       : '<p class="s-hint">아직 가입한 간병인이 없습니다.</p>';
     filter();
   }
@@ -51,6 +51,18 @@
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + t], { type: "text/csv" })); a.download = "간병인회원_" + day(Date.now()).replace(/\./g, "") + ".csv"; a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
   }
+  async function toStaff(b) {
+    var r = (rows || []).find(function (x) { return x.id === b.dataset.staff; }); if (!r) return;
+    if (!confirm(r.name + "님(" + r.email + ")을 직원으로 바꾸고 승인할까요?\n\n승인하면 업무툴과 간병인 신청 서류를 볼 수 있습니다. 천안지사 직원이 맞을 때만 눌러 주세요.")) return;
+    b.disabled = true; var msg = $("[data-msg]"); msg.hidden = false; msg.textContent = "바꾸는 중…";
+    try {
+      await window.BJ.rest("staff?id=eq." + encodeURIComponent(r.id), { method: "PATCH", body: { org: "약관본부 천안지사", status: "approved", approved_at: new Date().toISOString() }, headers: { Prefer: "return=minimal" } });
+      var now = await window.BJ.rest("staff?id=eq." + encodeURIComponent(r.id) + "&select=org,status");
+      if (!now || !now[0] || now[0].status !== "approved" || String(now[0].org).indexOf("간병인") === 0) throw { msg: "" };
+      msg.textContent = r.name + "님을 직원으로 바꾸고 승인했습니다. 가입할 때 쓴 이메일과 비밀번호로 업무툴에 로그인하면 됩니다. 「직원 관리」의 새로고침을 누르면 명단에 나옵니다.";
+      await load();
+    } catch (e) { msg.textContent = "바꾸지 못했습니다. " + (e && e.msg || "다시 눌러 주세요."); b.disabled = false; }
+  }
   function tab(on) {
     care = on; pg.classList.toggle("adm-care", on);
     [].forEach.call(bar.children, function (b, i) { b.classList.toggle("on", !!i === on); b.setAttribute("aria-pressed", String(!!i === on)); });
@@ -61,9 +73,10 @@
     bar.innerHTML = '<button type="button">직원 관리</button><button type="button">간병인 회원</button>';
     bar.children[0].onclick = function () { tab(false); }; bar.children[1].onclick = function () { tab(true); };
     box = document.createElement("div"); box.id = "admCare";
-    box.innerHTML = '<h3>간병인 회원</h3><p class="s-hint">간병인 청구에 가입한 회원입니다. 직원이 아니므로 업무툴에 들어올 수 없고, 승인하지 않아도 신청서를 쓸 수 있습니다.</p>' +
+    box.innerHTML = '<h3>간병인 회원</h3><p class="s-hint">간병인 청구에 가입한 회원입니다. 직원이 아니므로 업무툴에 들어올 수 없고, 승인하지 않아도 신청서를 쓸 수 있습니다. 직원이 여기로 잘못 가입했다면 「직원으로 바꾸기」를 눌러 주세요.</p><p class="s-hint" data-msg role="status" style="font-weight:700" hidden></p>' +
       '<div class="bar"><input type="search" placeholder="이름·연락처·이메일 검색" aria-label="간병인 회원 검색"><button type="button" class="s-sm" data-xls disabled>엑셀로 내보내기</button><button type="button" class="s-sm" data-re>새로고침</button></div><p class="s-hint" data-none role="status" hidden>찾는 회원이 없습니다.</p><div data-list></div>';
     $("input").oninput = filter; $("[data-xls]").onclick = csv; $("[data-re]").onclick = load;
+    $("[data-list]").onclick = function (e) { var b = e.target.closest("[data-staff]"); if (b) toStaff(b); };
   }
   function attach() {
     if (!window.BJ || !window.BJ.isAdmin || !pg.children.length) return;

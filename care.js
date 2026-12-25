@@ -151,6 +151,8 @@
       if (f.pw.value !== f.pw2.value) stop(f.pw2, "비밀번호 확인이 맞지 않습니다.");
       if (!f.upUse.checked) stop(f.upUse, "개인정보 수집·이용에 동의해야 가입할 수 있습니다.");
       if (!f.upGive.checked) stop(f.upGive, "개인정보 제3자 제공에 동의해야 가입할 수 있습니다.");
+      // 직원이 간병인 쪽에 잘못 가입하면 같은 이메일로 직원 가입을 할 수 없으므로 한 번 더 묻습니다
+      if (CARE_STAFF.includes(name.replace(/\s/g, "")) && !confirm(`「${name}」은 천안지사 담당자 이름과 같습니다.\n\n직원이면 「취소」를 누르고 「직원 전용」에서 가입해 주세요.\n간병인이 맞으면 「확인」을 눌러 주세요.`)) throw { msg: "직원은 위의 「직원 전용」을 눌러 가입해 주세요." };
       // org는 업무툴 관리자 화면의 소속 칸에 나옵니다. 직원 가입 신청과 헷갈리지 않게 적어 둡니다
       const inn = await api.signup(email, f.pw.value, { kind: "care", name, birth, phone, org: "간병인 회원 (직원 아님·승인 금지)", agree: AGREE_V });
       e.target.reset();
@@ -465,7 +467,7 @@
   let sealsReady = Promise.resolve(), sealsOn = false; // sealsOn: 신청함이 날인 요청을 받을 수 있는 새 코드인지
   const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const toB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
-  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=35"); await addJs("care-hwpx.js?v=35"); window.careDocsOn = true; } }
+  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=36"); await addJs("care-hwpx.js?v=36"); window.careDocsOn = true; } }
   async function showSeals(admin) {
     if (!CARE_BOX) return;
     await (sealsReady = loadSeals());
@@ -578,6 +580,6 @@
 
   $("#inApp a").hidden = !KAKAO;
   if (CARE_BOX) $("#keepNote").textContent = "신청서는 천안지사가 쓰는 Google(신청 보관) 시스템에 비공개로 보관되어 담당자와 관리자만 봅니다. 해외 서버가 이용될 수 있습니다.";
-  tab(/\/care$/.test(location.pathname)); // 고객에게 보내는 짧은 주소(/care)로 오면 회원가입이 먼저 나옵니다
+  tab(/\/care$/.test(location.pathname) || location.search === "?join"); // 고객에게 보내는 짧은 주소(/care)나 업무툴의 「일반회원」으로 오면 회원가입이 먼저 나옵니다
   reset(); if (TEST) startTest(); else start();
 })();
