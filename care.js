@@ -356,7 +356,7 @@
   let biz = [], bizWhy = "wait", bizReady = Promise.resolve(); // bizWhy: 못 묶는 까닭 (빈칸이면 묶임)
   const bizNote = () => ({ "": "사업자등록증이 자동으로 함께 묶입니다.", none: `사업자등록증이 아직 등록되지 않아 PDF에 들어가지 않습니다. ${SEALERS.join(", ")}님이 한 번 등록하면 자동으로 묶입니다.`, old: "사업자등록증은 구글 스크립트를 새 코드로 바꾼 뒤부터 자동으로 묶입니다." })[bizWhy] ?? "사업자등록증을 불러오지 못했습니다. 잠시 뒤 다시 만들어 주세요.";
   function drawBiz(can) {
-    $("#biz").hidden = !can; $("#bizHint").innerHTML = bizWhy === "old" ? `구글 스크립트를 새 코드로 한 번 바꾸면 모든 직원의 PDF에 자동으로 묶을 수 있습니다. <a href="care-box/#update">코드 바꾸는 방법</a>` : biz.length ? "모든 직원이 만드는 PDF에 자동으로 묶입니다. 승인은 필요 없습니다." : "한 번만 등록하면 모든 직원이 만드는 PDF에 자동으로 묶입니다.";
+    $("#biz").hidden = !can; $("#bizHint").innerHTML = bizWhy === "old" ? `구글 스크립트를 새 코드로 한 번 바꾸면 모든 직원의 PDF에 자동으로 묶을 수 있습니다. <a href="care-box/update">코드 바꾸는 방법</a>` : biz.length ? "모든 직원이 만드는 PDF에 자동으로 묶입니다. 승인은 필요 없습니다." : "한 번만 등록하면 모든 직원이 만드는 PDF에 자동으로 묶입니다.";
     $("#bizImg").hidden = !biz.length; if (biz.length) $("#bizImg").src = biz[0];
     $("#bizBtn").textContent = biz.length ? "다른 파일로 바꾸기" : "사업자등록증 등록"; $("#biz label").hidden = bizWhy === "old";
     $$(".biznote").forEach(e => { e.textContent = bizNote(); });
@@ -451,11 +451,11 @@
   let sealsReady = Promise.resolve(), sealsOn = false; // sealsOn: 신청함이 날인 요청을 받을 수 있는 새 코드인지
   const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const toB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
-  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=32"); await addJs("care-hwpx.js?v=32"); window.careDocsOn = true; } }
+  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=33"); await addJs("care-hwpx.js?v=33"); window.careDocsOn = true; } }
   async function showSeals(admin) {
     if (!CARE_BOX) return;
     await (sealsReady = loadSeals());
-    if (!sealsOn && admin && $("#sealsMsg").dataset.old) { $("#seals").hidden = false; $("#sealsRe").hidden = true; say("sealsMsg", ""); $("#sealsHint").innerHTML = `구글 스크립트를 새 코드로 한 번 바꾸면 직원의 날인 요청을 여기에서 승인할 수 있습니다. <a href="care-box/#update">코드 바꾸는 방법</a>`; }
+    if (!sealsOn && admin && $("#sealsMsg").dataset.old) { $("#seals").hidden = false; $("#sealsRe").hidden = true; say("sealsMsg", ""); $("#sealsHint").innerHTML = `구글 스크립트를 새 코드로 한 번 바꾸면 직원의 날인 요청을 여기에서 승인할 수 있습니다. <a href="care-box/update">코드 바꾸는 방법</a>`; }
   }
   const loadSeals = () => busy($("#sealsRe"), "sealsMsg", async () => {
     let j;
