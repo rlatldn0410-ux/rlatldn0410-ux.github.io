@@ -115,7 +115,7 @@ function makeZip(files) { // files: [{ name, data: Uint8Array }]
 const dataUrlBytes = u => Uint8Array.from(atob(u.split(",")[1]), c => c.charCodeAt(0));
 
 /* JPEG 이미지들 → A4 PDF (외부 라이브러리 없이 직접 작성) */
-async function makePdf(jpegs) {
+async function makePdf(jpegs, data) { // data: 화면에는 안 보이게 함께 넣을 글 (영문·숫자만)
   const enc = new TextEncoder(), parts = [], offs = [];
   let len = 0; const push = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
   const W = 595.28, H = 841.89, n = jpegs.length;
@@ -131,7 +131,9 @@ async function makePdf(jpegs) {
     obj(pid + 1, () => push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
     obj(pid + 2, () => { push(`<< /Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bin.length} >>\nstream\n`); push(bin); push("\nendstream"); });
   }
-  const xref = len, total = 3 + n * 3;
+  const total = 3 + n * 3 + (data ? 1 : 0);
+  if (data) obj(total - 1, () => push(`<< /Length ${data.length} >>\nstream\n${data}\nendstream`));
+  const xref = len;
   push(`xref\n0 ${total}\n0000000000 65535 f \n`);
   for (let i = 1; i < total; i++) push(String(offs[i]).padStart(10, "0") + " 00000 n \n");
   push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);

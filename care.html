@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>간병인 청구 | 프라임에셋 약관본부 천안지사</title>
-<meta name="description" content="간병인 회원 전용 청구 신청 화면입니다.">
+<meta name="description" content="간병인이 간병 내용을 적어 담당자에게 보내는 청구 신청 화면입니다.">
 <link rel="icon" href="mark-yakgwan.png" type="image/png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="cheonan.css">
-<link rel="stylesheet" href="care.css?v=13">
+<link rel="stylesheet" href="care.css?v=15">
 </head>
 <body>
 
@@ -35,13 +35,14 @@
 <header class="hero short">
   <div class="rail">
     <h1>간병인 청구</h1>
-    <p class="sub">간병인 회원으로 가입하면 바로 신청할 수 있습니다.</p>
+    <p class="sub">회원으로 가입하면 바로 신청서를 작성할 수 있습니다.</p>
   </div>
 </header>
 
 <main class="rail care">
   <p id="v-load" class="hint">불러오는 중…</p>
 
+  <div id="inApp" class="note" hidden><b>인터넷 브라우저에서 열어 주세요.</b> 카카오톡 안에서는 신청 파일을 보낼 수 없습니다. <a href="kakaotalk://web/openExternal?url=https%3A%2F%2Finsulawcheonan.com%2Fcare.html">브라우저로 열기</a></div>
   <section id="v-auth" class="auth" hidden>
     <div class="tabs" role="tablist"><button type="button" role="tab" id="tabIn" aria-selected="true" aria-controls="fIn">로그인</button><button type="button" role="tab" id="tabUp" aria-selected="false" aria-controls="fUp">회원가입</button></div>
     <form id="fIn" role="tabpanel" aria-labelledby="tabIn" novalidate>
@@ -71,20 +72,20 @@
         <dl><div><dt>받는 곳</dt><dd>인트로컴퍼니(간병업체)</dd></div><div><dt>항목</dt><dd>성명, 생년월일, 연락처</dd></div><div><dt>목적</dt><dd>간병인 소속 확인</dd></div><div><dt>보관 기간</dt><dd>소속 확인 후 회원 탈퇴 시까지</dd></div><div><dt>거부할 권리</dt><dd>동의하지 않을 수 있습니다. 다만 소속 확인에 필요한 정보라, 동의하지 않으면 가입할 수 없습니다.</dd></div></dl>
         <label><input type="checkbox" id="upGive" name="upGive"><span>개인정보 제3자 제공에 동의합니다.</span></label>
       </section>
-      <p class="hint">동의를 철회하거나 정보의 열람·정정·삭제를 원하시면 천안지사(010-5776-1106, insu.law.sw0410@gmail.com)로 연락해 주세요. 입력한 정보는 Supabase(회원·신청 정보 보관)와 Google(메일 발송·보관)의 시스템에서 처리되며, 해외 서버가 이용될 수 있습니다.</p></div>
+      <p class="hint">동의를 철회하거나 정보의 열람·정정·삭제를 원하시면 천안지사(010-5776-1106, insu.law.sw0410@gmail.com)로 연락해 주세요. 입력한 정보는 Supabase(회원 정보 보관)의 시스템에서 처리되며, 해외 서버가 이용될 수 있습니다.</p></div>
       <p class="msg" id="upMsg" role="status" hidden></p>
       <button class="cta big go" id="upBtn" type="submit">가입하기</button>
     </form>
   </section>
 
-  <section id="v-wait" class="auth" hidden>
-    <h2 id="waitTitle"></h2><p id="waitText"></p>
-    <button type="button" class="link" data-out>로그아웃</button>
+  <div id="v-form" hidden>
+  <div class="who"><p><b id="meName"></b> <span id="meInfo"></span></p><button type="button" class="link" id="out">로그아웃</button></div>
+  <section id="inbox" class="inbox" hidden>
+    <h2>간병인이 보낸 신청 파일 열기</h2>
+    <p class="hint">카카오톡이나 문자로 받은 PDF를 고르면 아래 내용이 자동으로 채워집니다. 파일이 없으면 직접 입력해도 됩니다.</p>
+    <label class="cta file"><span>신청 파일 선택</span><input type="file" id="reqFile" accept=".pdf,application/pdf"></label>
+    <p class="msg" id="reqMsg" role="status" hidden></p>
   </section>
-
-  <div id="v-member" hidden>
-  <div class="who"><p><b id="meName"></b> <span id="meInfo"></span></p><button type="button" class="link" data-out>로그아웃</button><a id="toAdmin" class="cta" href="care-admin.html" hidden>간병인 청구자</a></div>
-  <div id="hist" class="hist" hidden><h2>신청 내역</h2><ul id="histList"></ul></div>
   <form id="care" novalidate autocomplete="off">
     <fieldset id="cgSet" hidden>
       <legend>간병인</legend>
@@ -141,7 +142,7 @@
 
     <fieldset>
       <legend>담당자</legend>
-      <p class="hint" id="staffHint">담당자를 한 명 선택해 주세요. 신청하면 담당자에게 보낼 문자가 열립니다.</p>
+      <p class="hint" id="staffHint">담당자를 한 명 선택해 주세요. 신청서를 받을 사람입니다.</p>
       <div id="staff" class="staff" role="radiogroup" aria-label="담당자"></div>
       <p class="err" id="staff-e" hidden></p>
     </fieldset>
@@ -168,7 +169,7 @@
         <label><input type="checkbox" id="agPatient" name="agPatient"><span><span id="agWho">환자</span> 본인에게 위 내용을 알리고 동의를 받았습니다. 환자가 만 14세 미만이면 부모 등 법정대리인의 동의를 받았습니다.</span></label><p class="err" id="agPatient-e" hidden></p>
         <label><input type="checkbox" id="okFact" name="okFact"><span>입력한 내용은 실제 재직·간병 사실과 같습니다. 사실과 다른 서류로 보험금을 청구하면 보험사기방지 특별법에 따라 처벌받을 수 있음을 확인했습니다.</span></label><p class="err" id="okFact-e" hidden></p>
       </section>
-      <p class="hint">동의를 철회하거나 정보의 열람·정정·삭제를 원하시면 천안지사(010-5776-1106, insu.law.sw0410@gmail.com)로 연락해 주세요. 입력한 정보는 Supabase(회원·신청 정보 보관)와 Google(메일 발송·보관)의 시스템에서 처리되며, 해외 서버가 이용될 수 있습니다.</p>
+      <p class="hint">동의를 철회하거나 정보의 열람·정정·삭제를 원하시면 천안지사(010-5776-1106, insu.law.sw0410@gmail.com)로 연락해 주세요. 입력한 내용은 이 홈페이지에 저장되지 않습니다. 신청 파일로 만들어져 본인이 고른 앱(카카오톡·문자 등)으로 담당자에게 전달됩니다.</p>
     </fieldset>
 
     <button class="cta big go" id="go" type="submit">신청하기</button>
@@ -185,8 +186,9 @@
 </footer>
 
 <script src="site.js"></script>
-<script src="bosang/js/lib.js"></script>
-<script src="care-api.js?v=13"></script>
-<script src="care.js?v=13"></script>
+<script src="bosang/js/lib.js?v=15"></script>
+<script src="care-api.js?v=15"></script>
+<script src="care-file.js?v=15"></script>
+<script src="care.js?v=15"></script>
 </body>
 </html>

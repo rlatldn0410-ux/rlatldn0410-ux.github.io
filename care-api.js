@@ -1,4 +1,4 @@
-/* 간병인 청구: 서버(Supabase) 연결. care.html(회원)과 care-admin.html(관리자)이 함께 씁니다.
+/* 간병인 청구: 서버(Supabase) 연결. care.html과 care-admin.html이 함께 씁니다.
    store: { get, set } — 로그인 정보({ rt, uid, email })를 두는 곳 */
 // 담당자 (화면에 이 순서로 나옵니다). 문자 번호는 업무툴에 같은 이름으로 등록된 직원의 휴대폰을 씁니다
 const CARE_STAFF = ["김용기", "김시우", "박도진", "정성호", "박지용", "김용강", "이지영", "권지영", "박동혁", "박건영", "신천용", "박대홍", "박종명", "장응일", "김경은", "정지원"];
@@ -32,7 +32,8 @@ const CareApi = store => {
   function keep(j) {
     if (!j?.access_token) return false;
     at = j.access_token; exp = Date.now() + (j.expires_in || 3600) * 1000;
-    store.set({ rt: j.refresh_token, uid: j.user?.id, email: j.user?.email }); return true;
+    const m = j.user?.user_metadata; // 간병인 회원만 가입 정보(meta)를 함께 둡니다
+    store.set({ rt: j.refresh_token, uid: j.user?.id, email: j.user?.email, ...(m?.kind === "care" ? { meta: { name: m.name, birth: m.birth, phone: m.phone } } : {}) }); return true;
   }
   async function token() {
     if (at && Date.now() < exp - 60000) return at;
@@ -45,10 +46,10 @@ const CareApi = store => {
   }
   return {
     signedIn: () => !!store.get()?.rt,
+    member: async () => { await token(); return store.get()?.meta || null; }, // 로그인이 살아 있는지 서버에 확인하고 가입 정보를 돌려줍니다
     rpc: async (fn, body) => send(`/rest/v1/rpc/${fn}`, body, await token()),
     login: async (email, password) => keep(await send("/auth/v1/token?grant_type=password", { email, password })),
     async signup(email, password, data) {
-      await send("/rest/v1/rpc/care_ready"); // 서버 준비 전에는 계정을 만들지 않습니다
       const j = await send("/auth/v1/signup", { email, password, data }), u = j?.user || j;
       if (!j?.access_token && Array.isArray(u?.identities) && !u.identities.length) throw { msg: "이미 가입된 이메일입니다. 로그인해 주세요." };
       return keep(j);
