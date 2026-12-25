@@ -215,12 +215,12 @@
   // 신청함 목록: 직원은 자기 앞으로 온 신청만, 관리자는 전부 봅니다 (서버가 가려서 보냄)
   async function showReqs(admin) {
     if (!CARE_BOX) { // 관리자에게만 연결 안내를 보여 줍니다
-      $("#reqs").hidden = !admin;
-      $("#reqsHint").innerHTML = `신청함을 한 번 연결하면 간병인이 신청하는 즉시 여기에 목록으로 나옵니다. <a href="care-box/">신청함 연결하기</a>`;
+      $("#reqs").hidden = false; $("#inbox").open = true;
+      if (admin) $("#reqsHint").innerHTML = `신청함을 한 번 연결하면 간병인이 신청하는 즉시 여기에 목록으로 나옵니다. <a href="care-box/">신청함 연결하기</a>`;
       return;
     }
     $("#reqs").hidden = false; $("#reqsRe").hidden = false;
-    $("#reqsHint").textContent = admin ? "모든 담당자의 신청입니다. 열기를 누르면 아래 신청서가 채워집니다." : "나를 담당자로 고른 신청입니다. 열기를 누르면 아래 신청서가 채워집니다.";
+    $("#reqsHint").textContent = admin ? "모든 담당자에게 온 신청입니다. 열기를 누르면 작성한 내용이 바로 열리고, 고쳐서 PDF나 한글파일로 받을 수 있습니다." : "나를 담당자로 고른 신청입니다. 열기를 누르면 작성한 내용이 바로 열리고, 고쳐서 PDF나 한글파일로 받을 수 있습니다.";
     await loadReqs();
   }
   const loadReqs = () => busy($("#reqsRe"), "reqsMsg", async () => {
@@ -229,7 +229,7 @@
     if (admin) CareBox.sync(await staffApi.token());
     const md = s => `${+s.slice(5, 7)}/${+s.slice(8)}`, at = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
     $("#reqList").innerHTML = rows.map(r => `<li><div><b>${esc(r.name)}</b> → 환자 ${esc(r.pt)}${r.seen ? "" : `<span class="new">새 신청</span>`}<small>${esc(r.staff)} 담당자 · 간병 ${md(r.from)}~${md(r.to)} (${Number(r.days)}일) · ${esc(r.phone)}</small><small>${at(r.at)} 신청${r.seen ? ` · ${esc(r.seen)} 확인` : ""}</small></div><button type="button" class="cta" data-id="${esc(r.id)}" aria-label="${esc(r.name)} 신청 열기">열기</button></li>`).join("");
-    say("reqsMsg", rows.length ? "" : "아직 들어온 신청이 없습니다.", true);
+    say("reqsMsg", rows.length ? "" : "아직 들어온 신청이 없습니다. 간병인이 신청하면 여기에 바로 나옵니다.", true);
   });
   $("#reqsRe").onclick = loadReqs;
   $("#reqList").addEventListener("click", e => {
@@ -345,7 +345,7 @@
 
   // 직원: 서류(날인 전)를 이 기기에서 만듭니다
   async function makeDocs(p, out) {
-    if (!window.careDocsOn) { await addJs("care-docs.js?v=24"); await addJs("care-hwpx.js?v=24"); window.careDocsOn = true; }
+    if (!window.careDocsOn) { await addJs("care-docs.js?v=25"); await addJs("care-hwpx.js?v=25"); window.careDocsOn = true; }
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
     out.innerHTML = `<b>서류를 만들었습니다</b><p>날인 전 서류입니다. 홈페이지에 저장되지 않으니 파일을 꼭 저장해 주세요.</p>
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>`;
