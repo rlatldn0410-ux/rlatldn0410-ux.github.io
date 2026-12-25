@@ -54,7 +54,7 @@
   // 업무툴이 로그인 직후 하는 것과 같은 확인: 직원 명단에서 내 정보를 받아 저장
   async function staffCheck() {
     const j = await staffApi.rpc("touch", { v: "L3.0" }), z = Array.isArray(j) ? j[0] : j, s = read(box(), "bj_sess");
-    if (!z?.status) throw { msg: "간병인 회원이나 직원으로 등록된 계정이 아닙니다. 회원가입을 먼저 해 주세요." };
+    if (!z?.status) throw { msg: "일반회원이나 직원으로 등록된 계정이 아닙니다. 회원가입을 먼저 해 주세요." };
     localStorage.setItem("bj_me", JSON.stringify({ t: Date.now(), uid: s.uid, me: { id: s.uid, email: s.email, name: z.name || "", org: z.org || "", phone: z.phone || "", role: z.role, status: z.status } }));
     if (z.status !== "approved") throw { msg: z.status === "pending" ? "아직 가입 승인 전인 직원 계정입니다. 관리자에게 승인을 요청해 주세요." : "이용할 수 없는 직원 계정입니다." };
     return staffUser();
@@ -63,7 +63,7 @@
     // 업무툴에서 열었으면(?staff) 이 브라우저에 간병인 로그인이 남아 있어도 직원 화면을 엽니다
     if (api.signedIn() && !(location.search === "?staff" && staffApi.signedIn())) {
       try { member = await api.member(); } catch (e) { view("auth"); return say("inMsg", e.msg); }
-      if (member) { $("#meName").textContent = member.name; $("#meInfo").textContent = "간병인 회원"; fillMember(); loadTels(); return view("form"); }
+      if (member) { $("#meName").textContent = member.name; $("#meInfo").textContent = "일반회원"; fillMember(); loadTels(); return view("form"); }
       await api.logout();
     }
     const me = staffUser() || (staffApi.signedIn() ? await staffCheck().catch(() => null) : null);
@@ -152,7 +152,7 @@
       if (!f.upUse.checked) stop(f.upUse, "개인정보 수집·이용에 동의해야 가입할 수 있습니다.");
       if (!f.upGive.checked) stop(f.upGive, "개인정보 제3자 제공에 동의해야 가입할 수 있습니다.");
       // 직원이 간병인 쪽에 잘못 가입하면 같은 이메일로 직원 가입을 할 수 없으므로 한 번 더 묻습니다
-      if (CARE_STAFF.includes(name.replace(/\s/g, "")) && !confirm(`「${name}」은 천안지사 담당자 이름과 같습니다.\n\n직원이면 「취소」를 누르고 「직원 전용」에서 가입해 주세요.\n간병인이 맞으면 「확인」을 눌러 주세요.`)) throw { msg: "직원은 위의 「직원 전용」을 눌러 가입해 주세요." };
+      if (CARE_STAFF.includes(name.replace(/\s/g, "")) && !confirm(`「${name}」은 천안지사 담당자 이름과 같습니다.\n\n직원이면 「취소」를 누르고 「직원 전용」에서 가입해 주세요.\n직원이 아니면 「확인」을 눌러 주세요.`)) throw { msg: "직원은 위의 「직원 전용」을 눌러 가입해 주세요." };
       // org는 업무툴 관리자 화면의 소속 칸에 나옵니다. 직원 가입 신청과 헷갈리지 않게 적어 둡니다
       const inn = await api.signup(email, f.pw.value, { kind: "care", name, birth, phone, org: "간병인 회원 (직원 아님·승인 금지)", agree: AGREE_V });
       e.target.reset();
@@ -209,7 +209,7 @@
   // 신청 PDF를 읽어 신청서에 채웁니다
   async function openReq(file, msgId) {
     const { p, slips } = await CareFile.read(file); put(p, slips);
-    say(msgId, `${p.cgName} 간병인의 신청을 불러왔습니다. 내용을 확인하고 맨 아래에서 「서류 만들기」를 눌러 주세요.`, true);
+    say(msgId, `${p.cgName}님의 신청을 불러왔습니다. 내용을 확인하고 맨 아래에서 「서류 만들기」를 눌러 주세요.`, true);
   }
   $("#reqFile").addEventListener("change", async e => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -220,7 +220,7 @@
   async function showReqs(admin) {
     if (!CARE_BOX) { // 관리자에게만 연결 안내를 보여 줍니다
       $("#reqs").hidden = false; $("#inbox").open = true;
-      if (admin) $("#reqsHint").innerHTML = `신청함을 한 번 연결하면 간병인이 신청하는 즉시 여기에 목록으로 나옵니다. <a href="care-box/">신청함 연결하기</a>`;
+      if (admin) $("#reqsHint").innerHTML = `신청함을 한 번 연결하면 일반회원이 신청하는 즉시 여기에 목록으로 나옵니다. <a href="care-box/">신청함 연결하기</a>`;
       return;
     }
     $("#reqs").hidden = false; $("#reqsRe").hidden = false;
@@ -233,7 +233,7 @@
     if (admin) CareBox.sync(await staffApi.token());
     const md = s => `${+s.slice(5, 7)}/${+s.slice(8)}`, at = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
     $("#reqList").innerHTML = rows.map(r => `<li><div><b>${esc(r.name)}</b> → 환자 ${esc(r.pt)}${r.seen ? "" : `<span class="new">새 신청</span>`}<small>${esc(r.staff)} 담당자 · 간병 ${md(r.from)}~${md(r.to)} (${Number(r.days)}일) · ${esc(r.phone)}</small><small>${at(r.at)} 신청${r.seen ? ` · ${esc(r.seen)} 확인` : ""}</small></div><button type="button" class="cta" data-id="${esc(r.id)}" aria-label="${esc(r.name)} 신청 열기">열기</button></li>`).join("");
-    say("reqsMsg", rows.length ? "" : "아직 들어온 신청이 없습니다. 간병인이 신청하면 여기에 바로 나옵니다.", true);
+    say("reqsMsg", rows.length ? "" : "아직 들어온 신청이 없습니다. 일반회원이 신청하면 여기에 바로 나옵니다.", true);
   });
   $("#reqsRe").onclick = loadReqs;
   $("#reqList").addEventListener("click", e => {
@@ -467,7 +467,7 @@
   let sealsReady = Promise.resolve(), sealsOn = false; // sealsOn: 신청함이 날인 요청을 받을 수 있는 새 코드인지
   const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const toB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
-  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=36"); await addJs("care-hwpx.js?v=36"); window.careDocsOn = true; } }
+  async function loadDocs() { if (!window.careDocsOn) { await addJs("care-docs.js?v=37"); await addJs("care-hwpx.js?v=37"); window.careDocsOn = true; } }
   async function showSeals(admin) {
     if (!CARE_BOX) return;
     await (sealsReady = loadSeals());

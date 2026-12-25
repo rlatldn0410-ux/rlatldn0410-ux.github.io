@@ -1,10 +1,11 @@
-/* 업무툴은 직원만 (app.html 전용, 다른 스크립트보다 먼저 실행)
+/* 화면에서는 이 회원을 「일반회원」이라고 부릅니다. 서버에 적힌 소속 「간병인 회원 …」은 가려내는 기준이라 바꾸지 마세요.
+   업무툴은 직원만 (app.html 전용, 다른 스크립트보다 먼저 실행)
    간병인 청구에 가입한 회원(가입 정보 kind: "care")도 같은 서버에 계정이 있습니다.
    1) 간병인 계정은 관리자가 실수로 승인해도 업무툴에 로그인할 수 없습니다.
       단, 관리자가 「직원으로 바꾸기」를 눌렀거나(staff-members.js) 본인이 직원 가입란에서 다시 신청해 소속이 직원으로 바뀐 계정은 통과합니다. 이때도 관리자 승인이 있어야 업무툴이 열립니다.
    2) 관리자 화면의 직원·승인 대기 목록에 간병인 회원이 나오지 않습니다. (care.js가 가입 때 적는 소속으로 가려냄) */
 (function () {
-  var real = window.fetch, MSG = "간병인 회원은 업무툴을 이용할 수 없습니다. 홈페이지의 간병인 청구를 이용해 주세요. 직원이면 「직원 가입」에서 같은 이메일과 비밀번호로 신청해 주세요.";
+  var real = window.fetch, MSG = "일반회원은 업무툴을 이용할 수 없습니다. 홈페이지의 간병인 청구를 이용해 주세요. 직원이면 「직원 가입」에서 같은 이메일과 비밀번호로 신청해 주세요.";
   var STAFF_ONLY = "or=" + encodeURIComponent('(org.is.null,org.not.like."간병인 회원*")');
   function forget() {
     ["bj_sess", "bj_me"].forEach(function (k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} });
@@ -46,13 +47,13 @@
         if (!org || org.indexOf("간병인") === 0) org = "약관본부 천안지사";
         return row(call).then(function (me) {
           if (!isCareOrg(me)) return toStaff(call, j, { name: d.name, phone: d.phone, org: me.org });
-          if (me.status !== "pending") return stop("이 계정은 관리자가 확인해야 합니다. 관리자에게 「간병인 회원」 목록에서 「직원으로 바꾸기」를 눌러 달라고 해 주세요.");
-          if (!confirm("이 이메일은 일반회원(간병인)으로 가입되어 있습니다.\n직원 계정으로 바꾸어 신청할까요?\n\n관리자가 승인하면 업무툴을 쓸 수 있고, 이 이메일로는 간병인 신청을 할 수 없게 됩니다.")) return stop("바꾸지 않았습니다. 다른 이메일로 신청해 주세요.");
+          if (me.status !== "pending") return stop("이 계정은 관리자가 확인해야 합니다. 관리자에게 「일반회원」 목록에서 「직원으로 바꾸기」를 눌러 달라고 해 주세요.");
+          if (!confirm("이 이메일은 일반회원으로 가입되어 있습니다.\n직원 계정으로 바꾸어 신청할까요?\n\n관리자가 승인하면 업무툴을 쓸 수 있고, 이 이메일로는 간병비 청구를 신청할 수 없게 됩니다.")) return stop("바꾸지 않았습니다. 다른 이메일로 신청해 주세요.");
           return call("/rest/v1/rpc/update_me", { n: d.name, o: org, p: d.phone || me.phone || "" }).then(function () { return row(call); }).then(function (now) {
             if (isCareOrg(now)) throw new Error("org");
             return toStaff(call, j, { name: d.name, phone: d.phone, org: org });
           });
-        }).catch(function (e) { console.warn("직원 전환", e); return stop("직원 신청으로 바꾸지 못했습니다. 관리자에게 「간병인 회원」 목록에서 「직원으로 바꾸기」를 눌러 달라고 해 주세요."); });
+        }).catch(function (e) { console.warn("직원 전환", e); return stop("직원 신청으로 바꾸지 못했습니다. 관리자에게 「일반회원」 목록에서 「직원으로 바꾸기」를 눌러 달라고 해 주세요."); });
       });
     }, function () { return r; });
   }

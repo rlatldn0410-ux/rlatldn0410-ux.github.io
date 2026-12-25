@@ -128,7 +128,7 @@
       }
       if (isStaff && !document.querySelector(".pg[data-pg=home] .s-card[data-link=care]")) {
         var c4 = document.createElement("button"); c4.type = "button"; c4.className = "s-card"; c4.dataset.link = "care";
-        c4.innerHTML = '<div class="ic">🏥</div><b>간병인 청구자</b><span>간병인이 보낸 신청 파일을 PDF나 한글파일 서류로 만들기</span>';
+        c4.innerHTML = '<div class="ic">🏥</div><b>간병인 청구자</b><span>일반회원이 보낸 신청 파일을 PDF나 한글파일 서류로 만들기</span>';
         c4.addEventListener("click", openCare); gClaim.append(c4);
       }
     }

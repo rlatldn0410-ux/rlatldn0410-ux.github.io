@@ -34,7 +34,7 @@ const CareFile = (() => {
     return makePdf([...sheets, ...slips], MARK + (await toB64(new Blob([json]))).split(",")[1]);
   }
 
-  const bad = () => ({ msg: "간병인 청구 신청 파일이 아닙니다. 간병인이 보낸 PDF 원본을 골라 주세요." });
+  const bad = () => ({ msg: "간병인 청구 신청 파일이 아닙니다. 일반회원이 보낸 PDF 원본을 골라 주세요." });
   // 남이 보낸 파일이므로 아는 항목만, 정해진 형식일 때만 꺼냅니다
   async function read(file) {
     if (file.size > 30 * 1024 * 1024) throw bad();

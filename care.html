@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>간병인 청구 | 프라임에셋 약관본부 천안지사</title>
-<meta name="description" content="간병인이 간병 내용을 적어 담당자에게 보내는 청구 신청 화면입니다.">
+<meta name="description" content="일반회원이 간병 내용을 적어 담당자에게 보내는 청구 신청 화면입니다.">
 <link rel="canonical" href="https://insulawcheonan.com/care">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="프라임에셋 약관본부 천안지사">
@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="cheonan.css">
-<link rel="stylesheet" href="care.css?v=36">
+<link rel="stylesheet" href="care.css?v=37">
 </head>
 <body>
 
@@ -64,7 +64,7 @@
       <p class="hint">비밀번호를 잊으셨다면 <a href="contact.html">천안지사로 문의</a>해 주세요.</p>
     </form>
     <form id="fUp" role="tabpanel" aria-labelledby="tabUp" novalidate hidden>
-      <div class="kind"><span class="on" aria-current="true">일반회원 (간병인)<small>가입하면 바로 이용</small></span><a href="app.html#join">직원 전용<small>관리자 승인 후 이용</small></a></div>
+      <div class="kind"><span class="on" aria-current="true">일반회원<small>가입하면 바로 이용</small></span><a href="app.html#join">직원 전용<small>관리자 승인 후 이용</small></a></div>
       <p class="hint">간병비 청구를 신청하는 분의 가입란입니다. 이미 가입하셨으면 위에서 로그인을 눌러 주세요.</p>
       <div class="f"><label for="upName">성명</label><input id="upName" name="name" maxlength="20" autocomplete="name"></div>
       <div class="f"><label for="upBirth">생년월일</label><input id="upBirth" name="birth" placeholder="숫자 8자리" inputmode="numeric" maxlength="10"></div>
@@ -75,7 +75,7 @@
       <div class="agree">
       <section class="consent" aria-labelledby="upUse-t">
         <h3 id="upUse-t">개인정보 수집·이용 동의 (필수)</h3>
-        <dl><div><dt>수집하는 곳</dt><dd>프라임에셋 약관본부 천안지사</dd></div><div><dt>항목</dt><dd>성명, 생년월일, 연락처, 이메일, 비밀번호(암호화 저장)</dd></div><div><dt>목적</dt><dd>간병인 회원 가입과 본인 확인, 청구 신청 이용</dd></div><div><dt>보관 기간</dt><dd>회원 탈퇴(삭제 요청) 시까지</dd></div><div><dt>거부할 권리</dt><dd>동의하지 않을 수 있습니다. 다만 회원 가입에 필요한 정보라, 동의하지 않으면 가입할 수 없습니다.</dd></div></dl>
+        <dl><div><dt>수집하는 곳</dt><dd>프라임에셋 약관본부 천안지사</dd></div><div><dt>항목</dt><dd>성명, 생년월일, 연락처, 이메일, 비밀번호(암호화 저장)</dd></div><div><dt>목적</dt><dd>일반회원 가입과 본인 확인, 청구 신청 이용</dd></div><div><dt>보관 기간</dt><dd>회원 탈퇴(삭제 요청) 시까지</dd></div><div><dt>거부할 권리</dt><dd>동의하지 않을 수 있습니다. 다만 회원 가입에 필요한 정보라, 동의하지 않으면 가입할 수 없습니다.</dd></div></dl>
         <label><input type="checkbox" id="upUse" name="upUse"><span>개인정보 수집·이용에 동의합니다.</span></label>
       </section>
       <section class="consent" aria-labelledby="upGive-t">
@@ -93,7 +93,7 @@
   <div class="who"><p><b id="meName"></b> <span id="meInfo"></span></p><button type="button" class="link" id="out">로그아웃</button></div>
   <div id="testNote" class="note" hidden><b>시험용 페이지입니다.</b> 예시 내용이 채워져 있으니 담당자를 고르고 맨 아래 신청하기를 눌러 보세요. 문자 앱에서 전송을 누르면 고른 담당자에게 실제로 문자가 갑니다.</div>
   <section id="reqs" class="inbox" hidden>
-    <h2>간병인이 작성한 신청서</h2>
+    <h2>일반회원이 보낸 신청서</h2>
     <p class="hint" id="reqsHint"></p>
     <p class="msg" id="reqsMsg" role="status" hidden></p>
     <ul id="reqList" class="reqs"></ul>
@@ -229,9 +229,9 @@
 </footer>
 
 <script src="site.js"></script>
-<script src="bosang/js/lib.js?v=36"></script>
-<script src="care-api.js?v=36"></script>
-<script src="care-file.js?v=36"></script>
-<script src="care.js?v=36"></script>
+<script src="bosang/js/lib.js?v=37"></script>
+<script src="care-api.js?v=37"></script>
+<script src="care-file.js?v=37"></script>
+<script src="care.js?v=37"></script>
 </body>
 </html>
