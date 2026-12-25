@@ -4,14 +4,16 @@
    토큰은 시트나 이 파일에 적지 않습니다. 메뉴로 연결하면 스크립트 속성에만 저장됩니다. */
 const API = 'https://graph.instagram.com/v27.0/';
 const TZ = 'Asia/Seoul';
-const POSTS = '게시 관리', CONF = '설정', STATS = '업무 계정 현황', LOG = '기록', TEMP = '인스타 게시용 임시';
-const HEAD = ['승인', '예약 시각', '상태', '주제', '게시할 문구', '파일(드라이브 링크)', '심의', '게시 시각', '게시된 글', '안내', '번호', '작업'];
-const C = { ok: 0, when: 1, state: 2, topic: 3, text: 4, files: 5, review: 6, posted: 7, result: 8, note: 9, key: 10, work: 11 };
+const POSTS = '게시 관리', CONF = '설정', STATS = '업무 계정 현황', LOG = '기록', DMS = 'DM 발송', TEMP = '인스타 게시용 임시';
+const HEAD = ['승인', '예약 시각', '상태', '주제', '게시할 문구', '파일(드라이브 링크)', '심의', '게시 시각', '게시된 글', '안내', '번호', '작업', 'DM 단어', 'DM 문구'];
+const C = { ok: 0, when: 1, state: 2, topic: 3, text: 4, files: 5, review: 6, posted: 7, result: 8, note: 9, key: 10, work: 11, word: 12, dm: 13 };
 const ACCOUNT = '업무 계정', EXEMPT = '해당 없음';
-const DEFAULTS = [['자동 게시', '켜짐'], ['게시 요일', '월,수,금'], ['하루 최대 게시 수', 1], ['게시 시작(시)', 19], ['게시 종료(시)', 21]];
+const DEFAULTS = [['자동 게시', '켜짐'], ['게시 요일', '월,수,금'], ['하루 최대 게시 수', 1], ['게시 시작(시)', 19], ['게시 종료(시)', 21], ['자동 DM', '꺼짐']];
 // 심의에서 문제가 되기 쉬운 표현과, 문구에 꼭 있어야 하는 말. 준법감시인의 안내에 맞춰 고치세요
 const RISKY = /무조건|100\s*%|전액\s*보장|(업계|국내|전국)\s*(최고|최저|1위|유일)|받아\s*드(립|려|릴)|청구\s*대행|대신\s*청구|성공\s*보수|확정\s*수익|원금\s*보장|반드시\s*(지급|보장|받)|오늘까지만|마감\s*임박|최저가|무료\s*(상담|진단|점검)/;
 const MUST = ['프라임약관본부심바', '상품설명서와 약관'];
+// 자동 DM은 요청한 자료만 보냅니다. 상담·가입을 권하는 말은 막습니다
+const PUSHY = /상담\s*(문의|신청|예약|가능|해\s*드|받)|가입\s*(문의|상담|하세요|권)|전화\s*주세요|견적/;
 const STAT_HEAD = ['날짜', '종류', '주제', '도달', '저장', '공유', '저장·공유율', '좋아요', '댓글', '링크'];
 const KIND = { IMAGE: '사진', VIDEO: '영상', CAROUSEL_ALBUM: '여러 장' };
 
@@ -22,6 +24,7 @@ function setup() {
   const ss = SpreadsheetApp.getActive();
   ss.setSpreadsheetTimeZone(TZ);
   const p = tab(POSTS, HEAD);
+  p.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold');
   p.setFrozenRows(1);
   p.hideColumns(C.key + 1, 2);
   p.setColumnWidth(C.text + 1, 360);
@@ -30,8 +33,10 @@ function setup() {
   DEFAULTS.concat([[ACCOUNT, '연결 전']]).filter(r => !have.includes(r[0])).forEach(r => c.appendRow(r.concat('')));
   tab(STATS, STAT_HEAD);
   tab(LOG, ['시각', '내용']);
-  ScriptApp.getProjectTriggers().filter(t => ['tick', 'daily'].includes(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t));
+  tab(DMS, ['시각', '댓글 번호', '주제', '결과']);
+  ScriptApp.getProjectTriggers().filter(t => ['tick', 'daily', 'dmTick'].includes(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('tick').timeBased().everyMinutes(10).create();
+  ScriptApp.newTrigger('dmTick').timeBased().everyMinutes(1).create();
   ScriptApp.newTrigger('daily').timeBased().everyDays(1).atHour(6).create();
   log('설치 완료');
 }
@@ -75,7 +80,14 @@ function addPost() {
 
 // ───── 자동 실행
 
-function tick() { locked(publishNext); }
+function tick() { locked(() => { publishNext(); setProp('dm.on', dmRows().length ? 1 : 0); }); }
+
+// 1분마다 댓글을 확인합니다. 구글의 하루 실행 시간 한도(90분)를 아끼려고, 보낼 글이 없으면 바로 끝내고 새벽에는 5분마다만 봅니다
+function dmTick() {
+  if (prop('dm.on') !== '1') return;
+  if (Number(Utilities.formatDate(new Date(), TZ, 'H')) < 7 && new Date().getMinutes() % 5) return;
+  locked(sendDms);
+}
 
 function daily() {
   const ran = locked(() => {
@@ -225,9 +237,84 @@ function check(r) {
   const t = finalText(r), risky = t.match(RISKY), miss = r[C.review].trim() === EXEMPT ? [] : MUST.filter(v => !t.includes(v));
   if (risky) throw new Error('심의에서 문제가 될 수 있는 표현이 있습니다: 「' + risky[0] + '」');
   if (miss.length) throw new Error('문구에 꼭 있어야 하는 말이 없습니다: ' + miss.join(', '));
+  const word = r[C.word].trim(), dm = r[C.dm].trim();
+  if (!word !== !dm) throw new Error('「DM 단어」와 「DM 문구」는 함께 채우거나 함께 비워 주세요.');
+  if (!dm && /DM으로\s*보내/.test(t)) throw new Error('문구에서 DM을 약속했는데 「DM 단어」와 「DM 문구」가 비어 있습니다.');
+  if (dm) {
+    const bad = dm.match(RISKY) || dm.match(PUSHY);
+    if (bad) throw new Error('DM 문구에 쓰면 안 되는 표현이 있습니다: 「' + bad[0] + '」');
+    if (!/https:\/\/\S+/.test(dm)) throw new Error('DM 문구에 자료 링크를 넣어 주세요.');
+    if (!t.includes(word)) throw new Error('게시할 문구에 DM 단어 「' + word + '」이(가) 없습니다.');
+    if (encodeURIComponent(dm).replace(/%../g, 'x').length > 1000) throw new Error('DM 문구가 너무 깁니다. 한글 300자 안으로 줄여 주세요.');
+  }
   if (t.length > 2200) throw new Error('문구가 ' + t.length + '자입니다. 2,200자까지 올릴 수 있습니다.');
   if ((t.match(/#[^\s#]+/g) || []).length > 30) throw new Error('해시태그는 30개까지 쓸 수 있습니다.');
 }
+
+// ───── 댓글을 남긴 사람에게 자료 보내기 (댓글 하나에 한 번, 7일 안에만 가능)
+
+function dmRows() {
+  if (!prop('biz.token') || conf('자동 DM') !== '켜짐') return [];
+  return rows().filter(r => {
+    if (r[C.state] !== '완료' || r[C.ok] !== true || !r[C.result] || !r[C.word].trim()) return false;
+    try { check(r); return true; } catch (e) { return false; } // 심의 유효기간이 지났거나 문구가 기준에 맞지 않으면 보내지 않습니다
+  });
+}
+
+function sendDms() {
+  const live = dmRows();
+  if (!live.length) return;
+  const seen = JSON.parse(prop('dm.seen') || '{}'), next = {}, full = new Date().getMinutes() % 30 === 0, until = Date.now() + 60000;
+  let sent = null;
+  try {
+    const media = api('me/media?limit=50&fields=id,permalink,comments_count').data || [];
+    for (const r of live) {
+      const m = media.find(x => x.permalink === r[C.result]), n = m && m.comments_count || 0;
+      if (!n) continue;
+      if (seen[m.id] === n && !full) { next[m.id] = n; continue; } // 댓글 수가 그대로면 건너뜁니다
+      if (!sent) sent = new Set(sheet(DMS).getDataRange().getValues().map(x => String(x[1])));
+      const list = comments(m.id);
+      if (!list.length) warnOnce('댓글 내용을 읽지 못했습니다', '댓글이 있는데 내용이 보이지 않습니다. Meta 앱이 「게시」 상태인지, 토큰에 instagram_business_manage_comments 권한이 있는지 확인해 주세요. 숨기거나 지운 댓글만 있을 때도 이 메일이 올 수 있습니다.');
+      const todo = list.filter(c => !sent.has(c.id) && wants(c, r[C.word]));
+      for (const c of todo) {
+        if (Date.now() > until) return setProp('dm.seen', JSON.stringify(next));
+        let note = '보냄';
+        try { sendDm(c.id, r[C.dm].trim()); }
+        catch (e) { if (e.auth || e.retry || [3, 10, 200].includes(e.code)) throw e; note = '실패: ' + e.message; }
+        sent.add(c.id);
+        sheet(DMS).appendRow([new Date(), text(c.id), text(r[C.topic]), text(note)]);
+      }
+      next[m.id] = n;
+    }
+    setProp('dm.seen', JSON.stringify(next));
+  } catch (e) {
+    if (!e.retry) warnOnce('자동 DM을 보내지 못했습니다', e.message + '\n\n토큰에 instagram_business_manage_comments, instagram_business_manage_messages 권한이 있는지 확인하고, 있다면 Meta 앱 검수가 필요한지 확인해 주세요. 그동안 댓글에는 직접 답해 주세요.');
+  }
+}
+
+function comments(id) {
+  let out = [], after = '';
+  for (let i = 0; i < 10; i++) {
+    const j = api(id + '/comments?limit=50&fields=id,text,timestamp,from' + (after ? '&after=' + encodeURIComponent(after) : ''));
+    out = out.concat(j.data || []);
+    after = j.paging && j.paging.next && j.paging.cursors ? j.paging.cursors.after : '';
+    if (!after) break;
+  }
+  return out;
+}
+
+// 단어가 든 짧은 댓글만 요청으로 봅니다. 긴 댓글은 질문일 수 있어 직접 답하도록 남겨 둡니다
+function wants(c, word) {
+  const t = String(c.text || '').replace(/\s/g, ''), at = new Date(String(c.timestamp).replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
+  return t.length <= 40 && t.includes(word.replace(/\s/g, '')) && !(c.from && String(c.from.id) === prop('biz.id')) && Date.now() - at < 6.9 * 864e5;
+}
+
+function sendDm(id, msg) {
+  return fetchJson(API + prop('biz.id') + '/messages', { method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + prop('biz.token') },
+    payload: JSON.stringify({ recipient: { comment_id: id }, message: { text: msg } }) });
+}
+
+function warnOnce(title, body) { if (prop('dm.warn') !== day(new Date())) { setProp('dm.warn', day(new Date())); alertMe(title, body); } }
 
 function sources(r, w, keep) {
   const ids = (r[C.files].match(/[-\w]{25,}/g) || []).filter((x, i, a) => a.indexOf(x) === i);
@@ -348,7 +435,7 @@ function rows() {
   if (n < 1) return [];
   const all = s.getRange(2, 1, n, HEAD.length).getValues();
   all.forEach((r, i) => {
-    [C.topic, C.text, C.files, C.review, C.key, C.work].forEach(c => { r[c] = String(r[c]); });
+    [C.topic, C.text, C.files, C.review, C.key, C.work, C.word, C.dm].forEach(c => { r[c] = String(r[c]); });
     if (!r[C.key] && r[C.ok] === true) { r[C.key] = 'new-' + Utilities.getUuid(); s.getRange(i + 2, C.key + 1).setValue(r[C.key]); } // 직접 적어 넣은 줄
   });
   return all;
