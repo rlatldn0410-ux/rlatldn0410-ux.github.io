@@ -4,7 +4,8 @@
   const AGREE_V = "2026-12-25"; // 동의서 문구를 고치면 날짜를 바꿔 주세요 (어떤 동의서에 동의했는지 신청 파일에 남습니다)
   const MAX_DAYS = 92, FEE = 100000, TASKS = ["식사", "활동", "배변", "위생", "기타"];
   const form = $("#care"), log = {}; // log["2026-01-02"] = { h: "10", t: { 식사: true } }
-  let staffMode = false, sealer = null; // sealer: 인감을 찍을 수 있는 사람(김용기 대표와 관리자)의 { id, ceo }
+  let staffMode = false, sealer = null; // sealer: 로그인한 사람이 인감을 찍을 수 있으면 { id, ceo }
+  const SEALERS = ["김용기", "김시우"]; // 인감 찍기가 보이는 사람 (업무툴 이름). 관리자라도 여기에 없으면 보이지 않습니다
   const val = id => form.elements[id].value.trim();
   const won = n => n.toLocaleString("ko-KR");
 
@@ -66,10 +67,10 @@
     }
     const me = staffUser() || (staffApi.signedIn() ? await staffCheck().catch(() => null) : null);
     if (!me) return view("auth");
-    const ceo = (me.name || "").replace(/\s/g, "") === "김용기"; if (ceo || me.role === "admin") sealer = { id: me.id, ceo };
+    const nm = (me.name || "").replace(/\s/g, ""); if (SEALERS.includes(nm)) sealer = { id: me.id, ceo: nm === "김용기" };
     staffMode = true; $("#meName").textContent = me.name || "직원"; $("#meInfo").textContent = me.role === "admin" ? "관리자 로그인" : "직원 로그인";
     $("#inbox").hidden = $("#cgSet").hidden = false; $("#tels").hidden = me.role !== "admin"; showReqs(me.role === "admin"); $("#agWho").textContent = "간병인과 환자"; $("#staffHint").textContent = "담당자를 한 명 선택해 주세요."; $("#go").textContent = GO();
-    view("form");
+    $("#inApp").hidden = !INAPP; view("form");
   }
   const GO = () => staffMode ? "서류 만들기" : "신청하기";
   // 회원의 인적사항은 가입 정보를 그대로 씁니다 (칸은 보이지 않음)
@@ -341,19 +342,23 @@
     ["from", "to", "jobFrom", "jobTo"].forEach(id => { form.elements[id].max = ymd(); });
     files = []; drawFiles(); drawLog(); total(); staffTel();
   }
+  // 카카오톡 같은 앱 안의 브라우저: 가입·첨부·신청은 되지만 파일 저장과 공유는 되지 않습니다
+  const KAKAO = /KAKAOTALK/i.test(navigator.userAgent), INAPP = KAKAO || /NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(navigator.userAgent);
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), MOBILE = IOS || /Android/.test(navigator.userAgent);
+  // 앱 안의 브라우저는 문자 주소를 막으면 화면이 오류로 바뀔 수 있어, 접수 화면은 두고 보이지 않는 틀에서 엽니다
+  const openSms = u => { if (!INAPP) { location.href = u; return; } const f = document.createElement("iframe"); f.hidden = true; f.src = u; document.body.append(f); setTimeout(() => f.remove(), 3000); };
   const addJs = src => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej({ msg: "서류 만드는 기능을 불러오지 못했습니다. 다시 눌러 주세요." }); document.head.append(s); });
 
-  /* ---------- 인감: 김용기 대표와 관리자가 서류를 확인한 뒤 직접 눌러야 찍힙니다 ----------
+  /* ---------- 인감: SEALERS에 있는 사람이 서류를 확인한 뒤 직접 눌러야 찍힙니다 ----------
      인감 이미지는 찍는 사람의 브라우저에만 둡니다. 저장소(공개)나 서버로 보내지 않습니다 */
   const sealKey = () => `care_seal_${sealer.id}`;
   // 사진에서 도장(붉은색이나 진한 색)만 남기고, 배경은 희게 만든 뒤 도장에 맞춰 자릅니다
   async function cutSeal(file) {
     const u = URL.createObjectURL(file); let img;
     try { img = await loadImg(u); } catch { throw { msg: "이미지를 읽지 못했습니다. JPG나 PNG 파일로 다시 골라 주세요." }; } finally { URL.revokeObjectURL(u); }
-    const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true });
+    const k = Math.min(5, 1200 / Math.max(img.width, img.height)), c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true });
     c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
-    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, c.width, c.height);
     const im = x.getImageData(0, 0, c.width, c.height), d = im.data, cols = new Uint32Array(c.width), rows = new Uint32Array(c.height); let n = 0;
     for (let i = 0; i < d.length; i += 4) {
       const hi = Math.max(d[i], d[i + 1], d[i + 2]), lo = Math.min(d[i], d[i + 1], d[i + 2]);
@@ -400,9 +405,9 @@
 
   // 직원: 서류를 이 기기에서 만듭니다. 인감은 위의 sealBox에서만 찍습니다
   async function makeDocs(p, out) {
-    if (!window.careDocsOn) { await addJs("care-docs.js?v=26"); await addJs("care-hwpx.js?v=26"); window.careDocsOn = true; }
+    if (!window.careDocsOn) { await addJs("care-docs.js?v=27"); await addJs("care-hwpx.js?v=27"); window.careDocsOn = true; }
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
-    out.innerHTML = `<b>서류를 만들었습니다</b><p>아래 두 파일은 인감을 찍기 전 서류입니다. 홈페이지에 저장되지 않으니 꼭 저장해 주세요.${sealer ? "" : " 인감은 김용기 대표나 관리자가 찍습니다."}</p>
+    out.innerHTML = `<b>서류를 만들었습니다</b><p>아래 두 파일은 인감을 찍기 전 서류입니다. 홈페이지에 저장되지 않으니 꼭 저장해 주세요.${sealer ? "" : ` 인감은 ${SEALERS.join(", ")}님만 찍을 수 있습니다.`}</p>
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>${sealer ? `<div class="sealbox"></div>` : ""}`;
     if (sealer) await sealBox(v, p, $(".sealbox", out));
     $$("[data-get]", out).forEach(b => { b.onclick = () => download(b.dataset.get === "pdf" ? pdf : hwp, CareDocs.fileName(p, b.dataset.get)); });
@@ -420,13 +425,14 @@
       const sent = TEST ? { ok: true } : await CareBox.call("submit", await api.token(), { staff: p.staff, pt: p.ptName, from: p.from, to: p.to, days: p.days.length, pdf: b64 }).catch(e => e);
       if (sent.ok) {
         out.innerHTML = `<b>신청이 접수되었습니다</b><p>${who}가 신청 내용을 바로 볼 수 있습니다. 파일은 따로 보내지 않아도 됩니다.${TEST ? " (시험용이라 실제로 접수되지는 않았습니다.)" : ""}</p>
-          ${MOBILE ? `<p>문자 앱이 열리면 ${tel ? "" : `받는 사람에 ${who}의 번호를 넣고 `}<strong>전송</strong>을 눌러 담당자에게 알려 주세요.</p><a class="cta wide" href="${esc(sms)}">문자 보내기</a>` : ""}<button type="button" class="link" data-save>신청 내용 저장</button>`;
-        $("[data-save]", out).onclick = () => download(file, name);
-        if (MOBILE) setTimeout(() => { location.href = sms; }, 300);
+          ${MOBILE ? `<p>문자 앱이 열리면 ${tel ? "" : `받는 사람에 ${who}의 번호를 넣고 `}<strong>전송</strong>을 눌러 담당자에게 알려 주세요.</p><a class="cta wide" href="${esc(sms)}">문자 보내기</a>${INAPP && tel ? `<p>문자가 열리지 않으면 ${esc(tel)} 번호로 「${text}」라고 보내 주세요. 신청은 이미 접수되었습니다.</p>` : ""}` : ""}${INAPP ? "" : `<button type="button" class="link" data-save>신청 내용 저장</button>`}`;
+        if (!INAPP) $("[data-save]", out).onclick = () => download(file, name);
+        if (MOBILE) setTimeout(() => openSms(sms), 300);
         return;
       }
       failed = `${sent.msg || "신청함에 연결하지 못했습니다."} 아래 방법으로 보내 주세요. `;
     }
+    if (INAPP) throw { inApp: true, msg: failed.replace("아래 방법으로 보내 주세요. ", "") || "신청함에 연결하지 못했습니다." }; // 파일로 보낼 수 없으니 다시 누르게 합니다
     out.innerHTML = `<b>문자와 신청 파일을 모두 보내 주세요</b><p>${failed}두 가지를 다 보내야 신청이 끝납니다. 환자 정보가 들어 있으니 받는 사람을 꼭 확인해 주세요.</p>
       <ol class="todo"><li>${MOBILE ? `문자 앱이 열리면 ${tel ? "" : `받는 사람에 ${who}의 번호를 넣고 `}<strong>전송</strong>을 누릅니다.<a class="cta wide" href="${esc(sms)}">문자 보내기</a>` : `휴대폰으로 ${who}${tel ? `(${esc(tel)})` : ""}에게 「${text}」라고 문자를 보냅니다.`}</li>
       <li>${share ? `카카오톡이나 문자에서 ${who}를 골라 신청 파일을 보냅니다.<button type="button" class="cta wide" data-share>신청 파일 보내기</button><button type="button" class="link" data-save>파일로 저장</button>` : `신청 파일을 저장한 뒤 카카오톡 등으로 ${who}에게 보냅니다.<button type="button" class="cta wide" data-save>신청 파일 저장</button>`}</li></ol><p class="msg ok" id="sent" role="status" hidden></p>`;
@@ -447,15 +453,14 @@
       const data = { ...p, staff: form.elements.staff.value, made: today, agree: AGREE_V, days: worked.map(r => ({ d: r.d, h: r.h, t: TASKS.filter(k => r.t[k]) })) };
       out.className = "result"; await (staffMode ? makeDocs : makeRequest)(data, out);
     } catch (err) {
-      out.className = "result bad"; out.innerHTML = `<b>파일을 만들지 못했습니다</b><p>${esc(err.msg || "다시 시도해 주세요.")} 입력한 내용은 그대로 있습니다.</p>`;
+      out.className = "result bad"; out.innerHTML = err.inApp ? `<b>아직 접수되지 않았습니다</b><p>${esc(err.msg)} 입력한 내용은 그대로 있으니 잠시 뒤 「신청하기」를 다시 눌러 주세요. 계속 안 되면 ${KAKAO ? `<a href="kakaotalk://web/openExternal?url=https%3A%2F%2Finsulawcheonan.com%2Fcare">인터넷 브라우저로 열어</a>` : "인터넷 브라우저에서 insulawcheonan.com/care 를 열어"} 신청해 주세요. 이때는 로그인하고 다시 적어야 합니다.</p>` : `<b>파일을 만들지 못했습니다</b><p>${esc(err.msg || "다시 시도해 주세요.")} 입력한 내용은 그대로 있습니다.</p>`;
     } finally {
       go.disabled = false; go.textContent = GO(); out.hidden = false;
       out.focus({ preventScroll: true }); out.scrollIntoView({ block: "center" });
     }
   });
 
-  $("#inApp").hidden = !/KAKAOTALK/i.test(navigator.userAgent);
-  if (TEST) $("#inApp a").href += "%3Ftest";
+  $("#inApp a").hidden = !KAKAO;
   if (CARE_BOX) $("#keepNote").textContent = "신청서는 천안지사가 쓰는 Google(신청 보관) 시스템에 비공개로 보관되어 담당자와 관리자만 봅니다. 해외 서버가 이용될 수 있습니다.";
   tab(/\/care$/.test(location.pathname)); // 고객에게 보내는 짧은 주소(/care)로 오면 회원가입이 먼저 나옵니다
   reset(); if (TEST) startTest(); else start();

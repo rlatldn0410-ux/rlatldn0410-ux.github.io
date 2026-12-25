@@ -20,16 +20,18 @@ const CARE_TEL = {
 // 신청함(구글 스크립트 웹 앱) 주소. care-box/의 안내대로 만든 주소를 넣으면 신청이 업무툴 목록에 바로 나옵니다. 비어 있으면 신청 파일을 카톡·문자로 보내는 방식입니다.
 // 주소를 넣는 날 care.js의 AGREE_V도 그 날짜로 바꿉니다 (보관 안내 문구가 달라짐)
 const CARE_BOX = "https://script.google.com/macros/s/AKfycbwLO92IKja0TQntnO0P0QY3UnPoeLKL-AfO9mF8d2bfyoBsck8hihmcvD7aiCdvAImk/exec";
+// 요청 제한 시간. AbortSignal.timeout이 없는 오래된 휴대폰(iOS 15 등)에서도 됩니다
+const limit = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 const CareBox = (() => {
   const SAY = { login: "다시 로그인해 주세요.", not_member: "간병인 회원만 신청할 수 있습니다.", not_staff: "승인된 직원만 볼 수 있습니다.", too_many: "하루에 신청할 수 있는 횟수를 넘었습니다.", bad_data: "입력한 내용을 다시 확인해 주세요.", not_found: "신청 파일을 찾지 못했습니다." };
   let up;
   const net = async (url, opt) => (await fetch(url, { credentials: "omit", ...opt })).json();
   // 우리 신청함이 맞게 응답할 때만 개인정보를 보냅니다
-  const ready = () => up ||= !CARE_BOX ? Promise.resolve(false) : net(CARE_BOX, { signal: AbortSignal.timeout(15000) }).then(j => j?.care === 2).catch(() => { up = null; return false; });
+  const ready = () => up ||= !CARE_BOX ? Promise.resolve(false) : net(CARE_BOX, { signal: limit(15000) }).then(j => j?.care === 2).catch(() => { up = null; return false; });
   async function call(act, token, body) {
     if (!await ready()) throw { msg: "신청함에 연결하지 못했습니다." };
     let j; // 구글 스크립트는 글자(text/plain) 요청만 다른 사이트에서 받습니다
-    try { j = await net(CARE_BOX, { method: "POST", body: JSON.stringify({ act, token, ...body }), signal: AbortSignal.timeout(90000) }); } catch { throw { msg: "신청함에 연결하지 못했습니다." }; }
+    try { j = await net(CARE_BOX, { method: "POST", body: JSON.stringify({ act, token, ...body }), signal: limit(90000) }); } catch { throw { msg: "신청함에 연결하지 못했습니다." }; }
     if (j.error) throw { msg: SAY[j.error] || "신청함에서 처리하지 못했습니다." };
     return j;
   }
@@ -56,7 +58,7 @@ const CareApi = store => {
   async function send(path, body, token, method = "POST") {
     let r, j = null;
     try {
-      r = await fetch(URL_ + path, { method, headers: { apikey: KEY, "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: method === "GET" ? undefined : JSON.stringify(body || {}), signal: AbortSignal.timeout(60000) });
+      r = await fetch(URL_ + path, { method, headers: { apikey: KEY, "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: method === "GET" ? undefined : JSON.stringify(body || {}), signal: limit(60000) });
       const t = await r.text(); j = t ? JSON.parse(t) : null;
     } catch { throw { msg: "서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요." }; }
     if (r.ok) return j;
@@ -92,7 +94,7 @@ const CareApi = store => {
       return keep(j);
     },
     async logout() {
-      try { if (at) await fetch(URL_ + "/auth/v1/logout?scope=local", { method: "POST", headers: { apikey: KEY, Authorization: `Bearer ${at}` }, signal: AbortSignal.timeout(5000) }); } catch {}
+      try { if (at) await fetch(URL_ + "/auth/v1/logout?scope=local", { method: "POST", headers: { apikey: KEY, Authorization: `Bearer ${at}` }, signal: limit(5000) }); } catch {}
       at = ""; store.set(null);
     },
   };
