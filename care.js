@@ -67,7 +67,7 @@
     const me = staffUser() || (staffApi.signedIn() ? await staffCheck().catch(() => null) : null);
     if (!me) return view("auth");
     staffMode = true; $("#meName").textContent = me.name || "직원"; $("#meInfo").textContent = me.role === "admin" ? "관리자 로그인" : "직원 로그인";
-    $("#inbox").hidden = $("#cgSet").hidden = false; $("#tels").hidden = me.role !== "admin"; $("#agWho").textContent = "간병인과 환자"; $("#staffHint").textContent = "담당자를 한 명 선택해 주세요."; $("#go").textContent = GO();
+    $("#inbox").hidden = $("#cgSet").hidden = false; $("#tels").hidden = me.role !== "admin"; showReqs(me.role === "admin"); $("#agWho").textContent = "간병인과 환자"; $("#staffHint").textContent = "담당자를 한 명 선택해 주세요."; $("#go").textContent = GO();
     view("form");
   }
   const GO = () => staffMode ? "서류 만들기" : "신청하기";
@@ -201,14 +201,44 @@
     files = slips.length ? [{ name: "이체확인증", pages: slips }] : [];
     drawFiles(); $("#log").dataset.key = "-"; drawLog(); total(); staffTel();
   }
-  /* ---------- 직원: 간병인이 보낸 신청 파일 열기 ---------- */
+  /* ---------- 직원: 간병인이 보낸 신청 ---------- */
+  // 신청 PDF를 읽어 신청서에 채웁니다
+  async function openReq(file, msgId) {
+    const { p, slips } = await CareFile.read(file); put(p, slips);
+    say(msgId, `${p.cgName} 간병인의 신청을 불러왔습니다. 내용을 확인하고 맨 아래에서 「서류 만들기」를 눌러 주세요.`, true);
+  }
   $("#reqFile").addEventListener("change", async e => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     say("reqMsg", "");
-    try {
-      const { p, slips } = await CareFile.read(f); put(p, slips);
-      say("reqMsg", `${p.cgName} 간병인의 신청을 불러왔습니다. 내용을 확인하고 맨 아래에서 「서류 만들기」를 눌러 주세요.`, true);
-    } catch (err) { say("reqMsg", err.msg || "파일을 읽지 못했습니다."); }
+    try { await openReq(f, "reqMsg"); } catch (err) { say("reqMsg", err.msg || "파일을 읽지 못했습니다."); }
+  });
+  // 신청함 목록: 직원은 자기 앞으로 온 신청만, 관리자는 전부 봅니다 (서버가 가려서 보냄)
+  async function showReqs(admin) {
+    if (!CARE_BOX) { // 관리자에게만 연결 안내를 보여 줍니다
+      $("#reqs").hidden = !admin;
+      $("#reqsHint").innerHTML = `신청함을 한 번 연결하면 간병인이 신청하는 즉시 여기에 목록으로 나옵니다. <a href="care-box/">신청함 연결하기</a>`;
+      return;
+    }
+    $("#reqs").hidden = false; $("#reqsRe").hidden = false;
+    $("#reqsHint").textContent = admin ? "모든 담당자의 신청입니다. 열기를 누르면 아래 신청서가 채워집니다." : "나를 담당자로 고른 신청입니다. 열기를 누르면 아래 신청서가 채워집니다.";
+    await loadReqs();
+  }
+  const loadReqs = () => busy($("#reqsRe"), "reqsMsg", async () => {
+    say("reqsMsg", "불러오는 중…", true);
+    const { rows } = await CareBox.call("list", await staffApi.token());
+    const md = s => `${+s.slice(5, 7)}/${+s.slice(8)}`, at = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+    $("#reqList").innerHTML = rows.map(r => `<li><div><b>${esc(r.name)}</b> → 환자 ${esc(r.pt)}${r.seen ? "" : `<span class="new">새 신청</span>`}<small>${esc(r.staff)} 담당자 · 간병 ${md(r.from)}~${md(r.to)} (${Number(r.days)}일) · ${esc(r.phone)}</small><small>${at(r.at)} 신청${r.seen ? ` · ${esc(r.seen)} 확인` : ""}</small></div><button type="button" class="cta" data-id="${esc(r.id)}" aria-label="${esc(r.name)} 신청 열기">열기</button></li>`).join("");
+    say("reqsMsg", rows.length ? "" : "아직 들어온 신청이 없습니다.", true);
+  });
+  $("#reqsRe").onclick = loadReqs;
+  $("#reqList").addEventListener("click", e => {
+    const b = e.target.closest("[data-id]"); if (!b) return;
+    busy(b, "reqsMsg", async () => {
+      say("reqsMsg", "신청을 여는 중…", true);
+      const { pdf } = await CareBox.call("get", await staffApi.token(), { id: b.dataset.id });
+      await openReq(new File([Uint8Array.from(atob(pdf), c => c.charCodeAt(0))], "신청.pdf", { type: "application/pdf" }), "reqsMsg");
+      b.closest("li").querySelector(".new")?.remove(); $("#care").scrollIntoView({ block: "start" });
+    });
   });
 
   /* ---------- 청구 신청 ---------- */
@@ -308,7 +338,7 @@
 
   // 직원: 서류(날인 전)를 이 기기에서 만듭니다
   async function makeDocs(p, out) {
-    if (!window.careDocsOn) { await addJs("care-docs.js?v=21"); await addJs("care-hwpx.js?v=21"); window.careDocsOn = true; }
+    if (!window.careDocsOn) { await addJs("care-docs.js?v=22"); await addJs("care-hwpx.js?v=22"); window.careDocsOn = true; }
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
     out.innerHTML = `<b>서류를 만들었습니다</b><p>날인 전 서류입니다. 홈페이지에 저장되지 않으니 파일을 꼭 저장해 주세요.</p>
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>`;
@@ -321,7 +351,20 @@
     const share = MOBILE && !!navigator.canShare?.({ files: [file] }), who = `<strong>${esc(p.staff)} 담당자</strong>`, tel = form.elements.staffTel.value;
     // 문자에는 파일을 자동으로 붙일 수 없어 파일은 따로 보냅니다
     const text = "간병인청구서류 확인부탁드릴게요", sms = `sms:${tel.replace(/\D/g, "")}${IOS ? "&" : "?"}body=${encodeURIComponent(text)}`;
-    out.innerHTML = `<b>문자와 신청 파일을 모두 보내 주세요</b><p>두 가지를 다 보내야 신청이 끝납니다. 환자 정보가 들어 있으니 받는 사람을 꼭 확인해 주세요.</p>
+    let failed = "";
+    if (!TEST && await CareBox.ready()) {
+      const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(file); });
+      const sent = await CareBox.call("submit", await api.token(), { staff: p.staff, pt: p.ptName, from: p.from, to: p.to, days: p.days.length, pdf: b64 }).catch(e => e);
+      if (sent.ok) {
+        out.innerHTML = `<b>신청이 접수되었습니다</b><p>${who}가 신청 내용을 바로 볼 수 있습니다. 파일은 따로 보내지 않아도 됩니다.</p>
+          ${MOBILE ? `<p>문자 앱이 열리면 ${tel ? "" : `받는 사람에 ${who}의 번호를 넣고 `}<strong>전송</strong>을 눌러 담당자에게 알려 주세요.</p><a class="cta wide" href="${esc(sms)}">문자 보내기</a>` : ""}<button type="button" class="link" data-save>신청 내용 저장</button>`;
+        $("[data-save]", out).onclick = () => download(file, name);
+        if (MOBILE) setTimeout(() => { location.href = sms; }, 300);
+        return;
+      }
+      failed = `${sent.msg || "신청함에 연결하지 못했습니다."} 아래 방법으로 보내 주세요. `;
+    }
+    out.innerHTML = `<b>문자와 신청 파일을 모두 보내 주세요</b><p>${failed}두 가지를 다 보내야 신청이 끝납니다. 환자 정보가 들어 있으니 받는 사람을 꼭 확인해 주세요.</p>
       <ol class="todo"><li>${MOBILE ? `문자 앱이 열리면 ${tel ? "" : `받는 사람에 ${who}의 번호를 넣고 `}<strong>전송</strong>을 누릅니다.<a class="cta wide" href="${esc(sms)}">문자 보내기</a>` : `휴대폰으로 ${who}${tel ? `(${esc(tel)})` : ""}에게 「${text}」라고 문자를 보냅니다.`}</li>
       <li>${share ? `카카오톡이나 문자에서 ${who}를 골라 신청 파일을 보냅니다.<button type="button" class="cta wide" data-share>신청 파일 보내기</button><button type="button" class="link" data-save>파일로 저장</button>` : `신청 파일을 저장한 뒤 카카오톡 등으로 ${who}에게 보냅니다.<button type="button" class="cta wide" data-save>신청 파일 저장</button>`}</li></ol><p class="msg ok" id="sent" role="status" hidden></p>`;
     if (MOBILE) setTimeout(() => { location.href = sms; }, 300); // 안내가 화면에 그려진 뒤 문자 앱을 엽니다
@@ -350,6 +393,7 @@
 
   $("#inApp").hidden = !/KAKAOTALK/i.test(navigator.userAgent);
   if (TEST) $("#inApp a").href += "%3Ftest";
+  if (CARE_BOX) $("#keepNote").textContent = "신청서는 천안지사가 쓰는 Google(신청 보관) 시스템에 비공개로 보관되어 담당자와 관리자만 봅니다. 해외 서버가 이용될 수 있습니다.";
   tab(/\/care$/.test(location.pathname)); // 고객에게 보내는 짧은 주소(/care)로 오면 회원가입이 먼저 나옵니다
   reset(); if (TEST) startTest(); else start();
 })();

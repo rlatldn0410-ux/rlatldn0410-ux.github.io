@@ -1,0 +1,103 @@
+/* 간병인 청구 신청함 (Google Apps Script 웹 앱)
+   간병인이 신청하면 이 계정의 구글 드라이브 「간병인 청구 신청함」 폴더에 비공개로 저장하고, 업무툴 직원이 홈페이지에서 꺼내 봅니다.
+   - 신청: 간병인 청구에 가입해 로그인한 회원만
+   - 보기: 업무툴에서 승인된 직원만. 자기 앞으로 온 신청만 보이고, 관리자는 모두 봅니다
+   로그인은 업무툴 서버(Supabase)에 물어 확인합니다. 비밀번호나 연결번호는 이 파일에 없습니다. */
+const SB = 'https://xcwcblnndpwzidnvlgev.supabase.co', KEY = 'sb_publishable_bEbrgGLqGaLP3pSwN4aARA_dSYEvjqE';
+const HEAD = ['번호', '신청일시', '담당자', '간병인', '간병인 연락처', '환자', '간병 시작', '간병 종료', '일수', '확인한 직원', '파일', '회원'];
+const DAY_MAX = 10, FILE_MAX = 12 * 1024 * 1024;
+
+// 처음 한 번 이 함수를 골라 「실행」하세요. 권한을 허용하면 저장할 폴더와 목록을 만듭니다.
+function setup() {
+  store_();
+  UrlFetchApp.fetch(SB + '/auth/v1/settings', { headers: { apikey: KEY } });
+  console.log('준비가 끝났습니다. 이제 오른쪽 위 「배포」를 눌러 주세요.');
+}
+
+function doGet() { return json_({ care: 2 }); }
+
+function doPost(e) {
+  try {
+    const q = JSON.parse(e.postData.contents), run = { submit: submit_, list: list_, get: get_ }[q.act];
+    if (!run) throw new Error('bad_request');
+    return json_(run(q));
+  } catch (err) {
+    const known = /^(login|not_member|not_staff|too_many|bad_data|bad_request|not_found)$/.test(err.message);
+    if (!known) console.error(err);
+    return json_({ error: known ? err.message : 'server' });
+  }
+}
+
+function submit_(q) {
+  const u = user_(q.token), m = u.user_metadata || {};
+  if (m.kind !== 'care') throw new Error('not_member');
+  const s = (v, n) => { v = String(v == null ? '' : v).trim(); if (!v || v.length > n) throw new Error('bad_data'); return v; };
+  const ymd = v => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('bad_data'); return v; };
+  const row = { staff: s(q.staff, 20), pt: s(q.pt, 20), from: ymd(q.from), to: ymd(q.to), days: Math.floor(Number(q.days)) };
+  if (!(row.days > 0 && row.days < 400) || typeof q.pdf !== 'string' || q.pdf.length > FILE_MAX * 4 / 3) throw new Error('bad_data');
+  const bytes = Utilities.base64Decode(q.pdf);
+  if (String.fromCharCode.apply(null, bytes.slice(0, 5)) !== '%PDF-') throw new Error('bad_data');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const st = store_(), since = Date.now() - 864e5;
+    if (rows_(st.sheet).filter(r => r.uid === u.id && r.at > since).length >= DAY_MAX) throw new Error('too_many');
+    const id = Utilities.getUuid(), name = s(m.name, 40);
+    const file = st.folder.createFile(Utilities.newBlob(bytes, 'application/pdf', ('간병인신청_' + name + '_' + row.from.replace(/-/g, '') + '.pdf').replace(/[\\/:*?"<>|\s]/g, '')));
+    st.sheet.appendRow([id, new Date(), row.staff, name, String(m.phone || '').slice(0, 20), row.pt, row.from, row.to, row.days, '', file.getId(), u.id].map(text_));
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+function list_(q) {
+  const me = staff_(q.token);
+  return { admin: me.admin, rows: rows_(store_().sheet).filter(r => sees_(me, r)).sort((a, b) => b.at - a.at).slice(0, 300)
+    .map(r => ({ id: r.id, at: r.at, staff: r.staff, name: r.name, phone: r.phone, pt: r.pt, from: r.from, to: r.to, days: r.days, seen: r.seen })) };
+}
+
+function get_(q) {
+  const me = staff_(q.token), sheet = store_().sheet, r = rows_(sheet).find(x => x.id === q.id && sees_(me, x));
+  if (!r) throw new Error('not_found');
+  let file; try { file = DriveApp.getFileById(r.file); } catch (e) { throw new Error('not_found'); }
+  if (file.isTrashed()) throw new Error('not_found');
+  const pdf = Utilities.base64Encode(file.getBlob().getBytes());
+  if (!r.seen) sheet.getRange(r.line, 10).setValue(text_(me.name));
+  return { pdf: pdf };
+}
+
+const bare_ = v => String(v || '').replace(/\s/g, '');
+function sees_(me, r) { return me.admin || (!!bare_(me.name) && bare_(me.name) === bare_(r.staff)); }
+
+// 로그인 확인
+function user_(token) {
+  if (!/^[\w.-]{20,4000}$/.test(token || '')) throw new Error('login');
+  const r = UrlFetchApp.fetch(SB + '/auth/v1/user', { headers: { apikey: KEY, Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('login');
+  return JSON.parse(r.getContentText());
+}
+function staff_(token) {
+  if ((user_(token).user_metadata || {}).kind === 'care') throw new Error('not_staff');
+  const r = UrlFetchApp.fetch(SB + '/rest/v1/rpc/touch', { method: 'post', contentType: 'application/json', headers: { apikey: KEY, Authorization: 'Bearer ' + token }, payload: '{"v":"L3.0"}', muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('not_staff');
+  const j = JSON.parse(r.getContentText()), me = Array.isArray(j) ? j[0] : j;
+  if (!me || me.status !== 'approved') throw new Error('not_staff');
+  return { name: me.name || '', admin: me.role === 'admin' };
+}
+
+// 저장할 폴더와 목록 시트 (없으면 만듦)
+function store_() {
+  const p = PropertiesService.getScriptProperties(); let f = p.getProperty('folder'), b = p.getProperty('sheet');
+  if (!f || !b) {
+    const folder = DriveApp.createFolder('간병인 청구 신청함'), book = SpreadsheetApp.create('간병인 청구 신청 목록');
+    DriveApp.getFileById(book.getId()).moveTo(folder);
+    const sh = book.getSheets()[0]; sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]); sh.setFrozenRows(1); SpreadsheetApp.flush();
+    f = folder.getId(); b = book.getId(); p.setProperties({ folder: f, sheet: b });
+  }
+  return { folder: DriveApp.getFolderById(f), sheet: SpreadsheetApp.openById(b).getSheets()[0] };
+}
+// 시트가 날짜나 수식으로 바꾸지 않게 글자는 글자로 적습니다
+function text_(v) { return typeof v === 'string' && v ? "'" + v : v; }
+function rows_(sheet) {
+  const str = v => String(v).replace(/^'/, '');
+  return sheet.getDataRange().getValues().slice(1).map((v, i) => ({ line: i + 2, id: str(v[0]), at: new Date(v[1]).getTime(), staff: str(v[2]), name: str(v[3]), phone: str(v[4]), pt: str(v[5]), from: str(v[6]), to: str(v[7]), days: Number(v[8]), seen: str(v[9]), file: str(v[10]), uid: str(v[11]) })).filter(r => r.id);
+}
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

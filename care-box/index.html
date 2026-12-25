@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>신청함 연결하기 | 간병인 청구</title>
+<link rel="icon" href="../mark-yakgwan.png" type="image/png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../cheonan.css">
+<link rel="stylesheet" href="../care.css?v=22">
+<style>.boxsteps{margin:28px 0 0;padding:0;list-style:none;counter-reset:s}.boxsteps li{counter-increment:s;position:relative;padding:20px 0 20px 48px;border-top:1px solid var(--line);line-height:1.7}.boxsteps li::before{content:counter(s);position:absolute;left:0;top:20px;width:32px;height:32px;border-radius:50%;background:var(--navy);color:#fff;font-weight:700;display:grid;place-items:center}.boxsteps .cta{margin-top:10px}.boxsteps small{display:block;color:#6f7685;font-size:15px}.boxsteps input{margin-top:10px}</style>
+</head>
+<body>
+<main class="rail care">
+  <h1>신청함 연결하기</h1>
+  <p class="hint">처음 한 번만 하면 됩니다. PC에서 진행해 주세요. 신청 내용은 이때 로그인한 구글 계정의 드라이브에 비공개로 보관됩니다.</p>
+  <ol class="boxsteps">
+    <li>아래 버튼을 누르면 코드가 복사됩니다.<br><button type="button" class="cta" id="copy">코드 복사</button><p class="msg" id="copyMsg" role="status" hidden></p></li>
+    <li><a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">구글 스크립트 새 프로젝트</a>를 열고, 원래 있던 글자를 모두 지운 뒤 붙여 넣고 저장(Ctrl+S)합니다.</li>
+    <li>위쪽 함수 이름이 <b>setup</b>인지 보고 <b>실행</b>을 누른 뒤 권한을 허용합니다.<small>「확인되지 않은 앱」이 나오면 고급 → (프로젝트 이름)(으)로 이동을 누릅니다. 방금 붙여 넣은 내 코드라서 나오는 안내입니다.</small></li>
+    <li>오른쪽 위 <b>배포 → 새 배포</b>를 누르고, 톱니바퀴에서 <b>웹 앱</b>을 고릅니다. 실행 계정은 <b>나</b>, 액세스 권한은 <b>모든 사용자</b>로 두고 <b>배포</b>를 누릅니다.<small>「모든 사용자」여도 신청 내용은 승인된 직원이 로그인해야만 볼 수 있습니다. 「Google 계정이 있는 모든 사용자」는 안 됩니다.</small></li>
+    <li>나온 <b>웹 앱 URL</b>을 복사해 여기에 붙여 넣고 확인합니다.<div class="f"><input id="url" type="url" aria-label="웹 앱 URL" placeholder="https://script.google.com/macros/s/…/exec"></div><button type="button" class="cta" id="check">연결 확인</button><p class="msg" id="checkMsg" role="status" hidden></p></li>
+  </ol>
+</main>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, code = "";
+  function say(id, t, ok) { var e = $(id); e.textContent = t; e.hidden = false; e.classList.toggle("ok", !!ok); }
+  fetch("Code.gs", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { code = t; }).catch(function () { say("copyMsg", "코드를 불러오지 못했습니다. 새로고침해 주세요."); });
+  $("copy").onclick = function () {
+    if (!code) return say("copyMsg", "코드를 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.");
+    navigator.clipboard.writeText(code).then(function () { say("copyMsg", "복사했습니다. 다음 단계로 가세요.", true); }, function () { say("copyMsg", "복사하지 못했습니다. 다른 브라우저(크롬)로 열어 주세요."); });
+  };
+  $("check").onclick = function () {
+    var u = $("url").value.trim();
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) return say("checkMsg", "/exec로 끝나는 웹 앱 URL을 붙여 넣어 주세요.");
+    say("checkMsg", "확인하는 중…", true);
+    fetch(u, { credentials: "omit" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.care !== 2) throw 0;
+      say("checkMsg", "연결이 잘 됩니다. 이 주소를 Claude 대화창에 붙여 넣어 주시면 마무리됩니다.", true);
+    }).catch(function () { say("checkMsg", "아직 연결되지 않습니다. 3단계 권한 허용과 4단계 「모든 사용자」를 확인해 주세요."); });
+  };
+})();
+</script>
+</body>
+</html>

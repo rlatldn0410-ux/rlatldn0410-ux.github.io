@@ -16,6 +16,24 @@ const CARE_TEL = {
   "박대홍": "010-8050-3785",
 };
 
+// 신청함(구글 스크립트 웹 앱) 주소. care-box/의 안내대로 만든 주소를 넣으면 신청이 업무툴 목록에 바로 나옵니다. 비어 있으면 신청 파일을 카톡·문자로 보내는 방식입니다.
+// 주소를 넣는 날 care.js의 AGREE_V도 그 날짜로 바꿉니다 (보관 안내 문구가 달라짐)
+const CARE_BOX = "";
+const CareBox = (() => {
+  const SAY = { login: "다시 로그인해 주세요.", not_member: "간병인 회원만 신청할 수 있습니다.", not_staff: "승인된 직원만 볼 수 있습니다.", too_many: "하루에 신청할 수 있는 횟수를 넘었습니다.", bad_data: "입력한 내용을 다시 확인해 주세요.", not_found: "신청 파일을 찾지 못했습니다." };
+  let up;
+  const net = async (url, opt) => (await fetch(url, { credentials: "omit", ...opt })).json();
+  // 우리 신청함이 맞게 응답할 때만 개인정보를 보냅니다
+  const ready = () => up ||= !CARE_BOX ? Promise.resolve(false) : net(CARE_BOX, { signal: AbortSignal.timeout(15000) }).then(j => j?.care === 2).catch(() => { up = null; return false; });
+  async function call(act, token, body) {
+    if (!await ready()) throw { msg: "신청함에 연결하지 못했습니다." };
+    let j; // 구글 스크립트는 글자(text/plain) 요청만 다른 사이트에서 받습니다
+    try { j = await net(CARE_BOX, { method: "POST", body: JSON.stringify({ act, token, ...body }), signal: AbortSignal.timeout(90000) }); } catch { throw { msg: "신청함에 연결하지 못했습니다." }; }
+    if (j.error) throw { msg: SAY[j.error] || "신청함에서 처리하지 못했습니다." };
+    return j;
+  }
+  return { ready, call };
+})();
 const CareApi = store => {
   const URL_ = "https://xcwcblnndpwzidnvlgev.supabase.co", KEY = "sb_publishable_bEbrgGLqGaLP3pSwN4aARA_dSYEvjqE";
   let at = "", exp = 0, renewing = null;
@@ -59,6 +77,7 @@ const CareApi = store => {
   }
   return {
     signedIn: () => !!store.get()?.rt,
+    token,
     member: async () => { await token(); return store.get()?.meta || null; }, // 로그인이 살아 있는지 서버에 확인하고 가입 정보를 돌려줍니다
     rpc: async (fn, body) => send(`/rest/v1/rpc/${fn}`, body, await token()),
     // 업무툴 직원 명단의 이름과 휴대폰. 서버가 관리자에게만 전체를 보여 줍니다
