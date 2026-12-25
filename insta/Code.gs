@@ -10,8 +10,8 @@ const C = { ok: 0, when: 1, state: 2, topic: 3, text: 4, files: 5, review: 6, po
 const ACCOUNT = '업무 계정', EXEMPT = '해당 없음';
 const DEFAULTS = [['자동 게시', '켜짐'], ['게시 요일', '월,수,금'], ['하루 최대 게시 수', 1], ['게시 시작(시)', 19], ['게시 종료(시)', 21]];
 // 심의에서 문제가 되기 쉬운 표현과, 문구에 꼭 있어야 하는 말. 준법감시인의 안내에 맞춰 고치세요
-const RISKY = /무조건|100\s*%|전액\s*보장|(업계|국내|전국)\s*(최고|최저|1위|유일)|받아\s*드(립|려|릴)|청구\s*대행|대신\s*청구|성공\s*보수|확정\s*수익|원금\s*보장/;
-const MUST = ['프라임에셋', '상품설명서', '약관'];
+const RISKY = /무조건|100\s*%|전액\s*보장|(업계|국내|전국)\s*(최고|최저|1위|유일)|받아\s*드(립|려|릴)|청구\s*대행|대신\s*청구|성공\s*보수|확정\s*수익|원금\s*보장|반드시\s*(지급|보장|받)|오늘까지만|마감\s*임박|최저가|무료\s*(상담|진단|점검)/;
+const MUST = ['프라임약관본부심바', '상품설명서와 약관'];
 const STAT_HEAD = ['날짜', '종류', '주제', '도달', '저장', '공유', '저장·공유율', '좋아요', '댓글', '링크'];
 const KIND = { IMAGE: '사진', VIDEO: '영상', CAROUSEL_ALBUM: '여러 장' };
 
@@ -209,8 +209,19 @@ function finalText(r) {
   return v === EXEMPT || r[C.text].includes(v) ? r[C.text] : r[C.text] + '\n\n' + v;
 }
 
+// 「심의」 칸의 「유효기간」 뒤에 적힌 마지막 날짜(끝나는 날)
+function expiry(v) {
+  const m = [...(String(v).split('유효기간')[1] || '').matchAll(/(\d{4})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/g)].pop();
+  return m ? m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0') : '';
+}
+
 function check(r) {
   if (!r[C.review].trim()) throw new Error('「심의」 칸이 비어 있습니다. 심의필 번호를 적거나, 심의 대상이 아님을 확인했다면 「' + EXEMPT + '」이라고 적어 주세요.');
+  if (r[C.review].trim() !== EXEMPT) {
+    const end = expiry(r[C.review]);
+    if (!end) throw new Error('「심의」 칸에 유효기간도 적어 주세요. 예: 준법감시인 심의필 제2027-1호 (유효기간 2027.1.5~2028.1.4)');
+    if (end < day(new Date())) throw new Error('심의 유효기간이 ' + end + '에 끝났습니다. 다시 심의를 받아 주세요.');
+  }
   const t = finalText(r), risky = t.match(RISKY), miss = r[C.review].trim() === EXEMPT ? [] : MUST.filter(v => !t.includes(v));
   if (risky) throw new Error('심의에서 문제가 될 수 있는 표현이 있습니다: 「' + risky[0] + '」');
   if (miss.length) throw new Error('문구에 꼭 있어야 하는 말이 없습니다: ' + miss.join(', '));
@@ -290,6 +301,10 @@ function weekly() {
   const show = a => a.length ? a.map(line).join('\n') : '- 아직 없음';
   const best = all.filter(r => r[3] >= 30 && r[6] !== '').sort((a, b) => b[6] - a[6]).slice(0, 3); // 도달이 너무 적은 글은 비율이 크게 흔들려 뺍니다
   const count = f => wait.filter(f).length + '건\n', reviewed = r => !!r[C.review].trim();
+  const soon = day(new Date(Date.now() + 30 * 864e5));
+  const old = rows().filter(r => r[C.state] === '완료' && r[C.ok] === true && expiry(r[C.review]) && expiry(r[C.review]) <= soon);
+  if (old.length) alertMe('심의 유효기간 확인 필요', '유효기간이 지났거나 30일 안에 끝나는 글입니다. 끝나기 전에 다시 심의를 받거나 인스타그램에서 보관 처리하세요.\n글을 내렸다면 시트에서 그 줄의 「승인」을 풀어 주세요. 더 알리지 않습니다.\n\n' +
+    old.map(r => '- ' + expiry(r[C.review]) + ' / ' + (r[C.topic] || r[C.text].slice(0, 30)) + ' ' + r[C.result]).join('\n'));
   alertMe('이번 주 게시 계획', '올라갈 글(승인됨): ' + count(r => reviewed(r) && r[C.ok] === true) + '심의 대기: ' + count(r => !reviewed(r)) + '승인 대기: ' + count(r => reviewed(r) && r[C.ok] !== true) +
     '\n최근 글\n' + show(all.slice(0, 3)) + '\n\n본 사람 대비 저장·공유가 많은 글 (비슷한 주제를 늘려 보세요)\n' + show(best));
 }
