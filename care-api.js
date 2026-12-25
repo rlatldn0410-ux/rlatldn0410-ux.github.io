@@ -1,7 +1,10 @@
 /* 간병인 청구: 서버(Supabase) 연결. care.html과 care-admin.html이 함께 씁니다.
    store: { get, set } — 로그인 정보({ rt, uid, email })를 두는 곳 */
-// 담당자 (화면에 이 순서로 나옵니다). 문자 번호는 업무툴에 같은 이름으로 등록된 직원의 휴대폰을 씁니다
+// 담당자 (화면에 이 순서로 나옵니다)
 const CARE_STAFF = ["김용기", "김시우", "박도진", "정성호", "박지용", "김용강", "이지영", "권지영", "박동혁", "박건영", "신천용", "박대홍", "박종명", "장응일", "김경은", "정지원"];
+// 신청하면 열리는 문자의 받는 사람. 이 파일은 누구나 볼 수 있으니 공개해도 되는 번호만 적습니다. 없는 사람은 받는 사람이 빈칸으로 열립니다
+// 예: { "홍길동": "010-0000-0000" }
+const CARE_TEL = {};
 
 const CareApi = store => {
   const URL_ = "https://xcwcblnndpwzidnvlgev.supabase.co", KEY = "sb_publishable_bEbrgGLqGaLP3pSwN4aARA_dSYEvjqE";

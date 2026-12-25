@@ -267,7 +267,7 @@
 
   // 직원: 서류(날인 전)를 이 기기에서 만듭니다
   async function makeDocs(p, out) {
-    if (!window.careDocsOn) { await addJs("care-docs.js?v=15"); await addJs("care-hwpx.js?v=15"); window.careDocsOn = true; }
+    if (!window.careDocsOn) { await addJs("care-docs.js?v=16"); await addJs("care-hwpx.js?v=16"); window.careDocsOn = true; }
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
     out.innerHTML = `<b>서류를 만들었습니다</b><p>날인 전 서류입니다. 홈페이지에 저장되지 않으니 파일을 꼭 저장해 주세요.</p>
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>`;
@@ -277,13 +277,17 @@
   async function makeRequest(p, out) {
     const name = `간병인신청_${p.cgName}_${p.from.replace(/-/g, "")}.pdf`.replace(/[\\/:*?"<>|\s]/g, "");
     const file = new File([await CareFile.build(p, files.flatMap(f => f.pages))], name, { type: "application/pdf" });
-    const share = MOBILE && !!navigator.canShare?.({ files: [file] }), who = `<strong>${esc(p.staff)} 담당자</strong>`;
-    out.innerHTML = `<b>아직 한 단계 남았습니다</b><p>${share ? `아래 버튼을 누르고 카카오톡이나 문자에서 ${who}를 골라 신청 파일을 보내 주세요.` : `신청 파일을 저장한 뒤 카카오톡 등으로 ${who}에게 보내 주세요.`} 환자 정보가 들어 있으니 받는 사람을 꼭 확인해 주세요.</p>
-      ${share ? `<button type="button" class="cta wide" data-share>담당자에게 보내기</button>` : ""}<button type="button" class="${share ? "link" : "cta"}" data-save>신청 파일 저장</button>${MOBILE ? `<a class="link" href="sms:${IOS ? "&" : "?"}body=${encodeURIComponent(`간병인 신청 완료했습니다. (${p.cgName})`)}">문자로 알리기</a>` : ""}<p class="msg ok" id="sent" role="status" hidden></p>`;
-    const save = () => { download(file, name); say("sent", "파일을 저장했습니다. 담당자에게 보내야 신청이 끝납니다.", true); };
+    const share = MOBILE && !!navigator.canShare?.({ files: [file] }), who = `<strong>${esc(p.staff)} 담당자</strong>`, tel = CARE_TEL[p.staff] || "";
+    // 문자에는 파일을 자동으로 붙일 수 없어 파일은 따로 보냅니다
+    const text = "간병인청구서류 확인부탁드릴게요", sms = `sms:${tel.replace(/\D/g, "")}${IOS ? "&" : "?"}body=${encodeURIComponent(text)}`;
+    out.innerHTML = `<b>문자와 신청 파일을 모두 보내 주세요</b><p>두 가지를 다 보내야 신청이 끝납니다. 환자 정보가 들어 있으니 받는 사람을 꼭 확인해 주세요.</p>
+      <ol class="todo"><li>${MOBILE ? `문자 앱이 열리면 ${tel ? "" : `받는 사람에 ${who}의 번호를 넣고 `}<strong>전송</strong>을 누릅니다.<a class="cta wide" href="${esc(sms)}">문자 보내기</a>` : `휴대폰으로 ${who}${tel ? `(${esc(tel)})` : ""}에게 「${text}」라고 문자를 보냅니다.`}</li>
+      <li>${share ? `카카오톡이나 문자에서 ${who}를 골라 신청 파일을 보냅니다.<button type="button" class="cta wide" data-share>신청 파일 보내기</button><button type="button" class="link" data-save>파일로 저장</button>` : `신청 파일을 저장한 뒤 카카오톡 등으로 ${who}에게 보냅니다.<button type="button" class="cta wide" data-save>신청 파일 저장</button>`}</li></ol><p class="msg ok" id="sent" role="status" hidden></p>`;
+    if (MOBILE) setTimeout(() => { location.href = sms; }, 300); // 안내가 화면에 그려진 뒤 문자 앱을 엽니다
+    const save = () => { download(file, name); say("sent", "파일을 저장했습니다. 이 파일을 담당자에게 보내야 신청이 끝납니다.", true); };
     $("[data-save]", out).onclick = save;
     if (share) $("[data-share]", out).onclick = async () => {
-      try { await navigator.share({ files: [file] }); say("sent", "담당자에게 파일이 보내졌는지 확인해 주세요. 보냈다면 신청이 끝났습니다.", true); }
+      try { await navigator.share({ files: [file] }); say("sent", "파일이 담당자에게 갔는지 확인해 주세요.", true); }
       catch (e) { if (e.name !== "AbortError") save(); }
     };
   }

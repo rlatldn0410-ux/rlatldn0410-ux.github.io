@@ -43,7 +43,8 @@
 .care a.cta { color:#fff; }
 .result button { margin:14px 6px 0 0; font-family:inherit; min-height:44px; }
 .result .wide { display:block; width:100%; margin-right:0; padding:14px; font-size:17px; }
-.result a.link { display:inline-flex; align-items:center; margin:14px 0 0 12px; }
+.result .todo { margin:14px 0 0; padding-left:22px; display:grid; gap:18px; }
+.result .todo .wide { margin-top:10px; font-size:17px; }
 .result .msg { margin-top:12px; }
 /* 로그인·가입·신청 내역 */
 .care [hidden] { display:none !important; }
