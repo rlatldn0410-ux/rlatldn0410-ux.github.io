@@ -9,6 +9,9 @@ const HEAD = ['승인', '예약 시각', '상태', '주제', '게시할 문구',
 const C = { ok: 0, when: 1, state: 2, topic: 3, text: 4, files: 5, review: 6, posted: 7, result: 8, note: 9, key: 10, work: 11 };
 const ACCOUNT = '업무 계정', EXEMPT = '해당 없음';
 const DEFAULTS = [['자동 게시', '켜짐'], ['게시 요일', '월,수,금'], ['하루 최대 게시 수', 1], ['게시 시작(시)', 19], ['게시 종료(시)', 21]];
+// 심의에서 문제가 되기 쉬운 표현과, 문구에 꼭 있어야 하는 말. 준법감시인의 안내에 맞춰 고치세요
+const RISKY = /무조건|100\s*%|전액\s*보장|(업계|국내|전국)\s*(최고|최저|1위|유일)|받아\s*드(립|려|릴)|청구\s*대행|대신\s*청구|성공\s*보수|확정\s*수익|원금\s*보장/;
+const MUST = ['프라임에셋', '보험설계사', '상품설명서', '약관'];
 const KIND = { IMAGE: '사진', VIDEO: '영상', CAROUSEL_ALBUM: '여러 장' };
 
 // ───── 설치 · 메뉴
@@ -207,7 +210,9 @@ function finalText(r) {
 
 function check(r) {
   if (!r[C.review].trim()) throw new Error('「심의」 칸이 비어 있습니다. 심의필 번호를 적거나, 심의 대상이 아님을 확인했다면 「' + EXEMPT + '」이라고 적어 주세요.');
-  const t = finalText(r);
+  const t = finalText(r), risky = t.match(RISKY), miss = r[C.review].trim() === EXEMPT ? [] : MUST.filter(v => !t.includes(v));
+  if (risky) throw new Error('심의에서 문제가 될 수 있는 표현이 있습니다: 「' + risky[0] + '」');
+  if (miss.length) throw new Error('문구에 꼭 있어야 하는 말이 없습니다: ' + miss.join(', '));
   if (t.length > 2200) throw new Error('문구가 ' + t.length + '자입니다. 2,200자까지 올릴 수 있습니다.');
   if ((t.match(/#[^\s#]+/g) || []).length > 30) throw new Error('해시태그는 30개까지 쓸 수 있습니다.');
 }
