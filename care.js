@@ -68,7 +68,7 @@
     const me = staffUser() || (staffApi.signedIn() ? await staffCheck().catch(() => null) : null);
     if (!me) return view("auth");
     staffMode = true; $("#meName").textContent = me.name || "직원"; $("#meInfo").textContent = me.role === "admin" ? "관리자 로그인" : "직원 로그인";
-    $("#inbox").hidden = $("#cgSet").hidden = false; $("#agWho").textContent = "간병인과 환자"; $("#staffHint").textContent = "담당자를 한 명 선택해 주세요."; $("#go").textContent = GO();
+    $("#inbox").hidden = $("#cgSet").hidden = false; $("#tels").hidden = me.role !== "admin"; $("#agWho").textContent = "간병인과 환자"; $("#staffHint").textContent = "담당자를 한 명 선택해 주세요."; $("#go").textContent = GO();
     view("form");
   }
   const GO = () => staffMode ? "서류 만들기" : "신청하기";
@@ -158,6 +158,24 @@
       say("inMsg", "가입됐습니다. 확인 메일이 왔다면 메일 속 링크를 누른 뒤 로그인해 주세요.", true);
     }); });
   $("#fUp").elements.phone.addEventListener("input", e => { e.target.value = fmtPhone(e.target.value); });
+
+  /* ---------- 관리자: 업무툴 직원 명단에서 담당자 번호를 불러옵니다. 복사한 목록을 care-api.js의 CARE_TEL에 넣습니다 ---------- */
+  let telText = "";
+  $("#telGet").onclick = () => busy($("#telGet"), "telMsg", async () => {
+    const rows = await staffApi.staffPhones(), bare = v => String(v || "").replace(/\s/g, "");
+    const list = CARE_STAFF.map(name => {
+      const tels = [...new Set(rows.filter(r => bare(r.name) === name).map(r => String(r.phone || "").replace(/\D/g, "")).filter(t => /^01\d{8,9}$/.test(t)))];
+      // 같은 이름에 번호가 둘이면 엉뚱한 사람에게 갈 수 있어 넣지 않습니다
+      return { name, tel: tels.length === 1 ? tels[0].replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3") : "", why: tels.length > 1 ? "번호가 여러 개" : "없음" };
+    }), ok = list.filter(x => x.tel);
+    $("#telList").innerHTML = list.map(x => `<li><span>${esc(x.name)}</span><span>${esc(x.tel || x.why)}</span></li>`).join("");
+    telText = ok.map(x => `${x.name} ${x.tel}`).join("\n"); $("#telCopy").hidden = !ok.length;
+    say("telMsg", `담당자 ${list.length}명 중 ${ok.length}명의 번호를 찾았습니다.`, true);
+  });
+  $("#telCopy").onclick = async () => {
+    try { await navigator.clipboard.writeText(telText); say("telMsg", "복사했습니다.", true); }
+    catch { say("telMsg", "복사하지 못했습니다. 아래 목록을 길게 눌러 복사해 주세요."); }
+  };
 
   /* ---------- 직원: 간병인이 보낸 신청 파일 열기 ---------- */
   $("#reqFile").addEventListener("change", async e => {
@@ -267,7 +285,7 @@
 
   // 직원: 서류(날인 전)를 이 기기에서 만듭니다
   async function makeDocs(p, out) {
-    if (!window.careDocsOn) { await addJs("care-docs.js?v=16"); await addJs("care-hwpx.js?v=16"); window.careDocsOn = true; }
+    if (!window.careDocsOn) { await addJs("care-docs.js?v=17"); await addJs("care-hwpx.js?v=17"); window.careDocsOn = true; }
     const v = CareDocs.prepare(p, ymd()), pdf = await CareDocs.pdf(v, files.flatMap(f => f.pages)), hwp = CareHwpx.build(v);
     out.innerHTML = `<b>서류를 만들었습니다</b><p>날인 전 서류입니다. 홈페이지에 저장되지 않으니 파일을 꼭 저장해 주세요.</p>
       <button type="button" class="cta" data-get="pdf">PDF 저장</button><button type="button" class="cta" data-get="hwpx">한글파일 저장</button>`;

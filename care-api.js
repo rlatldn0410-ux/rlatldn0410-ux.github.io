@@ -22,10 +22,10 @@ const CareApi = store => {
     [/too_many/, "하루에 신청할 수 있는 횟수를 넘었습니다."], [/bad_data/, "입력한 내용을 다시 확인해 주세요."],
     [/already/, "이미 처리된 신청입니다. 새로고침해 주세요."], [/bad_seal/, "인감 이미지를 확인해 주세요."],
   ];
-  async function send(path, body, token) {
+  async function send(path, body, token, method = "POST") {
     let r, j = null;
     try {
-      r = await fetch(URL_ + path, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body || {}), signal: AbortSignal.timeout(60000) });
+      r = await fetch(URL_ + path, { method, headers: { apikey: KEY, "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: method === "GET" ? undefined : JSON.stringify(body || {}), signal: AbortSignal.timeout(60000) });
       const t = await r.text(); j = t ? JSON.parse(t) : null;
     } catch { throw { msg: "서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요." }; }
     if (r.ok) return j;
@@ -51,6 +51,8 @@ const CareApi = store => {
     signedIn: () => !!store.get()?.rt,
     member: async () => { await token(); return store.get()?.meta || null; }, // 로그인이 살아 있는지 서버에 확인하고 가입 정보를 돌려줍니다
     rpc: async (fn, body) => send(`/rest/v1/rpc/${fn}`, body, await token()),
+    // 업무툴 직원 명단의 이름과 휴대폰. 서버가 관리자에게만 전체를 보여 줍니다
+    staffPhones: async () => send("/rest/v1/staff?select=name,phone&status=eq.approved", null, await token(), "GET"),
     login: async (email, password) => keep(await send("/auth/v1/token?grant_type=password", { email, password })),
     async signup(email, password, data) {
       const j = await send("/auth/v1/signup", { email, password, data }), u = j?.user || j;

@@ -60,6 +60,9 @@
 .care .inbox { margin-top:20px; padding:22px 20px; border:1px solid var(--line); border-radius:12px; background:#fff; }
 .inbox h2 { font-size:20px; }
 .inbox .msg { margin-top:12px; }
+.tels { list-style:none; margin:0; padding:0; }
+.tels li { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); }
+.tels li:first-child { margin-top:12px; }
 .consent + .consent { margin-top:24px; }
 .consent h3 { font-size:16px; color:var(--navy); }
 .consent dl { margin-top:8px; border-top:1px solid var(--line); font-size:14.5px; }
@@ -140,3 +143,4 @@
 @media(max-width:350px) {
   .day .tasks span { font-size:13.5px; }
 }
+#telGet { margin:12px 12px 0 0; }
