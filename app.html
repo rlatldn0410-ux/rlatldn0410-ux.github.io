@@ -38,10 +38,7 @@ input[type=text],input[type=number],input[type=password],select,textarea{min-hei
 #lock .lk-tabs{display:flex;gap:6px;margin:0 0 14px}
 #lock .lk-tabs button{flex:1;min-height:40px;font-size:15px}
 #lock .lk-tabs button.on{background:var(--head);color:#fff;border-color:var(--head);box-shadow:inset 0 -3px #c9a24b}
-#lock .lk-kind{display:flex;gap:8px;margin:0 0 16px}
-#lock .lk-kind>*{flex:1;word-break:keep-all;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none;font-weight:700;line-height:1.4}
-#lock .lk-kind .on{border:2px solid var(--head);background:#f3f6fb}
-#lock .lk-kind small{display:block;font-size:13px;font-weight:400;color:var(--sub)}
+#lock .lk-other{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#f3f6fb;font-size:14px;line-height:1.6;word-break:keep-all}
 #lock .lk-row{display:flex;gap:8px}
 #lock .lk-row>div{flex:1}
 #lock .lk-chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--sub);margin:0 0 10px}
@@ -75,7 +72,7 @@ input[type=text],input[type=number],input[type=password],select,textarea{min-hei
   <p class="hint" style="margin:10px 0 0;font-size:13px">비밀번호를 잊으셨으면 지사 관리자에게 문의하세요.</p>
  </form>
  <form id="fUp" autocomplete="off" hidden>
-  <div class="lk-kind"><a href="care.html?join">일반회원<small>가입하면 바로 이용</small></a><span class="on" aria-current="true">직원 전용<small>관리자 승인 후 이용</small></span></div>
+  <p class="lk-other">간병비 청구를 신청하는 일반회원은 <a href="care.html?join">일반회원 가입</a>에서 가입해 주세요.</p>
   <div class="lk-row"><div><label class="f" for="upName">이름</label><input type="text" id="upName"></div><div><label class="f" for="upPhone">연락처</label><input type="tel" id="upPhone" placeholder="010-0000-0000"></div></div>
   <label class="f" for="upOrg">소속</label><input type="text" id="upOrg" placeholder="예: 약관본부 ○○지점">
   <label class="f" for="upEmail">이메일 (로그인 아이디)</label><input type="email" id="upEmail" autocomplete="username">
@@ -103,11 +100,11 @@ input[type=text],input[type=number],input[type=password],select,textarea{min-hei
     <div id="sales-cards"></div>
   </section>
 </div>
-<script src="staff-gate.js?v=37"></script>
+<script src="staff-gate.js?v=38"></script>
 <script defer src="sales-library.js"></script>
-<script defer src="staff-menu.js?v=37"></script>
-<script defer src="staff-members.js?v=37"></script>
-<script defer src="care-api.js?v=37"></script>
+<script defer src="staff-menu.js?v=38"></script>
+<script defer src="staff-members.js?v=38"></script>
+<script defer src="care-api.js?v=38"></script>
 <div id="appRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"></script>

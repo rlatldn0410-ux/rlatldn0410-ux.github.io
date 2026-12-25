@@ -1,9 +1,18 @@
 /* 업무툴 카테고리 정리 (app.html 전용)
    - 숨김: 청구 도우미 · 안내 문구함 · 업무 도구
    - 추가: 보상관리(보험금 청구 / 청구내역) · 영업자료실 · 약관 비교(/yakgwan/) · 간병인 청구자(care.html)
+   - 배치: 메뉴는 6칸씩 두 줄(휴대폰은 3칸씩), 홈 카드는 같은 순서로 두 묶음. 순서는 아래 ORDER에서 바꿉니다
    업무툴 본체(app.js)는 건드리지 않고, 화면이 그려진 뒤 메뉴만 바꿉니다. */
 (function () {
   var HIDE = ["claim", "msg", "tools"];
+  // 앞줄은 상담·제안, 뒷줄은 청구·보상. 고지의무·판례·청구사례 카드는 본체가 「청구 도우미」 카드가 있는 묶음에 넣으므로 뒷줄에 둡니다
+  var ORDER = [["상담 · 제안", ["[data-go=crm]", "[data-go=remodel]", "[data-go=calc]", "[data-link=yakgwan]", "[data-ext=sales]"]],
+    ["청구 · 보상", ["[data-ext=hira]", "[data-ext=bosang]", "[data-link=care]", "[data-ext=claims]", "[data-ext=law]"]]];
+  // 순서가 다를 때만 옮깁니다 (옮기면 다시 불리므로 같으면 멈춥니다)
+  function line(box, list) {
+    var want = list.filter(Boolean), now = [].filter.call(box.children, function (e) { return want.indexOf(e) >= 0; });
+    if (now.length !== want.length || now.some(function (e, i) { return e !== want[i]; })) want.forEach(function (e) { box.append(e); });
+  }
   function openYakgwan() { location.href = "yakgwan/"; }
   try { if (HIDE.indexOf(sessionStorage.getItem("bj_page")) >= 0) sessionStorage.setItem("bj_page", "home"); } catch (e) {}
 
@@ -15,7 +24,13 @@
     ".bs-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));margin:4px 0 14px}" +
     ".bs-grid a.s-card{text-decoration:none;color:inherit;padding:22px 22px}.bs-grid a.s-card b{font-size:19px}" +
     ".bs-grid a.s-card.main{border-color:#1f3a63;box-shadow:inset 0 -3px #c9a24b}" +
-    ".s-card[data-ext]{cursor:pointer}.snav .wrap>button{flex:0 0 auto}";
+    ".s-card[data-ext]{cursor:pointer}" +
+    "nav.snav .wrap{display:grid;grid-template-columns:repeat(6,1fr);gap:4px 6px;overflow:visible}" +
+    "nav.snav .wrap>button{padding:4px 6px;min-width:0;white-space:normal;line-height:1.25;word-break:keep-all}" +
+    ".pg[data-pg=home] .s-grid{grid-template-columns:repeat(5,1fr)}.pg[data-pg=home] .s-grid .s-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start}.pg[data-pg=home] .s-grp.none,.pg[data-pg=home] .s-grid.none{display:none}" +
+    "@media(max-width:1000px){.pg[data-pg=home] .s-grid{grid-template-columns:repeat(3,1fr)}}" +
+    "@media(max-width:820px){nav.snav .wrap{grid-template-columns:repeat(4,1fr)}}" +
+    "@media(max-width:600px){nav.snav{position:static}nav.snav .wrap{grid-template-columns:repeat(3,1fr);padding-left:12px;padding-right:12px}nav.snav .wrap>button{min-height:42px;font-size:14px;padding:4px 2px}.pg[data-pg=home] .s-grid{grid-template-columns:repeat(2,1fr);gap:10px}.pg[data-pg=home] .s-card{padding:14px}}";
   document.head.appendChild(css);
 
   function claimCounts(el) {
@@ -81,13 +96,18 @@
     var admin = nav.querySelector("[data-go=admin]");
     if (admin) admin.before(bS); else nav.append(bS);
 
+    function menu() {
+      var pick = function (q) { return nav.querySelector(q); };
+      line(nav, [pick("[data-go=home]")].concat(ORDER[0][1].map(pick), ORDER[1][1].map(pick), pick("[data-go=admin]")));
+    }
+    new MutationObserver(menu).observe(nav, { childList: true }); menu();
+
     function show(btn, pg, title, sub) {
       [].forEach.call(main.children, function (el) { el.hidden = el !== pg; });
       nav.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b === btn); });
       if (h1) h1.textContent = title; if (hp) hp.textContent = sub; if (steps) steps.hidden = true;
       try { sessionStorage.setItem("bj_page_ext", btn.dataset.ext); } catch (e) {}
-      try { btn.scrollIntoView({ block: "nearest", inline: "center" }); } catch (e) {}
-      window.scrollTo(0, 0);
+        window.scrollTo(0, 0);
     }
     function showBosang() { show(bB, pB, "보상관리", "보험사 공식 청구서 자동 작성부터 청구내역 관리까지 한곳에서 합니다."); claimCounts(pB.querySelector("[data-cnt]")); }
     function showSales() {
@@ -131,9 +151,20 @@
         c4.innerHTML = '<div class="ic">🏥</div><b>간병인 청구자</b><span>일반회원이 보낸 신청 파일을 PDF나 한글파일 서류로 만들기</span>';
         c4.addEventListener("click", openCare); gClaim.append(c4);
       }
+      // 카드를 메뉴와 같은 순서로 두 묶음에 모으고, 빈 묶음은 숨깁니다
+      var home = document.querySelector(".pg[data-pg=home]"), g1 = grids.find(function (g) { return g !== gClaim; });
+      if (!g1) return;
+      [g1, gClaim].forEach(function (g, i) {
+        line(g, ORDER[i][1].map(function (q) { return home.querySelector(".s-card" + q); }));
+        var t = g.previousElementSibling; if (t && t.className.indexOf("s-grp") === 0 && t.textContent !== ORDER[i][0]) t.textContent = ORDER[i][0];
+      });
+      grids.forEach(function (g) {
+        var none = g !== g1 && g !== gClaim, t = g.previousElementSibling;
+        g.classList.toggle("none", none); if (t && t.classList.contains("s-grp")) t.classList.toggle("none", none);
+      });
     }
     var home = document.querySelector(".pg[data-pg=home]");
-    if (home) { new MutationObserver(homeCards).observe(home, { childList: true }); homeCards(); }
+    if (home) { new MutationObserver(homeCards).observe(home, { childList: true, subtree: true }); homeCards(); }
 
     // 숨긴 화면이 열려 있으면 홈으로, 직전에 보던 보상관리·영업자료실은 다시 열기
     var cur = (document.querySelector(".snav .wrap button.on") || {}).dataset || {};
