@@ -23,7 +23,7 @@ const CARE_BOX = "https://script.google.com/macros/s/AKfycbwLO92IKja0TQntnO0P0QY
 // 요청 제한 시간. AbortSignal.timeout이 없는 오래된 휴대폰(iOS 15 등)에서도 됩니다
 const limit = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 const CareBox = (() => {
-  const SAY = { login: "다시 로그인해 주세요.", not_member: "간병인 회원만 신청할 수 있습니다.", not_staff: "승인된 직원만 볼 수 있습니다.", too_many: "하루에 신청할 수 있는 횟수를 넘었습니다.", bad_data: "입력한 내용을 다시 확인해 주세요.", not_found: "신청 파일을 찾지 못했습니다." };
+  const SAY = { login: "다시 로그인해 주세요.", not_member: "간병인 회원만 신청할 수 있습니다.", not_staff: "승인된 직원만 볼 수 있습니다.", too_many: "하루에 신청할 수 있는 횟수를 넘었습니다.", bad_data: "입력한 내용을 다시 확인해 주세요.", not_found: "신청 파일을 찾지 못했습니다.", already: "이미 처리된 요청입니다. 새로고침해 주세요." };
   let up;
   const net = async (url, opt) => (await fetch(url, { credentials: "omit", ...opt })).json();
   // 우리 신청함이 맞게 응답할 때만 개인정보를 보냅니다
@@ -32,7 +32,7 @@ const CareBox = (() => {
     if (!await ready()) throw { msg: "신청함에 연결하지 못했습니다." };
     let j; // 구글 스크립트는 글자(text/plain) 요청만 다른 사이트에서 받습니다
     try { j = await net(CARE_BOX, { method: "POST", body: JSON.stringify({ act, token, ...body }), signal: limit(90000) }); } catch { throw { msg: "신청함에 연결하지 못했습니다." }; }
-    if (j.error) throw { msg: SAY[j.error] || "신청함에서 처리하지 못했습니다." };
+    if (j.error) throw { code: j.error, msg: SAY[j.error] || "신청함에서 처리하지 못했습니다." };
     return j;
   }
   // 업무툴 직원 명단의 담당자 번호를 신청함에 새로 적습니다 (관리자 로그인일 때만 됨). 실패해도 다음에 다시 하므로 조용히 넘어갑니다

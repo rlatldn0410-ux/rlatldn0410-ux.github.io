@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="cheonan.css">
-<link rel="stylesheet" href="care.css?v=28">
+<link rel="stylesheet" href="care.css?v=29">
 </head>
 <body>
 
@@ -103,6 +103,14 @@
     <label class="cta file"><span>신청 파일 선택</span><input type="file" id="reqFile" accept=".pdf,application/pdf"></label>
     <p class="msg" id="reqMsg" role="status" hidden></p>
     </details>
+  </section>
+  <section id="seals" class="inbox" hidden>
+    <h2>인감 날인 요청</h2>
+    <p class="hint" id="sealsHint"></p>
+    <p class="msg" id="sealsMsg" role="status" hidden></p>
+    <ul id="sealList" class="reqs"></ul>
+    <button type="button" class="link" id="sealsRe">새로고침</button>
+    <div id="sealView" class="result" tabindex="-1" hidden></div>
   </section>
   <section id="tels" class="inbox" hidden>
     <h2>담당자 휴대폰 번호</h2>
@@ -212,9 +220,9 @@
 </footer>
 
 <script src="site.js"></script>
-<script src="bosang/js/lib.js?v=28"></script>
-<script src="care-api.js?v=28"></script>
-<script src="care-file.js?v=28"></script>
-<script src="care.js?v=28"></script>
+<script src="bosang/js/lib.js?v=29"></script>
+<script src="care-api.js?v=29"></script>
+<script src="care-file.js?v=29"></script>
+<script src="care.js?v=29"></script>
 </body>
 </html>

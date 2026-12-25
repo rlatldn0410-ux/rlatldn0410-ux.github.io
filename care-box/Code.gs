@@ -5,7 +5,10 @@
    로그인은 업무툴 서버(Supabase)에 물어 확인합니다. 비밀번호나 연결번호는 이 파일에 없습니다. */
 const SB = 'https://xcwcblnndpwzidnvlgev.supabase.co', KEY = 'sb_publishable_bEbrgGLqGaLP3pSwN4aARA_dSYEvjqE';
 const HEAD = ['번호', '신청일시', '담당자', '간병인', '간병인 연락처', '환자', '간병 시작', '간병 종료', '일수', '확인한 직원', '파일', '회원'];
-const DAY_MAX = 10, FILE_MAX = 12 * 1024 * 1024;
+// 인감 날인: 직원이 요청하면 아래 두 사람만 승인(날인본 올리기)하거나 돌려보냅니다
+const SEALERS = ['김용기', '김시우'];
+const SEAL_HEAD = ['번호', '요청일시', '요청한 직원', '직원 계정', '간병인', '환자', '간병 시작', '간병 종료', '상태', '처리한 사람', '처리일시', '요청 파일', '날인본', '돌려보낸 이유'];
+const DAY_MAX = 10, ASK_MAX = 50, FILE_MAX = 12 * 1024 * 1024;
 
 // 처음 한 번 이 함수를 골라 「실행」하세요. 권한을 허용하면 저장할 폴더와 목록을 만듭니다.
 function setup() {
@@ -18,11 +21,11 @@ function doGet() { return json_({ care: 2 }); }
 
 function doPost(e) {
   try {
-    const q = JSON.parse(e.postData.contents), run = { submit: submit_, list: list_, get: get_, sync: sync_, tels: tels_ }[q.act];
+    const q = JSON.parse(e.postData.contents), run = { submit: submit_, list: list_, get: get_, sync: sync_, tels: tels_, sealAsk: sealAsk_, sealList: sealList_, sealGet: sealGet_, sealDone: sealDone_, sealBack: sealBack_ }[q.act];
     if (!run) throw new Error('bad_request');
     return json_(run(q));
   } catch (err) {
-    const known = /^(login|not_member|not_staff|too_many|bad_data|bad_request|not_found)$/.test(err.message);
+    const known = /^(login|not_member|not_staff|too_many|bad_data|bad_request|not_found|already)$/.test(err.message);
     if (!known) console.error(err);
     return json_({ error: known ? err.message : 'server' });
   }
@@ -31,18 +34,15 @@ function doPost(e) {
 function submit_(q) {
   const u = user_(q.token), m = u.user_metadata || {};
   if (m.kind !== 'care') throw new Error('not_member');
-  const s = (v, n) => { v = String(v == null ? '' : v).trim(); if (!v || v.length > n) throw new Error('bad_data'); return v; };
-  const ymd = v => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('bad_data'); return v; };
-  const row = { staff: s(q.staff, 20), pt: s(q.pt, 20), from: ymd(q.from), to: ymd(q.to), days: Math.floor(Number(q.days)) };
-  if (!(row.days > 0 && row.days < 400) || typeof q.pdf !== 'string' || q.pdf.length > FILE_MAX * 4 / 3) throw new Error('bad_data');
-  const bytes = Utilities.base64Decode(q.pdf);
-  if (String.fromCharCode.apply(null, bytes.slice(0, 5)) !== '%PDF-') throw new Error('bad_data');
+  const row = { staff: str_(q.staff, 20), pt: str_(q.pt, 20), from: ymd_(q.from), to: ymd_(q.to), days: Math.floor(Number(q.days)) };
+  if (!(row.days > 0 && row.days < 400)) throw new Error('bad_data');
+  const bytes = pdf_(q.pdf);
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const st = store_(), since = Date.now() - 864e5;
     if (rows_(st.sheet).filter(r => r.uid === u.id && r.at > since).length >= DAY_MAX) throw new Error('too_many');
-    const id = Utilities.getUuid(), name = s(m.name, 40);
-    const file = st.folder.createFile(Utilities.newBlob(bytes, 'application/pdf', ('간병인신청_' + name + '_' + row.from.replace(/-/g, '') + '.pdf').replace(/[\\/:*?"<>|\s]/g, '')));
+    const id = Utilities.getUuid(), name = str_(m.name, 40);
+    const file = st.folder.createFile(blob_(bytes, '간병인신청_' + name + '_' + row.from.replace(/-/g, '')));
     st.sheet.appendRow([id, new Date(), row.staff, name, String(m.phone || '').slice(0, 20), row.pt, row.from, row.to, row.days, '', file.getId(), u.id].map(text_));
     return { ok: true };
   } finally { lock.releaseLock(); }
@@ -57,11 +57,72 @@ function list_(q) {
 function get_(q) {
   const me = staff_(q.token), sheet = store_().sheet, r = rows_(sheet).find(x => x.id === q.id && sees_(me, x));
   if (!r) throw new Error('not_found');
-  let file; try { file = DriveApp.getFileById(r.file); } catch (e) { throw new Error('not_found'); }
-  if (file.isTrashed()) throw new Error('not_found');
-  const pdf = Utilities.base64Encode(file.getBlob().getBytes());
+  const pdf = read_(r.file);
   if (!r.seen) sheet.getRange(r.line, 10).setValue(text_(me.name));
   return { pdf: pdf };
+}
+
+/* ---------- 인감 날인 요청 ---------- */
+// 업무툴 이름만으로는 믿지 않고, 관리자이거나 관리자가 업무툴을 열 때 확인된 계정이어야 합니다 (sync_가 적은 staff:이름)
+function canSeal_(me) {
+  const n = bare_(me.name); if (SEALERS.indexOf(n) < 0) return false;
+  return me.admin ? owns_(me) : PropertiesService.getScriptProperties().getProperty('staff:' + n) === me.uid;
+}
+function sealer_(token) { const me = staff_(token); if (!canSeal_(me)) throw new Error('not_staff'); return me; }
+// 신청 목록과 같은 시트 파일의 두 번째 탭에 적습니다
+function sealSheet_(sheet) {
+  const book = sheet.getParent(); let sh = book.getSheetByName('날인 요청');
+  if (!sh) { sh = book.insertSheet('날인 요청', 1); sh.getRange(1, 1, 1, SEAL_HEAD.length).setValues([SEAL_HEAD]); sh.setFrozenRows(1); }
+  return sh;
+}
+function sealRows_(sh) {
+  const s = v => String(v == null ? '' : v).replace(/^'/, ''), t = v => v ? new Date(v).getTime() : 0;
+  return sh.getDataRange().getValues().slice(1).map((v, i) => ({ line: i + 2, id: s(v[0]), at: t(v[1]), by: s(v[2]), uid: s(v[3]), name: s(v[4]), pt: s(v[5]), from: s(v[6]), to: s(v[7]), state: s(v[8]), doneBy: s(v[9]), doneAt: t(v[10]), ask: s(v[11]), done: s(v[12]), why: s(v[13]) })).filter(r => r.id);
+}
+function locked_(fn) { const lock = LockService.getScriptLock(); lock.waitLock(20000); try { return fn(); } finally { SpreadsheetApp.flush(); lock.releaseLock(); } }
+function sealAsk_(q) {
+  const me = staff_(q.token), row = [str_(q.name, 40), str_(q.pt, 20), ymd_(q.from), ymd_(q.to)], bytes = pdf_(q.pdf);
+  return locked_(() => {
+    const st = store_(), sh = sealSheet_(st.sheet), since = Date.now() - 864e5;
+    if (sealRows_(sh).filter(r => r.uid === me.uid && r.at > since).length >= ASK_MAX) throw new Error('too_many');
+    const file = st.folder.createFile(blob_(bytes, '날인요청_' + row[0] + '_' + row[2].replace(/-/g, '')));
+    sh.appendRow([Utilities.getUuid(), new Date(), me.name, me.uid].concat(row, ['요청', '', '', file.getId(), '', '']).map(text_));
+    return { ok: true };
+  });
+}
+// 승인하는 두 사람은 모든 요청을, 다른 직원은 자기가 한 요청만 봅니다
+function sealList_(q) {
+  const me = staff_(q.token), can = canSeal_(me);
+  return { can: can, rows: sealRows_(sealSheet_(store_().sheet)).filter(r => can || r.uid === me.uid).sort((a, b) => (b.state === '요청') - (a.state === '요청') || b.at - a.at).slice(0, 200)
+    .map(r => ({ id: r.id, at: r.at, by: r.by, name: r.name, pt: r.pt, from: r.from, to: r.to, state: r.state, doneBy: r.doneBy, doneAt: r.doneAt, why: r.why })) };
+}
+function sealGet_(q) {
+  const me = staff_(q.token), r = sealRows_(sealSheet_(store_().sheet)).find(x => x.id === q.id && (x.uid === me.uid || canSeal_(me)));
+  if (!r) throw new Error('not_found');
+  return { pdf: read_(r.state === '승인' ? r.done : r.ask) };
+}
+function sealFind_(sh, id) {
+  const r = sealRows_(sh).find(x => x.id === id);
+  if (!r) throw new Error('not_found');
+  if (r.state !== '요청') throw new Error('already');
+  return r;
+}
+function sealDone_(q) {
+  const me = sealer_(q.token), bytes = pdf_(q.pdf);
+  return locked_(() => {
+    const st = store_(), sh = sealSheet_(st.sheet), r = sealFind_(sh, q.id);
+    const file = st.folder.createFile(blob_(bytes, '날인본_' + r.name + '_' + r.from.replace(/-/g, '')));
+    sh.getRange(r.line, 9, 1, 5).setValues([['승인', me.name, new Date(), r.ask, file.getId()].map(text_)]);
+    return { ok: true };
+  });
+}
+function sealBack_(q) {
+  const me = sealer_(q.token), why = str_(q.why, 200);
+  return locked_(() => {
+    const sh = sealSheet_(store_().sheet), r = sealFind_(sh, q.id);
+    sh.getRange(r.line, 9, 1, 6).setValues([['반려', me.name, new Date(), r.ask, '', why].map(text_)]);
+    return { ok: true };
+  });
 }
 
 // 관리자가 업무툴을 열거나 직원을 승인하면 홈페이지가 부릅니다. 승인된 직원 명단에서 담당자(q.names)의 휴대폰과 계정을 새로 적습니다
@@ -122,6 +183,22 @@ function staff_(token) {
   const j = JSON.parse(r.getContentText()), me = Array.isArray(j) ? j[0] : j;
   if (!me || me.status !== 'approved') throw new Error('not_staff');
   return { uid: u.id, name: me.name || '', admin: me.role === 'admin' };
+}
+
+// 받은 값 확인
+function str_(v, n) { v = String(v == null ? '' : v).trim(); if (!v || v.length > n) throw new Error('bad_data'); return v; }
+function ymd_(v) { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('bad_data'); return v; }
+function pdf_(v) {
+  if (typeof v !== 'string' || v.length > FILE_MAX * 4 / 3) throw new Error('bad_data');
+  const bytes = Utilities.base64Decode(v);
+  if (String.fromCharCode.apply(null, bytes.slice(0, 5)) !== '%PDF-') throw new Error('bad_data');
+  return bytes;
+}
+function blob_(bytes, name) { return Utilities.newBlob(bytes, 'application/pdf', (name + '.pdf').replace(/[\\/:*?"<>|\s]/g, '')); }
+function read_(id) {
+  let file; try { file = DriveApp.getFileById(id); } catch (e) { throw new Error('not_found'); }
+  if (file.isTrashed()) throw new Error('not_found');
+  return Utilities.base64Encode(file.getBlob().getBytes());
 }
 
 // 저장할 폴더와 목록 시트 (없으면 만듦)
