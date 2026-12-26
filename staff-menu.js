@@ -143,7 +143,7 @@
       }
       if (!document.querySelector(".pg[data-pg=home] .s-card[data-link=yakgwan]")) {
         var c3 = document.createElement("button"); c3.type = "button"; c3.className = "s-card"; c3.dataset.link = "yakgwan";
-        c3.innerHTML = '<div class="ic">📑</div><b>약관 비교</b><span>약관 PDF 두 개를 올리면 바뀐 조항과 문구를 찾아 표시</span>';
+        c3.innerHTML = '<div class="ic">📑</div><b>약관 비교</b><span>등록된 약관을 골라 담보별 보장 범위와 조건의 차이를 비교</span>';
         c3.addEventListener("click", openYakgwan); gTools.append(c3);
       }
       if (isStaff && !document.querySelector(".pg[data-pg=home] .s-card[data-link=care]")) {
