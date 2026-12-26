@@ -41,6 +41,7 @@
       const j = await r.json().catch(() => null), now = session();
       if (now?.uid !== s.uid) break; // 그사이 로그아웃했거나 다른 직원이 로그인: 되살리지 않음
       if (j?.access_token) {
+        if (j.user?.id && j.user.id !== s.uid) throw new Error("login");
         const rt = j.refresh_token;
         if (now.rt === s.rt) box().setItem("bj_sess", JSON.stringify({ ...now, rt, yg: { rt, from: sent } }));
         mine = { at: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000, uid: s.uid };
@@ -54,12 +55,17 @@
   });
 
   /* ---------- 비공개 저장소 ---------- */
-  async function get(path, refused) {
+  async function get(path, refused, body, signal, uid) {
     const at = await token(refused), headers = { Authorization: `Bearer ${at}` };
-    const r = await fetch(STORE + path, { headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(60000) });
+    if (uid && (mine?.uid !== uid || staff()?.id !== uid)) throw new Error("login");
+    const timeout = AbortSignal.timeout(60000);
+    const r = await fetch(STORE + path, { headers, cache: "no-store", redirect: "error",
+      ...(body !== undefined && { method: "POST", body }), signal: signal ? AbortSignal.any([timeout, signal]) : timeout });
+    if (uid && staff()?.id !== uid) throw new Error("login");
     if (r.ok) return r;
-    if (r.status === 401 && !refused) return get(path, at);
+    if (r.status === 401 && !refused) return get(path, at, body, signal, uid);
     if (r.status === 403) throw new Error("wait");
+    if (uid && r.status !== 401) return r;
     throw new Error("off");
   }
   const current = async () => (await get("current.json")).json();
@@ -110,6 +116,10 @@
     const run = window.yakgwan = {
       user: { id: me.id, name: me.name || me.email || "" }, app, data,
       read: path => read(path).catch(e => { if (denied(e)) end(); throw e; }),
+      post(path, body = "{}", signal) {
+        if (!/^[a-z0-9_]+(?:\/[a-z0-9_]+)*$/.test(path)) throw new Error("off");
+        return get("api/" + path, null, body, signal, me.id).catch(e => { if (denied(e)) end(); throw e; });
+      },
       home() { location.href = "../app.html"; },
     };
     await import(URL.createObjectURL(new Blob([js], { type: "text/javascript" })));
