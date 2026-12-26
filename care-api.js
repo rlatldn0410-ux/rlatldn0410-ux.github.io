@@ -1,4 +1,4 @@
-/* 간병인 청구: 서버(Supabase) 연결. care.html과 care-admin.html이 함께 씁니다.
+/* 간병인 청구: 서버(Supabase) 연결. care.html, care-admin.html, reset.html이 함께 씁니다.
    store: { get, set } — 로그인 정보({ rt, uid, email })를 두는 곳 */
 // 담당자 (화면에 이 순서로 나옵니다)
 const CARE_STAFF = ["김용기", "김시우", "박도진", "정성호", "박지용", "김용강", "이지영", "권지영", "박동혁", "박건영", "신천용", "박대홍", "박종명", "장응일", "김경은", "정지원"];
@@ -46,6 +46,9 @@ const CareApi = store => {
   const NOTICE = [
     [/PGRST202|Could not find the function/i, "가입·신청 기능을 준비하고 있습니다. 잠시 후 다시 이용해 주세요."],
     [/already registered|already exists/i, "이미 가입된 이메일입니다. 로그인해 주세요."],
+    [/same_password|different from the old/i, "전에 쓰던 비밀번호와 다르게 정해 주세요."],
+    [/email_send_rate_limit|only request this after/i, "메일 요청이 많습니다. 잠시 후 다시 시도해 주세요."],
+    [/not.authorized|error sending/i, "지금은 메일을 보낼 수 없습니다. 천안지사(010-5776-1106)로 문의해 주세요."],
     [/Invalid login/i, "이메일 또는 비밀번호가 맞지 않습니다."],
     [/not confirmed/i, "가입할 때 받은 확인 메일의 링크를 먼저 눌러 주세요."],
     [/rate limit|too many requests/i, "요청이 많습니다. 잠시 후 다시 시도해 주세요."],
@@ -95,6 +98,9 @@ const CareApi = store => {
       if (!j?.access_token && Array.isArray(u?.identities) && !u.identities.length) throw { msg: "이미 가입된 이메일입니다. 로그인해 주세요." };
       return keep(j);
     },
+    // 비밀번호 찾기(reset.html). 메일 속 링크를 누르면 back 주소로 돌아옵니다. back은 Supabase의 Redirect URLs에 있어야 합니다
+    recover: (email, back) => send(`/auth/v1/recover?redirect_to=${encodeURIComponent(back)}`, { email }),
+    setPassword: async password => send("/auth/v1/user", { password }, await token(), "PUT"),
     async logout() {
       try { if (at) await fetch(URL_ + "/auth/v1/logout?scope=local", { method: "POST", headers: { apikey: KEY, Authorization: `Bearer ${at}` }, signal: limit(5000) }); } catch {}
       at = ""; store.set(null);

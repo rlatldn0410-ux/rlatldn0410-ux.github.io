@@ -33,6 +33,17 @@
 - 담당자 이름은 `care-api.js`의 `CARE_STAFF`, 동의서 문구를 고치면 `care.js`의 `AGREE_V` 날짜도 바꿉니다.
 - **서버 방식(지금은 쓰지 않음)**: 회원가입·신청 목록·화면 날인·메일 자동 발송은 `supabase/care.sql`, `care-admin.html`, `care-mail/`에 남겨 두었습니다. 업무툴 Supabase 프로젝트에 `care.sql`을 설치한 뒤 `care.html`·`care.js`를 커밋 `8512b7b`의 것으로 되돌리면 쓸 수 있습니다.
 
+## 비밀번호 찾기
+- 업무툴(`app.html`)과 간병인 청구(`care.html`) 로그인 칸의 「비밀번호 찾기」는 같은 화면(`reset.html`, `reset.js`)으로 갑니다. 이메일을 적으면 Supabase가 재설정 메일을 보내고, 메일 속 링크를 누르면 새 비밀번호를 정합니다.
+- 비밀번호를 바꿔도 직원 승인 상태는 그대로입니다. 승인 전이거나 차단된 직원은 계속 업무툴을 쓸 수 없습니다.
+- 네이버·카카오·구글로 가입한 회원은 비밀번호가 없어 이 기능을 쓰지 않습니다.
+- **Supabase 설정(처음 한 번, 하지 않으면 동작하지 않음)**
+  1. Authentication > URL Configuration의 Redirect URLs에 `https://insulawcheonan.com/reset.html`을 추가합니다. 없으면 메일 속 링크가 다른 화면으로 갑니다.
+  2. Authentication > Emails의 SMTP Settings에서 보내는 메일을 연결합니다. Supabase 기본 메일은 프로젝트 팀원에게만 가고 한도도 매우 적습니다. Gmail이면 호스트 `smtp.gmail.com`, 포트 `465`, 사용자 이름은 Gmail 주소, 비밀번호는 구글 계정의 「앱 비밀번호」입니다. 앱 비밀번호는 Supabase에만 넣고 이 저장소(공개)에는 적지 마세요.
+  3. (선택) 같은 곳의 Templates > Reset password를 한글로 바꿉니다. 링크 자리 `{{ .ConfirmationURL }}`은 그대로 둡니다.
+     - 제목: `[약관본부 천안지사] 비밀번호 재설정`
+     - 내용: `<p>아래 링크를 눌러 새 비밀번호를 정해 주세요.</p><p><a href="{{ .ConfirmationURL }}">새 비밀번호 정하기</a></p><p>요청하지 않으셨다면 이 메일을 지우시면 됩니다. 비밀번호는 바뀌지 않습니다.</p>`
+
 ## 지사원 소개 추가하는 법
 1. 프로필 사진(정사각형 권장)을 `team/` 폴더에 올립니다.
 2. `team.js`의 `window.BRANCH_TEAM = [ ]` 안에 파일 맨 위 설명 형식대로 한 명씩 적습니다.

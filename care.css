@@ -34,6 +34,7 @@
 .preview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
 .preview canvas,.preview img { display:block; width:100%; height:auto; background:#fff; border:1px solid var(--line); }
 .care .go { display:block; width:100%; margin-top:28px; font-family:inherit; }
+.care a.go { text-align:center; }
 .care .go:disabled { opacity:.6; cursor:progress; }
 .result { margin-top:20px; padding:20px; border-radius:12px; background:#fff; border:1px solid var(--line); }
 .result.bad { border-color:#b3261e; }
