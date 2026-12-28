@@ -138,7 +138,15 @@
         if (told) dispatchEvent(new CustomEvent("yakgwan:update", { detail: { app: c.app, data: c.data } }));
       } catch (e) { if (denied(e)) end(); }
     }
-    setInterval(check, 60000); addEventListener("online", check); document.addEventListener("visibilitychange", check);
+    // Only current.json reveals a newly published result. Keep a single timer even after several uploads.
+    let ticks = 0;
+    setInterval(() => {
+      if (run.waiting || ++ticks === 4) {
+        ticks = 0;
+        check();
+      }
+    }, 15000);
+    addEventListener("online", check); document.addEventListener("visibilitychange", check);
     addEventListener("storage", () => { if (!same()) end(); });
     tidy({ app, data }).catch(() => {});
   }
