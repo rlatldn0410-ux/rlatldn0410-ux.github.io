@@ -37,7 +37,7 @@ a.go{display:block;background:#ffd34d;color:#0f2738;border-radius:16px;padding:2
 </main>
 <script>
 // 구글 시트 「자료실」의 목록으로 바꿉니다. 시트를 읽지 못하면 위에 적힌 목록이 그대로 보입니다
-const SHEET = '';
+const SHEET = 'https://script.google.com/macros/s/AKfycbwi90uY5Cc9AT1FPgGDyZ5RwnizNHu544Da8-HuYm_F1u8KLYofKSqpNvP3p4utsBn6/exec';
 if (SHEET) fetch(SHEET).then(r => r.json()).then(list => {
   const ok = Array.isArray(list) ? list.filter(x => x && x.name && /^https:\/\/(insulawcheonan\.com\/simba\/|drive\.google\.com\/uc\?)/.test(x.url)) : [];
   if (!ok.length) return;
