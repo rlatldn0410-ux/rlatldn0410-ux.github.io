@@ -13,15 +13,16 @@ nav{position:sticky;top:0;background:#e9eff3;z-index:1}nav .in{display:flex;flex
 nav button{font:inherit;font-size:15px;font-weight:700;color:#0f2738;background:#fff;border:1.5px solid #c3d0d8;border-radius:99px;padding:9px 15px;cursor:pointer;letter-spacing:inherit}nav button[aria-pressed=true]{background:#0f2738;border-color:#0f2738;color:#ffd34d}
 section{margin-top:22px}h2{font-size:19px;font-weight:800;display:flex;align-items:baseline;gap:8px}h2 small{font-size:14px;font-weight:700;color:#5a6c77}
 .f{display:flex;align-items:center;gap:14px;background:#fff;border-radius:16px;padding:17px 16px;margin-top:10px}.f span{flex:1;min-width:0}.f b{display:block;font-size:17px;font-weight:800;line-height:1.4}.f small{display:block;margin-top:4px;font-size:14px;line-height:1.5;color:#56666f}
-.f i{font-style:normal;flex:none;background:#ffd34d;border-radius:11px;padding:11px 13px;font-size:14.5px;font-weight:800}.f:active{background:#fff8df}
+.f i{font-style:normal;flex:none;background:#ffd34d;border-radius:11px;padding:11px 13px;font-size:14.5px;font-weight:800}.f:active{background:#fff8df}.f em{display:block;margin-top:7px;font-style:normal;font-size:14px;font-weight:700;line-height:1.5;color:#1d5f8a}.dm i{background:#0f2738;color:#ffd34d}.soon{background:#f6f9fa}.soon i{background:#dde6eb;color:#4a5c67}.soon em{color:#4a5c67}.ig{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f2738;color:#fff;border-radius:16px;padding:19px 18px;margin-top:28px;font-size:17px;font-weight:800;line-height:1.45}.ig small{display:block;margin-top:4px;font-size:14px;font-weight:500;color:#cfdbe2}.ig i{font-style:normal;flex:none;background:#ffd34d;color:#0f2738;border-radius:11px;padding:11px 13px;font-size:14.5px}
 .n{padding-top:34px!important;padding-bottom:44px!important;font-size:13px;line-height:1.75;color:#5a6c77}
 </style></head><body>
 <header><div class="in"><a class="back" href="./"><img src="simba.jpg" alt="" width="34" height="34">← 프라임 약관본부 심바</a>
-<h1>설계사 <em>공유 자료실</em></h1><p>필요한 분류를 고르고 「받기」를 누르세요.</p></div></header>
+<h1>설계사 <em>공유 자료실</em></h1><p>바로 받는 자료와, 인스타그램에 댓글을 남기면<br>DM으로 보내 드리는 자료가 있습니다.</p></div></header>
 <nav aria-label="분류"><div class="in" id="tabs"></div></nav>
 <main class="in" id="list"></main>
+<div class="in"><a class="ig" id="ig"><span>새 자료는 인스타그램에<br>먼저 올립니다<small>댓글을 남기면 DM으로 드려요</small></span><i>팔로우</i></a></div>
 <p class="in n">인스타그램 안에서 파일이 안 열리면 오른쪽 위 ⋯ 을 눌러 다른 브라우저로 열어 주세요.<br>자료는 설계사 상담 연습용이며 특정 상품의 가입이나 해지를 권하지 않습니다. 보험금 지급 여부는 가입한 상품의 약관과 사실관계에 따라 달라질 수 있습니다.</p>
-<script src="shelf.js"></script>
+<script src="shelf.js?v=2"></script>
 <script>
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 let files = [], now = '전체';
@@ -39,15 +40,18 @@ function draw() {
     const s = el('section'), h = el('h2', name);
     h.append(el('small', items.length + '개'));
     s.append(h, ...items.map(x => {
-      const a = el('a', '', 'f'), t = el('span');
-      a.href = x.url; a.download = x.name.replace(/[\\/:*?"<>|“”]/g, '') + '.pdf';
+      const a = el(x.step === 2 ? 'div' : 'a', '', 'f' + ['', ' dm', ' soon'][x.step]), t = el('span');
+      if (x.step < 2) a.href = x.url;
+      if (!x.step) a.download = x.name.replace(/[\\/:*?"<>|“”]/g, '') + '.pdf';
       t.append(el('b', x.name)); if (x.note) t.append(el('small', x.note));
-      a.append(t, el('i', '받기'));
+      if (x.step) t.append(el('em', ['', '아무 댓글이나 남기면 DM 발송', '글이 올라오면 댓글로 받기'][x.step]));
+      a.append(t, el('i', ['받기', '댓글 달기', '곧 공개'][x.step]));
       return a;
     }));
     return s;
   }));
 }
+document.getElementById('ig').href = INSTA;
 loadShelf(list => { files = list; draw(); });
 </script>
 </body></html>
