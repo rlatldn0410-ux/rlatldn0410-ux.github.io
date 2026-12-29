@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko" data-type="service">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>비밀번호 찾기 | 프라임에셋 약관본부 천안지사</title>
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="mark-yakgwan.png" type="image/png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="cheonan.css">
+<link rel="stylesheet" href="care.css?v=40">
+</head>
+<body>
+
+<nav class="top">
+  <div class="rail">
+    <a class="brand brand-logo" href="index.html" aria-label="프라임에셋 약관본부 천안지사 홈"><span class="brand-mark" aria-hidden="true"><img src="mark-yakgwan.png" width="87" height="99" alt=""></span><span class="brand-text"><span class="bt-co">프라임에셋</span> <span class="bt-br">약관본부 천안지사</span></span></a>
+    <div class="navlinks">
+      <a href="index.html">홈</a>
+      <a href="services.html">서비스</a>
+      <a href="about.html">소개</a>
+      <a href="contact.html">문의</a>
+      <a href="careers.html">입사문의</a>
+      <a href="care.html">간병인 청구</a>
+      <a href="cases.html">약관본부 AI</a>
+      <a href="members.html">직원 전용</a>
+    </div>
+    <a class="cta" href="contact.html">상담 신청</a>
+    <button class="menu-btn" aria-label="메뉴 열기">☰</button>
+  </div>
+</nav>
+
+<header class="hero short">
+  <div class="rail">
+    <h1>비밀번호 찾기</h1>
+    <p class="sub">가입한 이메일로 받은 링크에서 새 비밀번호를 정합니다.</p>
+  </div>
+</header>
+
+<main class="rail care">
+  <section class="auth">
+    <form id="fAsk" novalidate hidden>
+      <div class="f"><label for="askEmail">가입한 이메일 (아이디)</label><input id="askEmail" name="email" type="email" autocomplete="username"></div>
+      <p class="msg" id="askMsg" role="status" hidden></p>
+      <button class="cta big go" id="askBtn" type="submit">재설정 메일 받기</button>
+      <p class="hint">네이버·카카오·구글로 가입한 회원은 비밀번호가 없습니다. <a href="care.html">로그인 화면</a>에서 가입한 서비스의 버튼을 눌러 주세요.</p>
+    </form>
+    <form id="fNew" novalidate hidden>
+      <div class="f"><label for="newPw">새 비밀번호</label><input id="newPw" name="pw" type="password" placeholder="8자 이상" autocomplete="new-password"></div>
+      <div class="f"><label for="newPw2">새 비밀번호 확인</label><input id="newPw2" name="pw2" type="password" autocomplete="new-password"></div>
+      <p class="msg" id="newMsg" role="status" hidden></p>
+      <button class="cta big go" id="newBtn" type="submit">비밀번호 바꾸기</button>
+    </form>
+    <div id="done" hidden>
+      <p class="note" role="status"><b>비밀번호를 바꿨습니다.</b> 새 비밀번호로 로그인해 주세요.</p>
+      <a class="cta big go" id="goLogin" href="care.html">로그인하기</a>
+    </div>
+    <p class="hint other" id="help"><a id="back" href="care.html">로그인으로 돌아가기</a><br>메일을 받을 수 없으면 <a href="contact.html">천안지사로 문의</a>해 주세요.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="rail">
+    <div>© 2026 프라임에셋 약관본부 천안지사</div>
+    <div>약관 그대로, 판례에 비추어.</div>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+<script src="care-api.js?v=40"></script>
+<script src="reset.js?v=40"></script>
+</body>
+</html>
