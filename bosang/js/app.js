@@ -387,24 +387,56 @@ $("#mfaxBtn").onclick = async () => {
   if (!isMobile) return sendToPhone(r.to, r.from);
   shareFax(await pdfFile(), r.to, r.from, S.pages.length);
 };
-async function shareFax(file, to, from, pages) {
+// 지금 브라우저: 카카오톡·네이버 앱 등 '앱 안 브라우저'는 파일을 다른 앱(모바일팩스)으로 넘기지 못함
+const UA = navigator.userAgent, KAKAO = /KAKAOTALK/i.test(UA), INAPP = KAKAO || /NAVER\(inapp|DaumApps|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(UA);
+const browserName = () => KAKAO ? "카카오톡 앱 안 화면" : /NAVER\(inapp/i.test(UA) ? "네이버 앱 안 화면" : /DaumApps/i.test(UA) ? "다음 앱 안 화면" : INAPP ? "앱 안 화면"
+  : /SamsungBrowser\/(\d+)/.test(UA) ? "삼성 인터넷 " + RegExp.$1 : /Whale\/(\d+)/.test(UA) ? "웨일 " + RegExp.$1 : /Chrome\/(\d+)/.test(UA) ? "Chrome " + RegExp.$1
+  : /Firefox\/(\d+)/.test(UA) ? "Firefox " + RegExp.$1 : /Safari/.test(UA) ? "Safari" : "브라우저";
+// 인터넷 브라우저로 다시 열기 (QR로 연 청구서는 열쇠까지 함께 넘김 — 열쇠는 # 뒤라 서버로 가지 않음)
+function extOpenUrl(tok) {
+  const u = location.origin + location.pathname + (tok ? "#ho=" + tok : "");
+  if (KAKAO) return "kakaotalk://web/openExternal?url=" + encodeURIComponent(u);
+  if (/Android/i.test(UA)) return `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+  return "";
+}
+// 청구서 PDF를 휴대폰 공유 목록으로 → [모바일팩스] 선택 → 앱에 첨부된 채로 열림
+// st: shared(넘김) · tap(휴대폰이 막음 → 한 번 더 누르면 바로 열림) · inapp(앱 안 화면이라 못 넘김) · saved(공유 기능 없는 브라우저 → PDF 저장)
+async function shareFax(file, to, from, pages, opt = {}) {
   const num = to.replace(/\D/g, ""); // 앱 번호칸에 그대로 들어가도록 숫자만
   try { await navigator.clipboard.writeText(num); } catch {}
-  let st = "saved";
-  if (isMobile && navigator.canShare?.({ files: [file] })) {
+  S.resend = () => shareFax(file, to, from, pages, opt);
+  let can = false; try { can = !!navigator.canShare?.({ files: [file] }); } catch {}
+  let st = can ? "" : INAPP ? "inapp" : "saved", why = can ? "" : "파일 공유 기능 없음";
+  if (can && navigator.userActivation && !navigator.userActivation.isActive) { st = "tap"; why = "준비하는 동안 누른 효력이 끝남"; } // 청구서 준비가 길어 휴대폰이 공유를 막는 경우
+  if (!st) {
     toast(`받는 번호 ${to} 복사됨 → 공유 목록에서 [모바일팩스] 선택`);
     try { await navigator.share({ files: [file], title: file.name, text: num }); st = "shared"; } // 받는 번호를 공유 내용으로도 함께 넘김
-    catch (e) { if (e.name === "AbortError") { toast("취소했습니다"); return false; } }
+    catch (e) {
+      if (e.name === "AbortError") { toast("취소했습니다"); return false; }
+      st = e.name === "NotAllowedError" ? "tap" : "saved"; why = `공유 거부(${e.name})`;
+    }
   }
-  if (st === "saved") download(file, file.name); // 공유가 안 되는 휴대폰: PDF 저장 → 모바일팩스 앱에서 첨부
-  await recordFax(to, from, pages);
-  S.resend = () => shareFax(file, to, from, pages);
-  $("#mfSt").textContent = st === "shared" ? "✓ 청구서를 모바일팩스로 넘겼습니다. 앱에서 [보내기]를 누른 뒤 이 화면으로 돌아와 [전송 완료]를 누르세요."
-    : "✓ 청구서 PDF를 저장했습니다. 모바일팩스 앱에서 이 파일을 첨부해 보낸 뒤 [전송 완료]를 누르세요.";
+  if (st === "saved") download(file, file.name);
+  const sent = st === "shared" || st === "saved";
+  if (sent) { await recordFax(to, from, pages); opt.onSent?.(); }
+  const mb = (file.size / 1048576).toFixed(1), el = $("#mfSt"), ext = extOpenUrl(opt.tok);
+  el.className = "mf-st" + (sent ? "" : " warn");
+  el.innerHTML = {
+    shared: "✓ 청구서를 모바일팩스로 넘겼습니다. 앱에서 [보내기]를 누른 뒤 이 화면으로 돌아와 [전송 완료]를 누르세요.",
+    tap: `📠 청구서(${pages}장) 준비가 끝났습니다. 아래 <b>[모바일팩스 앱 열기]</b>를 한 번 더 누르고 공유 목록에서 [모바일팩스]를 고르세요.`,
+    inapp: `⚠ 지금은 <b>${esc(browserName())}</b>이라 청구서를 모바일팩스 앱으로 넘길 수 없습니다. ${ext ? "아래 <b>[인터넷 브라우저로 열기]</b>를 누르고" : "화면 메뉴(⋯)에서 <b>[다른 브라우저로 열기]</b>를 누르고"}, 열린 화면에서 [📠 모바일팩스로 보내기]를 다시 누르세요.${opt.tok ? "" : "<br><small>열린 화면에 청구서가 없으면 휴대폰 기본 카메라로 PC 화면의 QR코드를 찍으세요.</small>"}`,
+    saved: "✓ 청구서 PDF를 휴대폰에 저장했습니다(다운로드 폴더). 모바일팩스 앱 → 파일 첨부에서 이 파일을 골라 보낸 뒤 [전송 완료]를 누르세요.<br><small>삼성 인터넷이나 Chrome에서 열면 저장 없이 앱으로 바로 넘어갑니다.</small>"
+  }[st];
   $("#mfTo").textContent = to; $("#mfFrom").textContent = from; $("#mfPg").textContent = pages;
+  $("#mfDiag").textContent = st === "shared" ? "" : `확인: ${browserName()} · ${why} · ${mb}MB`; // 안 될 때 화면을 찍어 보내면 원인을 바로 알 수 있게
+  $("#mfOk").hidden = !sent; $("#mfClose").hidden = sent;
+  const again = $("#mfAgain"); again.hidden = st === "inapp";
+  again.textContent = st === "tap" ? "📠 모바일팩스 앱 열기" : "다시 보내기"; again.className = "btn " + (st === "tap" ? "primary" : "ghost");
+  const a = $("#mfExt"); a.hidden = st !== "inapp" || !ext; a.href = ext || "#";
   if (!$("#mfDlg").open) $("#mfDlg").showModal();
-  return true;
+  return sent;
 }
+$("#mfClose").onclick = () => $("#mfDlg").close();
 $("#mfCopy").onclick = () => copy($("#mfTo").textContent.replace(/\D/g, ""));
 $("#mfAgain").onclick = () => S.resend?.();
 $("#mfOk").onclick = async () => {
@@ -535,7 +567,7 @@ async function markSent(how) {
   const c = S.claim, m = S.msg; c.notified = { ...c.notified, [m]: `${ymdhms()} ${how}` }; await log(`${m === "customer" ? "고객" : "담당자"} 알림 (${how})`);
   setMsg(m); renderDoneSt();
 }
-const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 0 && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600); // 휴대폰에서 '데스크톱 버전'으로 봐도 휴대폰으로
 // 내 휴대폰 문자: 휴대폰이면 문자앱 바로 열기, PC면 QR → 본인 휴대폰 카메라로 찍어 문자앱 열기 (무료)
 $("#smsBtn").onclick = () => {
   const to = $("#msgTo").value.replace(/\D/g, ""), body = $("#msgTxt").value; if (!to) return toast("받는 번호를 입력하세요");

@@ -162,7 +162,7 @@ async function hoOpenLink(tok) {
     const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: hoUnb64(h.iv) }, ck, hoUnb64(s.slice(i + 1))));
     const ml = new DataView(plain.buffer).getUint32(0);
     HO.skip.delete(tag); HO.done.delete(tag);
-    HO.items.unshift({ tag, name, v, qr: true, meta: JSON.parse(hoDec.decode(plain.subarray(4, 4 + ml))), pdf: plain.slice(4 + ml), ck });
+    HO.items.unshift({ tag, name, v, qr: true, tok, meta: JSON.parse(hoDec.decode(plain.subarray(4, 4 + ml))), pdf: plain.slice(4 + ml), ck });
     hoFocus(); toast("📥 PC에서 보낸 청구서를 열었습니다 → [📠 모바일팩스로 보내기]");
   } catch (e) {
     console.warn(e);
@@ -213,7 +213,7 @@ async function ibSend(it) {
   if (!it) return;
   const m = it.meta, c = { ...m.claim, log: [...(m.claim.log || [])], remote: true };
   HO.keys[c.id] = it.ck; S.claim = c; S.ins = insById(c.insId);
-  if (await shareFax(new File([it.pdf], m.file, { type: "application/pdf" }), m.to, m.from, m.pages)) ibGone(it);
+  await shareFax(new File([it.pdf], m.file, { type: "application/pdf" }), m.to, m.from, m.pages, { tok: it.tok, onSent: () => ibGone(it) }); // 넘긴 뒤에만 받은 목록에서 지움
 }
 function ibDel(it) { if (it && confirm(`${it.meta.claim.data.name} · ${it.meta.claim.insName} 청구서를 받은 목록에서 지울까요?`)) ibGone(it); }
 

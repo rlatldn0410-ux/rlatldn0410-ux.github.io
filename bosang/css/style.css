@@ -128,7 +128,7 @@ textarea{resize:vertical}
 .btn.mfax{width:100%;padding:14px 18px;font-size:16px}
 .mf-dlg{max-width:560px}.mf-dlg label{margin:12px 0 8px}
 .mf-st{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#e6f6ee;color:#0b7a4f;font-size:14px;font-weight:700;line-height:1.5}
-.mf-dlg .sp{display:none}.mf-dlg .btns.end>*{flex:1}.mf-dlg #mfOk{flex-basis:100%;order:3;padding:14px;font-size:15px}
+.mf-diag{font-size:11px;color:var(--mu,#8a94a6);margin:-4px 0 8px}.mf-diag:empty{display:none}.mf-dlg a.btn{text-align:center;text-decoration:none}.mf-dlg .sp{display:none}.mf-dlg .btns.end>*{flex:1}.mf-dlg #mfOk{flex-basis:100%;order:3;padding:14px;font-size:15px}
 
 
 /* cards / tables */
